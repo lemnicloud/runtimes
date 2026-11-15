@@ -93,8 +93,9 @@ Additional checks:
 
 ```sh
 python3 -m unittest discover -v
-(cd integration/pocketbase && go test -v .)
+python3 -m unittest -v test_pocketbase_rpc.py
 ```
 
-The integration module tests the template's PocketBase console-command hook
-against a shared database; it does not install Go into the runtime.
+The PocketBase integration test uses the installed CLI with temporary data and
+a running local server. It verifies creation, duplicate rejection and authentication
+with the original password. It skips when the local CLI is unavailable.

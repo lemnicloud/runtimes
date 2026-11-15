@@ -8,22 +8,24 @@ rpc.main({
         local f=io.open('/srv/data/pb_data/data.db','rb')
         local ready=f~=nil; if f then f:close() end
         return {protocol=1,status=ready and 'ready' or 'starting',operations={
-            ['superuser.upsert']={available=ready,reason=ready and '' or 'Waiting for PocketBase data initialization.'}
+            ['superuser.create']={available=ready,reason=ready and '' or 'Waiting for PocketBase data initialization.'}
         }}
     end,
     invoke={
-        ['superuser.upsert']=function(values)
-            rpc.progress('Saving administrator')
+        ['superuser.create']=function(values)
+            rpc.progress('Creating administrator')
+            -- Native PocketBase requires positional credentials. Pass literal
+            -- arguments to exec, never a shell command; child output is discarded.
             local ok=process.run({
                 '/usr/local/bin/pocketbase',
                 '--dir=/srv/data/pb_data',
                 '--hooksDir=/usr/local/share/angelcloud/pocketbase/hooks',
                 '--migrationsDir=/usr/local/share/angelcloud/pocketbase/migrations',
                 '--automigrate=false',
-                'angelcloud-rpc-superuser'
-            }, assert(rpc.json.encode(values)))
-            if not ok then return rpc.failure('upsert_failed','Administrator could not be saved. Check that PocketBase is initialized and the email/password are valid.') end
-            return rpc.success('Administrator saved')
+                'superuser', 'create', '--', values.email, values.password
+            }, '')
+            if not ok then return rpc.failure('create_failed','Administrator could not be created. The email may already exist, or the credentials may be invalid.') end
+            return rpc.success('Administrator created')
         end
     }
 })

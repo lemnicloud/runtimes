@@ -1,16 +1,31 @@
 {
   "protocol": 1,
   "operations": {
-    "superuser.upsert": {
-      "title": "Create or update administrator",
-      "description": "Create an administrator account, or replace the password for an existing email address.",
+    "superuser.create": {
+      "title": "Create administrator",
+      "description": "Create a new administrator account. An existing email address is rejected; its password is not changed.",
       "post_install": true,
       "fields": {
-        "email": {"type": "email", "label": "Email", "required": true, "max_length": 254},
-        "password": {"type": "password", "label": "Password", "required": true, "min_length": 12, "max_length": 72}
+        "email": {
+          "type": "email",
+          "label": "Email",
+          "required": true,
+          "max_length": 254
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 12,
+          "max_length": 72,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?"
+        }
       },
-      "field_order": ["email", "password"],
-      "submit_label": "Save administrator"
+      "field_order": [
+        "email",
+        "password"
+      ],
+      "submit_label": "Create administrator"
     }
   }
 }

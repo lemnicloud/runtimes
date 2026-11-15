@@ -6,11 +6,28 @@
 
 Attach a volume at `/srv/data` when the data should outlive the cell. The script creates those directories either way.
 
-## Manage operations
+## Actions operations
 
-This runtime uses `base-15-1-r2` and declares its Lua executable in `runtime.rpc`.
-`superuser.upsert` is available in Manage and in the post-install popup. It runs
-as UID 1000, reads credentials on stdin, and uses a trusted PocketBase JS command
-to create or update the superuser in the existing data directory. Neither the
-password nor email is saved in platform execution/activity records. Creating or
-updating an account does not imply that existing authenticated sessions are revoked.
+`runtime.rpc` points to `/usr/local/libexec/angelcloud-svc-rpc`, an interpreted
+Lua script using the shared modules from `base-15-1-r2`. `superuser.create` appears
+in Actions and the post-install setup page. All RPC commands run as UID 1000.
+
+The handler invokes the bundled PocketBase command directly:
+
+```text
+pocketbase --dir=/srv/data/pb_data ... superuser create -- <email> <password>
+```
+
+Existing email addresses are rejected; this operation does not reset passwords.
+The custom JS upsert hook is removed. Management commands use isolated hook and
+migration directories, so application hooks are not loaded for account creation.
+
+The RPC receives credentials through stdin. PocketBase's native create command
+requires positional arguments, so its child process temporarily has credentials
+in argv; no shell interpolation is used. Child stdout/stderr are suppressed,
+and credentials are not retained in platform execution or activity records.
+
+The administrator password uses `password_random`. Its `password_charset` includes
+lowercase/uppercase letters, digits and symbols. Generate offers a secure random
+password; you can still type your own. Copy/save the password before creating the
+account, because it is cleared after the action completes.

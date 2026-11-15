@@ -66,5 +66,11 @@ empty means unsupported. Shared Lua modules live in base r2 under
 `/usr/local/share/angelcloud/lua`. Every command must run as UID 1000. Keep JSON
 inputs/credentials on stdin, use `angelcloud.process` for argv-based execution,
 and emit safe protocol events rather than raw application output. All operations
-appear in Manage; `post_install: true` selects the creation popup subset only.
+appear in Actions; `post_install: true` selects the creation setup subset only.
 See ../docs/service-operations.md for the contract and deployment order.
+
+PocketBase management specifically uses the native `superuser create` command,
+whose CLI requires positional email/password arguments. This is an explicit
+exception to the stdin-only child-credential guideline: keep RPC input on stdin,
+pass literal argv without a shell, suppress child output and never persist the
+credentials. Its RPC executable lives under `/usr/local/libexec/`.

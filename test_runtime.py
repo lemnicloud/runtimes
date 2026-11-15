@@ -1,4 +1,7 @@
 import copy
+import io
+import json
+import urllib.error
 from pathlib import Path
 import tempfile
 import unittest
@@ -146,6 +149,29 @@ class RuntimeTest(unittest.TestCase):
         runtime.apply(api, changes, existing, pools)
         self.assertEqual([write[2]['name'] for write in api.writes], ['base', 'child'])
         self.assertEqual(api.writes[1][2]['parent'], 'newid')
+
+    def test_http_validation_error_exposes_fields_without_values(self):
+        api = object.__new__(runtime.API)
+        api.url, api.token = 'https://example.com', 'token_canary'
+        body = json.dumps({'message': 'request password=secret_canary', 'data': {
+            'smoke_tests': {'code': 'validation_invalid', 'message': 'secret_canary'},
+            'files': {'code': 'secret_canary', 'message': 'contents_canary'},
+            'unknown_secret_field': {'code': 'validation_invalid'},
+        }}).encode()
+        error = urllib.error.HTTPError(api.url, 400, 'Bad Request', {}, io.BytesIO(body))
+        with patch('runtime.urllib.request.urlopen', side_effect=error):
+            with self.assertRaises(runtime.ConfigError) as caught:
+                api.request('POST', '/api/collections/runtimes/records', {'password': 'secret_canary'})
+        message = str(caught.exception)
+        self.assertIn('HTTP 400', message)
+        self.assertIn('smoke_tests [validation_invalid]', message)
+        self.assertIn('files', message)
+        for private in ('secret_canary', 'contents_canary', 'token_canary', 'unknown_secret_field'):
+            self.assertNotIn(private, message)
+
+    def test_non_json_http_error_remains_safe(self):
+        error = urllib.error.HTTPError('https://example.com', 403, 'Forbidden', {}, io.BytesIO(b'<html>secret_canary</html>'))
+        self.assertEqual(runtime.validation_details(error), '')
 
     def test_pull_refuses_overwrite(self):
         with self.assertRaises(runtime.ConfigError):

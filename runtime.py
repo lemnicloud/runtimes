@@ -78,6 +78,36 @@ def target_source(target):
     return source
 
 
+def validation_details(error):
+    """Expose allowlisted field names/codes, never server messages or values."""
+    known_codes = {
+        'validation_required', 'validation_invalid', 'validation_not_unique',
+        'validation_length_out_of_range', 'validation_in_invalid',
+        'validation_match_invalid', 'validation_min_greater_equal_than_required',
+        'validation_max_less_equal_than_required',
+    }
+    try:
+        body = error.read(65537)
+        if len(body) > 65536:
+            return ''
+        response = json.loads(body)
+        details = response.get('data', {})
+        if not isinstance(details, dict):
+            return ''
+        rejected = []
+        for field in sorted(details):
+            if field not in MANAGED | {'identity', 'password'}:
+                continue
+            spec = details[field]
+            code = spec.get('code') if isinstance(spec, dict) else None
+            rejected.append(field + (f' [{code}]' if code in known_codes else ''))
+        return '; rejected fields: ' + ', '.join(rejected) if rejected else ''
+    except (OSError, ValueError, TypeError, AttributeError):
+        return ''
+    finally:
+        error.close()
+
+
 class API:
     def __init__(self, url, email=None, password_file=None):
         self.url = url.rstrip('/')
@@ -117,8 +147,10 @@ class API:
                 result = response.read()
                 return result if raw else json.loads(result)
         except urllib.error.HTTPError as error:
-            # Never echo server bodies, which may include submitted values.
-            raise ConfigError(f'{method} {path}: HTTP {error.code}; check authentication/schema/record validation') from None
+            # Server messages may include submitted values. Show only known
+            # field names and diagnostic codes, never raw error bodies.
+            details = validation_details(error)
+            raise ConfigError(f'{method} {path}: HTTP {error.code}{details}; check authentication/schema/record validation') from None
 
     def records(self, collection):
         result, page = [], 1

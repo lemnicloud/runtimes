@@ -12,7 +12,7 @@ function M.load(path)
     assert(not err and not body:sub(pos):find('%S'), 'invalid JSON')
     return value
 end
-local types={text=true,textarea=true,password=true,email=true,url=true,integer=true,number=true,boolean=true,select=true,multiselect=true}
+local types={text=true,textarea=true,password=true,password_random=true,email=true,url=true,integer=true,number=true,boolean=true,select=true,multiselect=true}
 local function validate(fields,values)
     if type(values)~='table' then return false end
     for k in pairs(values) do if not fields[k] then return false end end

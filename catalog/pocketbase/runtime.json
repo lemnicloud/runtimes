@@ -33,12 +33,13 @@
     "service_user": "pocketbase",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
-      "pocketbase --version"
+      "pocketbase --version",
+      "/usr/local/bin/lua54 -e 'require(\"posix.unistd\"); package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; assert(require(\"angelcloud.rpc\")); assert(require(\"angelcloud.process\"))'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/bin/angelcloud-svc-rpc"
+    "rpc": "/usr/local/libexec/angelcloud-svc-rpc"
   },
   "files": [
     {
@@ -47,18 +48,13 @@
       "source": "rootfs/usr/local/bin/angelcloud-pocketbase"
     },
     {
-      "path": "/usr/local/bin/angelcloud-svc-rpc",
-      "source": "rootfs/usr/local/bin/angelcloud-svc-rpc",
+      "path": "/usr/local/libexec/angelcloud-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc",
       "mode": "0755"
     },
     {
       "path": "/usr/local/share/angelcloud/pocketbase/descriptor.json",
       "source": "rootfs/usr/local/share/angelcloud/pocketbase/descriptor.json",
-      "mode": "0644"
-    },
-    {
-      "path": "/usr/local/share/angelcloud/pocketbase/hooks/angelcloud.pb.js",
-      "source": "rootfs/usr/local/share/angelcloud/pocketbase/hooks/angelcloud.pb.js",
       "mode": "0644"
     }
   ],

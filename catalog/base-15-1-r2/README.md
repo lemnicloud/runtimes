@@ -9,3 +9,11 @@ backend and runner enforce authorization, cell/version selection and timeouts.
 
 Existing r1 deployments are unchanged. Only PocketBase is repointed to r2 here;
 other runtimes can move when they add management operations.
+
+Base runtime validation requires `smoke_tests` to be empty. The Lua module-loading
+check lives on the PocketBase child runtime instead, where smoke tests are allowed.
+
+The Lua validator accepts `password_random` as a password string. Browser generation
+uses the field's `password_charset`; manually supplied passwords are not restricted
+to that alphabet. Both password types receive the same read/default protections
+in the backend and runner.

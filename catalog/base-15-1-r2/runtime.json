@@ -56,9 +56,7 @@
     "required_mount_path": "",
     "service_user": "",
     "shell": "",
-    "smoke_tests": [
-      "/usr/local/bin/lua54 -e 'require(\"posix.unistd\"); package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; assert(require(\"angelcloud.rpc\")); assert(require(\"angelcloud.process\"))'"
-    ],
+    "smoke_tests": null,
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
