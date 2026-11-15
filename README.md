@@ -80,11 +80,11 @@ and timestamps) stays in the database. See
 ## Lua management operations and r3
 
 `catalog/base-15-1-r3` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-PocketBase and PostgreSQL now declare `runtime.rpc` and use r3. Other runtime definitions
+PocketBase, PostgreSQL and MariaDB now declare `runtime.rpc` and use r3. Other runtime definitions
 keep their existing base. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
-changes. Apply r3 first, wait for it to build, then apply PocketBase or PostgreSQL and deploy a
+changes. Apply r3 first, wait for it to build, then apply the child application and deploy a
 new service release. The detailed [rollout and authoring guide](../docs/service-operations.md)
 covers UID 1000 execution, the protocol, UI behavior and activity logging.
 Nothing in this local change has been applied to production.
@@ -104,3 +104,8 @@ PostgreSQL's initial administrator is configured through its post-install action
 not required credential environment variables. Its entrypoint waits without a
 listener until initialization completes, then enables TCP and `/tmp/postgres`
 sockets. See [the PostgreSQL runtime guide](catalog/postgresql/README.md).
+
+MariaDB also provides a reusable root-password action for post-install and Actions,
+with a private Unix socket and no required credential environment variable.
+See [the MariaDB runtime guide](catalog/mariadb/README.md) for setup, upgrades,
+and the opt-in MariaDB 11.8 integration test.

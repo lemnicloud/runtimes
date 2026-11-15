@@ -23,30 +23,29 @@
     "min_memory_mb": 0,
     "name": "mariadb",
     "packages": [
-      "mariadb118-server"
+      "mariadb118-server",
+      "openssl"
     ],
-    "parent": "base-15-1-r1",
+    "parent": "base-15-1-r3",
     "pools": [
       "x"
     ],
     "private": true,
-    "required_envs": {
-      "MARIADB_ROOT_PASSWORD": {
-        "description": "Root password for initialization and interactive shell.",
-        "immutable": true,
-        "secret": true
-      }
-    },
+    "required_envs": null,
     "required_mount_path": "data",
     "service_user": "mariadb",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
-      "/usr/local/libexec/mariadbd --version"
+      "/usr/local/libexec/mariadbd --version",
+      "openssl version",
+      "test -x /usr/bin/lockf",
+      "command -v mkfifo",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"angelcloud.process\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": ""
+    "rpc": "/usr/local/libexec/angelcloud-svc-rpc"
   },
   "files": [
     {
@@ -64,6 +63,21 @@
       "mode": "0644",
       "path": "/usr/local/etc/mysql/my.cnf",
       "source": "rootfs/usr/local/etc/mysql/my.cnf"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelcloud-mariadb-password",
+      "source": "rootfs/usr/local/libexec/angelcloud-mariadb-password"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelcloud-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc"
+    },
+    {
+      "mode": "0644",
+      "path": "/usr/local/share/angelcloud/mariadb/descriptor.json",
+      "source": "rootfs/usr/local/share/angelcloud/mariadb/descriptor.json"
     }
   ],
   "setup_commands": null,

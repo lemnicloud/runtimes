@@ -1,0 +1,25 @@
+{
+  "protocol": 1,
+  "operations": {
+    "admin.password": {
+      "title": "Set admin password",
+      "description": "Set or change the password for the root administrator account.",
+      "post_install": true,
+      "fields": {
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?"
+        }
+      },
+      "field_order": [
+        "password"
+      ],
+      "submit_label": "Save password"
+    }
+  }
+}
