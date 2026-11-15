@@ -10,7 +10,7 @@ if arg[1]=='invoke' then
     if require('posix.unistd').geteuid()~=1000 then
         code, message='wrong_uid', 'Management operations must run as UID 1000.'
     elseif not rpc.validate({password={type='password_random'}}, {password='sdk-compatibility-probe'}) then
-        code, message='rpc_sdk_outdated', 'This service uses an older management library. Update base r2, rebuild the PocketBase runtime, then redeploy this service.'
+        code, message='rpc_sdk_outdated', 'This service uses an older management library. Apply base r3, rebuild the PocketBase runtime, then redeploy this service.'
     end
     if code then
         io.write(assert(rpc.json.encode(rpc.failure(code,message))), '\n'); io.flush()

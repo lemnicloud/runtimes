@@ -77,14 +77,14 @@ Operational state (`runtime_versions`, hashes, build status, snapshots, record I
 and timestamps) stays in the database. See
 [the design notes](../docs/runtime-versioning.md) for the boundary and verification.
 
-## Lua management operations and r2
+## Lua management operations and r3
 
-`catalog/base-15-1-r2` adds Lua 5.4, POSIX bindings and the shared RPC library.
-PocketBase now declares `runtime.rpc` and uses r2. The other runtime definitions
+`catalog/base-15-1-r3` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
+PocketBase now declares `runtime.rpc` and uses r3. The other runtime definitions
 keep their existing base. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
-changes. Apply r2 first, wait for it to build, then apply PocketBase and deploy a
+changes. Apply r3 first, wait for it to build, then apply PocketBase and deploy a
 new service release. The detailed [rollout and authoring guide](../docs/service-operations.md)
 covers UID 1000 execution, the protocol, UI behavior and activity logging.
 Nothing in this local change has been applied to production.

@@ -14,12 +14,13 @@ import urllib.request
 ROOT = Path(__file__).parent
 TREE = ROOT / 'catalog/pocketbase'
 SCRIPT = TREE / 'rootfs/usr/local/libexec/angelcloud-svc-rpc'
-LIB = ROOT / 'catalog/base-15-1-r2/rootfs/usr/local/share/angelcloud/lua'
+LIB = ROOT / 'catalog/base-15-1-r3/rootfs/usr/local/share/angelcloud/lua'
 
 
 class PocketBaseManifestTest(unittest.TestCase):
     def test_libexec_path_and_create_only_descriptor(self):
         manifest = json.loads((TREE / 'runtime.json').read_text())
+        self.assertEqual(manifest['runtime']['parent'], 'base-15-1-r3')
         self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
         files = {entry['path']: entry for entry in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'], '0755')
