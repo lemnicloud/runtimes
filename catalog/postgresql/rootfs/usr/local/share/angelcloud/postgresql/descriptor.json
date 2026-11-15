@@ -1,19 +1,11 @@
 {
   "protocol": 1,
   "operations": {
-    "database.initialize": {
-      "title": "Set up PostgreSQL",
-      "description": "Choose the administrator for this new database. Existing databases are never reinitialized.",
+    "admin.password": {
+      "title": "Set admin password",
+      "description": "Set or change the password for the postgres administrator account.",
       "post_install": true,
       "fields": {
-        "username": {
-          "type": "text",
-          "label": "Username",
-          "default": "postgres",
-          "placeholder": "postgres",
-          "max_length": 63,
-          "description": "Leave empty to use postgres."
-        },
         "password": {
           "type": "password_random",
           "label": "Password",
@@ -25,10 +17,9 @@
         }
       },
       "field_order": [
-        "username",
         "password"
       ],
-      "submit_label": "Set up PostgreSQL"
+      "submit_label": "Save password"
     }
   }
 }

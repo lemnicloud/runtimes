@@ -8,7 +8,8 @@ local function exists(path)
     f:close(); return true
 end
 local function available()
-    return not exists(data..'/PG_VERSION') and exists('/tmp/postgres/awaiting-setup')
+    if not exists(data..'/PG_VERSION') then return exists('/tmp/postgres/awaiting-setup') end
+    return process.run({'/usr/local/bin/pg_isready','-q','-h','/tmp/postgres','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres'},'')
 end
 local failures={
     launching={'initializer_unavailable','The initializer could not start. Check that lockf and the initializer script are installed and executable.'},
@@ -18,41 +19,37 @@ local failures={
     password_pipe={'initialization_pipe_failed','The initializer could not create its private password pipe. Check the temporary directory and mkfifo availability.'},
     initdb={'initialization_failed','PostgreSQL initdb failed. No staged cluster was published; check the runtime installation, storage and jail settings.'},
     publish={'initialization_publish_failed','The completed cluster could not be published. Check for existing or incomplete files in the data directory; existing data was not replaced.'},
+    local_auth={'local_admin_unavailable','Could not connect locally as postgres. Redeploy the updated runtime and check that this cluster has a postgres role.'},
+    password_change={'password_change_failed','The postgres administrator password could not be changed. Check the database state before retrying.'},
     waiting_for_server={'server_start_timeout','The cluster was initialized, but PostgreSQL did not become ready. Check service startup logs; do not reinitialize the database.'},
 }
 rpc.main({
     descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json',
     inspect=function()
-        local initialized=exists(data..'/PG_VERSION')
-        return {protocol=1,status=(initialized or available()) and 'ready' or 'starting',operations={
-            ['database.initialize']={available=available(),reason=initialized and 'This database is already initialized. Existing credentials are unchanged.' or 'Waiting for the service to prepare database setup.'}
+        local ready=available()
+        return {protocol=1,status=ready and 'ready' or 'starting',operations={
+            ['admin.password']={available=ready,reason=ready and '' or 'Waiting for the service to accept administrator password changes.'}
         }}
     end,
     invoke={
-        ['database.initialize']=function(values)
-            if not available() then return rpc.failure('already_initialized','Setup is unavailable. Existing database files are never replaced.') end
-            local username=values.username
-            if username==nil or username==rpc.json.null or username=='' then username='postgres' end
-            -- initdb uses line-based password input and PostgreSQL identifiers are 63 bytes.
-            if #username>63 or username:find('[%z\r\n]') or username:lower():sub(1,3)=='pg_' then
-                return rpc.failure('validation_failed','Choose a valid administrator username.',{username='Use at most 63 bytes, no line breaks, and no pg_ prefix.'})
-            end
+        ['admin.password']=function(values)
+            if not available() then return rpc.failure('operation_unavailable','Waiting for the service to accept administrator password changes.') end
             if values.password:find('[%z\r\n]') then
                 return rpc.failure('validation_failed','Choose a single-line password.',{password='Passwords cannot contain NUL or line breaks.'})
             end
-            rpc.progress('Initializing PostgreSQL')
+            rpc.progress('Saving administrator password')
             local status=io.open('/tmp/postgres/setup-phase','w')
             if not status then return rpc.failure('initialization_unavailable','The initializer status directory is not writable.') end
             status:write('launching\n'); status:close()
-            local ok=process.run({'/usr/bin/lockf','-k','-t','0','/tmp/postgres/setup.lock','/usr/local/libexec/angelcloud-postgres-init',username},values.password..'\n')
+            local ok=process.run({'/usr/bin/lockf','-k','-t','0','/tmp/postgres/setup.lock','/usr/local/libexec/angelcloud-postgres-init'},values.password..'\n')
             if not ok then
                 local f=io.open('/tmp/postgres/setup-phase','r')
                 local phase=f and f:read(64); if f then f:close() end
                 phase=phase and phase:match('^([a-z_]+)\n$')
-                local failure=failures[phase] or {'initialization_failed','Database setup did not finish. Check the database state before retrying.'}
+                local failure=failures[phase] or {'password_save_failed','The administrator password could not be saved. Check the database state before retrying.'}
                 return rpc.failure(failure[1],failure[2])
             end
-            return rpc.success('PostgreSQL is ready. Your administrator account has been created.')
+            return rpc.success('The postgres administrator password has been saved.')
         end
     }
 })

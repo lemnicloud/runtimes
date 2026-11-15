@@ -25,36 +25,42 @@ class PostgreSQLManifestTest(unittest.TestCase):
         self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
         files = {entry['path']: entry for entry in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'], '0755')
-        op = json.loads(DESC.read_text())['operations']['database.initialize']
+        op = json.loads(DESC.read_text())['operations']['admin.password']
         self.assertTrue(op['post_install'])
-        self.assertEqual(op['fields']['username']['default'], 'postgres')
-        self.assertEqual(op['fields']['username']['placeholder'], 'postgres')
+        self.assertEqual(set(op['fields']), {'password'})
+        self.assertEqual(op['title'], 'Set admin password')
         self.assertEqual(op['fields']['password']['type'], 'password_random')
         self.assertEqual(op['fields']['password']['random_length'], 20)
 
     @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
-    def test_adapter_default_literal_stdin_and_initialized_guard(self):
+    def test_password_action_works_before_and_after_initialization(self):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
-            marker = root / 'awaiting-setup'
-            marker.touch()
+            (root / 'awaiting-setup').touch()
             source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
-            for username in ('', 'owner\'"$()'):
-                setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
-                setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
-                setup += "package.preload['angelcloud.process']=function() return {run=function(argv,input) assert(argv[1]=='/usr/bin/lockf'); assert(argv[#argv-1]=='/usr/local/libexec/angelcloud-postgres-init'); assert(argv[#argv]==" + json.dumps(username or 'postgres') + "); assert(input==\"literal '\\\" $() password\\n\"); return true end} end; "
-                setup += 'arg={"invoke"}; assert(load(' + json.dumps(source) + '))()'
-                body = json.dumps({'protocol': 1, 'operation': 'database.initialize', 'values': {'username': username, 'password': 'literal \'" $() password'}})
-                env = dict(os.environ, PGDATA=str(root / 'pgdata'))
-                result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True, env=env)
+            setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
+            setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
+            setup += "package.preload['angelcloud.process']=function() return {run=function(argv,input) if argv[1]=='/usr/local/bin/pg_isready' then assert(input=='');return true end; assert(argv[1]=='/usr/bin/lockf'); assert(#argv==6); assert(argv[#argv]=='/usr/local/libexec/angelcloud-postgres-init'); assert(input==" + json.dumps('literal \'" $() password\n') + "); return true end} end; "
+            body = json.dumps({'protocol': 1, 'operation': 'admin.password', 'values': {'password': 'literal \'" $() password'}})
+            env = dict(os.environ, PGDATA=str(root / 'pgdata'))
+            for initialized in (False, True):
+                if initialized:
+                    (root / 'pgdata').mkdir()
+                    (root / 'pgdata/PG_VERSION').write_text('18\n')
+                    (root / 'awaiting-setup').unlink()
+                invoke = setup + 'arg={"invoke"}; assert(load(' + json.dumps(source) + '))()'
+                result = subprocess.run(['lua', '-e', invoke], input=body, text=True, capture_output=True, env=env)
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
                 self.assertTrue(json.loads(result.stdout.splitlines()[-1])['success'])
                 self.assertNotIn('literal', result.stdout)
-            (root / 'pgdata').mkdir()
-            (root / 'pgdata/PG_VERSION').write_text('18\n')
-            result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True, env=env)
+                inspect = setup + 'arg={"inspect"}; assert(load(' + json.dumps(source) + '))()'
+                result = subprocess.run(['lua', '-e', inspect], text=True, capture_output=True, env=env)
+                self.assertTrue(json.loads(result.stdout)['operations']['admin.password']['available'])
+            # Removed username customization is rejected even for direct callers.
+            bad = json.dumps({'protocol': 1, 'operation': 'admin.password', 'values': {'username': 'custom', 'password': 'not-executed-password'}})
+            result = subprocess.run(['lua', '-e', invoke], input=bad, text=True, capture_output=True, env=env)
             self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(json.loads(result.stdout)['code'], 'already_initialized')
+            self.assertEqual(json.loads(result.stdout)['code'], 'validation_failed')
 
     @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
     def test_failure_phases_are_actionable_and_untrusted_text_is_discarded(self):
@@ -62,12 +68,12 @@ class PostgreSQLManifestTest(unittest.TestCase):
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
             source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
-            for phase, code in [('launching', 'initializer_unavailable'), ('initdb', 'initialization_failed'), ('waiting_for_server', 'server_start_timeout'), ('untrusted_diagnostic_canary', 'initialization_failed')]:
+            for phase, code in [('launching', 'initializer_unavailable'), ('initdb', 'initialization_failed'), ('waiting_for_server', 'server_start_timeout'), ('untrusted_diagnostic_canary', 'password_save_failed')]:
                 setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
                 setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
                 setup += "package.preload['angelcloud.process']=function() return {run=function() local f=assert(io.open(" + json.dumps(str(root / 'setup-phase')) + ",'w'));f:write(" + json.dumps(phase + '\n') + ");f:close();return false end} end; "
                 setup += 'arg={"invoke"}; assert(load(' + json.dumps(source) + '))()'
-                body = json.dumps({'protocol': 1, 'operation': 'database.initialize', 'values': {'password': 'password_secret_canary'}})
+                body = json.dumps({'protocol': 1, 'operation': 'admin.password', 'values': {'password': 'password_secret_canary'}})
                 result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True, env=dict(os.environ, PGDATA=str(root / 'pgdata')))
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(json.loads(result.stdout.splitlines()[-1])['code'], code)
@@ -77,7 +83,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
 
 @unittest.skipUnless(all(shutil.which(p) for p in ('initdb', 'postgres', 'psql', 'pg_ctl', 'pg_isready')) and os.getuid() != 0, 'Native non-root PostgreSQL tools unavailable')
 class PostgreSQLLifecycleTest(unittest.TestCase):
-    def test_wait_setup_socket_auth_restart_and_existing_data(self):
+    def test_setup_rotation_and_restart_preserve_data_and_tcp_auth(self):
         with tempfile.TemporaryDirectory(prefix='acpg-', dir='/tmp') as tmp:
             root = Path(tmp)
             data, sock = root / 'data', root / 'socket'
@@ -86,7 +92,7 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
             tools.mkdir()
             # Only the UID guard is stubbed; initdb, server and clients are native.
             uid = tools / 'id'
-            uid.write_text('#!/bin/sh\nprintf "1000\\n"\n')
+            uid.write_text('#!/bin/sh\ncase "$1" in -un) exec /usr/bin/id -un ;; *) printf "1000\\n" ;; esac\n')
             uid.chmod(0o755)
             for filename in ('rootfs/usr/local/bin/angelcloud-postgres', 'rootfs/usr/local/libexec/angelcloud-postgres-init', 'rootfs/home/svc/.profile.d/postgres.sh'):
                 source = (TREE / filename).read_text().replace('/srv/data', str(data)).replace('/tmp/postgres', str(sock))
@@ -98,8 +104,8 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
             for key in ('PGHOST', 'PGHOSTADDR', 'PGUSER', 'PGPASSWORD', 'PGSERVICE', 'PGDATABASE', 'PGPORT', 'POSTGRES_USER', 'POSTGRES_PASSWORD'):
                 env.pop(key, None)
             password = 'native-test \'" $() symbols12!'
-            username = 'database-owner'
-            init = ['sh', str(root / 'angelcloud-postgres-init'), username]
+            username = 'postgres'
+            init = ['sh', str(root / 'angelcloud-postgres-init')]
             query = ['psql', '-X', '-w', '-h', str(sock), '-p', str(port), '-U', username, '-d', 'postgres', '-Atc', 'select current_user']
             with (root / 'server.log').open('w') as log:
                 server = subprocess.Popen(['sh', str(root / 'angelcloud-postgres')], env=env, stdout=log, stderr=log)
@@ -138,7 +144,6 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     self.assertNotIn(password, result.stdout + result.stderr)
                     self.assertEqual(list(sock.glob('initdb.*')), [], 'Password FIFO leaked after success')
                     self.assertEqual((sock / 'setup-phase').read_text().strip(), 'ready')
-                    self.assertEqual((data / 'pgdata/.angelcloud-user').read_text().strip(), username)
                     self.assertEqual(sock.stat().st_mode & 0o777, 0o700)
                     authed = dict(env, PGPASSWORD=password)
                     for host in (str(sock), '127.0.0.1'):
@@ -147,14 +152,35 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                         self.assertEqual(result.stdout.strip(), username)
                         bad = subprocess.run(command, env=dict(env, PGPASSWORD='wrong-test-password'), capture_output=True, text=True, timeout=10)
-                        self.assertNotEqual(bad.returncode, 0)
+                        self.assertEqual(bad.returncode == 0, host == str(sock), 'Only the private socket uses peer authentication')
                     profile = '. "$1"; printf "%s|%s|%s" "$PGHOST" "$PGUSER" "$PGDATABASE"'
                     result = subprocess.run(['sh', '-c', profile, 'profile', str(root / 'postgres.sh')], env=env, capture_output=True, text=True)
                     self.assertEqual(result.stdout, f'{sock}|{username}|postgres')
-                    # Reinvoking setup cannot replace or reset an existing database.
-                    result = subprocess.run(init, input='replacement-password\n', env=env, capture_output=True, text=True, timeout=10)
-                    self.assertNotEqual(result.returncode, 0)
+                    # Preserve real application data across password rotation and restart.
+                    payload = query.copy(); payload[-1] = "CREATE TABLE app_state(value text); INSERT INTO app_state VALUES ('keep me')"
+                    self.assertEqual(subprocess.run(payload, env=authed, capture_output=True).returncode, 0)
+                    # Log every statement to verify plaintext credentials never become SQL.
+                    logging = query.copy(); logging[-1] = "ALTER SYSTEM SET log_statement = 'all';"
+                    self.assertEqual(subprocess.run(logging, env=env, capture_output=True).returncode, 0)
+                    logging[-1] = 'SELECT pg_reload_conf()'
+                    subprocess.run(logging, env=env, capture_output=True, check=True)
+                    changed = "rotated-test \'\" $() \\ symbols34!"
+                    result = subprocess.run(init, input=changed + '\n', env=env, capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertNotIn(changed, result.stdout + result.stderr)
+                    tcp = query.copy(); tcp[4] = '127.0.0.1'
+                    self.assertNotEqual(subprocess.run(tcp, env=authed, capture_output=True).returncode, 0, 'Old password still authenticates')
+                    authed = dict(env, PGPASSWORD=changed)
+                    self.assertEqual(subprocess.run(tcp, env=authed, capture_output=True).returncode, 0, 'New password does not authenticate')
+                    payload[-1] = 'SELECT value FROM app_state'
+                    self.assertEqual(subprocess.run(payload, env=env, capture_output=True, text=True).stdout.strip(), 'keep me')
                     server.terminate(); server.wait(timeout=15)
+                    # Simulate an existing SCRAM-only cluster from the previous runtime.
+                    # Startup must add local management access without losing its rules.
+                    for config in ('pg_hba.conf', 'pg_ident.conf'):
+                        path = data / 'pgdata' / config
+                        original = path.read_text().split('# END angelcloud local administrator\n', 1)[1]
+                        path.write_text('# legacy custom configuration preserved\n' + original)
                     server = subprocess.Popen(['sh', str(root / 'angelcloud-postgres')], env=env, stdout=log, stderr=log)
                     for _ in range(100):
                         ready = subprocess.run(['pg_isready', '-q', '-h', str(sock), '-p', str(port)], env=env, capture_output=True)
@@ -164,6 +190,12 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     self.assertFalse((sock / 'awaiting-setup').exists())
                     result = subprocess.run(query, env=authed, capture_output=True, text=True, timeout=10)
                     self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual((data / 'pgdata/pg_hba.conf').read_text().count('# BEGIN angelcloud local administrator'), 1)
+                    self.assertIn('# legacy custom configuration preserved', (data / 'pgdata/pg_hba.conf').read_text())
+                    self.assertIn('# legacy custom configuration preserved', (data / 'pgdata/pg_ident.conf').read_text())
+                    self.assertEqual(subprocess.run(tcp, env=authed, capture_output=True).returncode, 0)
+                    self.assertNotEqual(subprocess.run(tcp, env=dict(env, PGPASSWORD=password), capture_output=True).returncode, 0)
+                    self.assertEqual(subprocess.run(payload, env=env, capture_output=True, text=True).stdout.strip(), 'keep me')
                 finally:
                     if server.poll() is None:
                         server.terminate()
@@ -171,6 +203,8 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                         except subprocess.TimeoutExpired:
                             subprocess.run(['pg_ctl', '-D', env['PGDATA'], '-m', 'immediate', 'stop'], capture_output=True)
                             server.kill(); server.wait()
+            self.assertNotIn(password, (root / 'server.log').read_text())
+            self.assertNotIn(changed, (root / 'server.log').read_text())
 
 
 if __name__ == '__main__': unittest.main()
