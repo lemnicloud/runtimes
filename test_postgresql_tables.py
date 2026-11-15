@@ -102,15 +102,30 @@ class PostgreSQLTablesTest(unittest.TestCase):
     def test_protection_dependencies_and_active_sessions(self):
         self.assertEqual(self.invoke('postgres', 'user.delete')['code'], 'operation_unavailable')
         self.assertTrue(self.create('owned_database', True)['success'])
-        self.assertEqual(self.invoke('owned_database', 'user.delete')['type'], 'error')
+        self.assertEqual(self.invoke('owned_database', 'user.delete')['code'], 'role_owns_database')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname='owned_database'"), '1')
+        self.sql('ALTER DATABASE owned_database OWNER TO postgres')
+        self.assertTrue(self.invoke('owned_database', 'user.delete')['success'])
+        self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname='owned_database'"), '1')
+        self.assertTrue(self.create('object_owner')['success'])
+        self.sql('CREATE TABLE delete_dependency(value text); ALTER TABLE delete_dependency OWNER TO object_owner;')
+        self.assertEqual(self.invoke('object_owner', 'user.delete')['code'], 'role_dependencies')
+        self.assertEqual(self.sql('SELECT count(*) FROM delete_dependency'), '0')
+        self.sql('ALTER TABLE delete_dependency OWNER TO postgres')
+        self.assertTrue(self.invoke('object_owner', 'user.delete')['success'])
+        self.assertTrue(self.create('grant_holder')['success'])
+        self.sql('GRANT SELECT ON delete_dependency TO grant_holder')
+        self.assertEqual(self.invoke('grant_holder', 'user.delete')['code'], 'role_dependencies')
+        self.sql('REVOKE SELECT ON delete_dependency FROM grant_holder')
+        self.assertTrue(self.invoke('grant_holder', 'user.delete')['success'])
+
         self.assertTrue(self.create('active_role')['success'])
         session = subprocess.Popen(self.command('/usr/local/bin/psql', '-h', '/tmp/postgres', '-U', 'active_role', '-d', 'postgres', '-c', 'SELECT pg_sleep(30)'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             for _ in range(100):
                 if self.sql("SELECT count(*) FROM pg_stat_activity WHERE usename='active_role'") != '0': break
                 time.sleep(.02)
-            self.assertEqual(self.invoke('active_role', 'user.delete')['type'], 'error')
+            self.assertEqual(self.invoke('active_role', 'user.delete')['code'], 'active_sessions')
             self.assertIsNone(session.poll(), 'Operation terminated a database session')
         finally:
             self.sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='active_role'")
