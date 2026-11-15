@@ -1,0 +1,32 @@
+#!/bin/sh
+# Invoked under lockf as UID 1000. The password arrives only on stdin.
+set -eu
+umask 077
+[ "$(id -u)" = 1000 ] || exit 1
+[ -d /srv/data ] && [ -f /tmp/postgres/awaiting-setup ] || exit 1
+PGDATA="${PGDATA:-/srv/data/pgdata}"
+case "$PGDATA" in /*) ;; *) exit 1 ;; esac
+[ "$PGDATA" != / ] && [ ! -s "$PGDATA/PG_VERSION" ] || exit 1
+username="${1:-postgres}"
+IFS= read -r password
+[ -n "$password" ] || exit 1
+mkdir -p "$(dirname "$PGDATA")"
+stage=$(mktemp -d "${PGDATA}.angelcloud-init.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+# initdb reads the first line from stdin, never a password argument or disk file.
+printf '%s\n' "$password" | initdb -D "$stage" -U "$username" --pwfile=/dev/stdin \
+    --auth-local=scram-sha-256 --auth-host=scram-sha-256 --no-locale -E UTF8
+unset password
+printf '\nhost all all 0.0.0.0/0 scram-sha-256\nhost all all ::/0 scram-sha-256\n' >> "$stage/pg_hba.conf"
+printf '%s\n' "$username" > "$stage/.angelcloud-user"
+# Never initialize over existing data, including an incomplete/unknown directory.
+if [ -e "$PGDATA" ]; then rmdir "$PGDATA"; fi
+mv "$stage" "$PGDATA"
+trap - EXIT
+attempt=0
+while ! pg_isready -q -h /tmp/postgres -p "${PORT:-5432}" -d postgres -U "$username"; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 60 ] || exit 1
+    sleep 1
+done

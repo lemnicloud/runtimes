@@ -25,28 +25,23 @@
     "packages": [
       "postgresql18-server"
     ],
-    "parent": "base-15-1-r1",
+    "parent": "base-15-1-r3",
     "pools": [
       "x"
     ],
     "private": true,
-    "required_envs": {
-      "POSTGRES_PASSWORD": {
-        "description": "Superuser password for initialization and interactive shell.",
-        "immutable": true,
-        "secret": true
-      }
-    },
+    "required_envs": null,
     "required_mount_path": "data",
     "service_user": "postgresql",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
-      "postgres --version"
+      "postgres --version",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"angelcloud.process\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": ""
+    "rpc": "/usr/local/libexec/angelcloud-svc-rpc"
   },
   "files": [
     {
@@ -59,6 +54,21 @@
       "mode": "0755",
       "path": "/usr/local/bin/angelcloud-postgres",
       "source": "rootfs/usr/local/bin/angelcloud-postgres"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelcloud-postgres-init",
+      "source": "rootfs/usr/local/libexec/angelcloud-postgres-init"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelcloud-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc"
+    },
+    {
+      "mode": "0644",
+      "path": "/usr/local/share/angelcloud/postgresql/descriptor.json",
+      "source": "rootfs/usr/local/share/angelcloud/postgresql/descriptor.json"
     }
   ],
   "setup_commands": null,
