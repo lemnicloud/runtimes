@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 0,
+    "description": "Programming language that lets you work quickly and integrate systems more effectively",
+    "display_name": "Python 3",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "",
+    "envs": {
+      "PATH": "/srv/.venv/bin:/usr/local/python/bin:/usr/local/bin:/usr/bin:/bin",
+      "PYTHONUNBUFFERED": "1"
+    },
+    "example_build_script_prefill": false,
+    "example_entrypoint": "python3 main.py",
+    "example_entrypoint_editor": "python3 main.py",
+    "example_source_filename": "main.py",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "python-3",
+    "packages": [
+      "python314"
+    ],
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": "",
+    "service_user": "python",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "python3.14 --version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0755",
+      "path": "/usr/local/python/bin/pip",
+      "source": "rootfs/usr/local/python/bin/pip"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/python/bin/python",
+      "source": "rootfs/usr/local/python/bin/python"
+    }
+  ],
+  "setup_commands": [
+    "setup/000.sh"
+  ],
+  "text": {
+    "example_source_code": "examples/source.txt",
+    "example_build_script": "examples/build.sh"
+  },
+  "icon": "icon.webp"
+}

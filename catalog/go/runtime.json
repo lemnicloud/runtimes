@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": true,
+    "default_port": 0,
+    "description": "An open source programming language that makes it simple to build secure, scalable systems.",
+    "display_name": "Go",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "",
+    "envs": {
+      "CGO_ENABLED": "0"
+    },
+    "example_build_script_prefill": true,
+    "example_entrypoint": "./target",
+    "example_entrypoint_editor": "./target",
+    "example_source_filename": "main.go",
+    "freebsd_release": "",
+    "min_cpu": 0.25,
+    "min_memory_mb": 256,
+    "name": "go",
+    "packages": null,
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": "",
+    "service_user": "go",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "go version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "./target",
+    "target_binary_example_editor": "./target",
+    "rpc": ""
+  },
+  "files": null,
+  "setup_commands": [
+    "setup/000.sh"
+  ],
+  "text": {
+    "example_source_code": "examples/source.txt",
+    "example_build_script": "examples/build.sh"
+  },
+  "icon": "icon.webp"
+}

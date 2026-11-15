@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+: "${PORT:?Set PORT before starting PocketBase.}"
+
+mkdir -p /srv/data/pb_data /srv/data/pb_hooks /srv/data/pb_public
+
+exec pocketbase serve \
+	--dir=/srv/data/pb_data \
+	--publicDir=/srv/data/pb_public \
+	--hooksDir=/srv/data/pb_hooks \
+	--http "0.0.0.0:${PORT}"

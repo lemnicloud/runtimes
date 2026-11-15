@@ -1,0 +1,13 @@
+# vaultwarden
+
+`setup/000.sh` downloads the latest FreeBSD amd64 build from `lemnicloud/vaultwarden-freebsd-build`, checks the sha256, installs `/usr/local/bin/vaultwarden`, and copies `web-vault` to `/usr/local/share/web-vault`.
+
+`angelcloud-vaultwarden` sets `ROCKET_ADDRESS` to `0.0.0.0` and `ROCKET_PORT` from `PORT`. When `PORT` is unset, the port is 8080.
+
+## Environment
+
+| Variable | Value |
+|---|---|
+| `DATA_FOLDER` | `/srv/data` |
+| `IP_HEADER` | `X-Real-IP` |
+| `WEB_VAULT_FOLDER` | `/usr/local/share/web-vault` |

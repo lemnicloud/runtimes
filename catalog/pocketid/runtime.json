@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": true,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 1411,
+    "description": "User-friendly OpenID Connect Certified\u2122 and OAuth 2.0 provider that lets users sign in to your applications with passkeys.",
+    "display_name": "Pocket ID",
+    "enabled": true,
+    "entrypoint": "angelcloud-pocketid",
+    "env_reference": "https://pocket-id.org/docs/configuration/environment-variables",
+    "envs": {
+      "TRUST_PROXY": "true",
+      "UPLOAD_PATH": "/srv/data/uploads"
+    },
+    "example_build_script": "",
+    "example_build_script_prefill": false,
+    "example_entrypoint": "",
+    "example_entrypoint_editor": "",
+    "example_source_code": "",
+    "example_source_filename": "",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "pocketid",
+    "packages": [
+      "postgresql18-client"
+    ],
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": {
+      "DB_CONNECTION_STRING": {
+        "default": "/srv/data/pocket-id.db",
+        "description": "Database URL for storing Pocket ID data, supports path for SQLite and postgresql://.",
+        "immutable": false,
+        "secret": false
+      },
+      "ENCRYPTION_KEY": {
+        "default": "",
+        "description": "Encrypts sensitive data such as the token signing keys, at least 16 bytes. Generate one using `openssl rand -base64 32`",
+        "immutable": true,
+        "secret": true
+      }
+    },
+    "required_mount_path": "data",
+    "service_user": "pocket-id",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "pocket-id version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-pocketid",
+      "source": "rootfs/usr/local/bin/angelcloud-pocketid"
+    }
+  ],
+  "setup_commands": [
+    "setup/000.sh"
+  ],
+  "text": {},
+  "icon": "icon.png"
+}

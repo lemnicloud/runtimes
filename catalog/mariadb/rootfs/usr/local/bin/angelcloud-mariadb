@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+
+[ -d /srv/data ] || { echo "Attach a volume at data to keep the database." >&2; exit 1; }
+
+datadir="${MARIADB_DATADIR:-/srv/data/mysql}"
+case $datadir in
+/srv/data/*) ;;
+*) echo "MARIADB_DATADIR must be a directory under /srv/data." >&2; exit 1 ;;
+esac
+case $datadir in
+*..*) echo "MARIADB_DATADIR must stay under /srv/data." >&2; exit 1 ;;
+esac
+
+port="${PORT:-3306}"
+server=/usr/local/libexec/mariadbd
+install_db=/usr/local/bin/mariadb-install-db
+client=/usr/local/bin/mariadb
+
+[ -x "$server" ] || { echo "MariaDB server is not installed ($server)." >&2; exit 1; }
+[ -x "$install_db" ] || { echo "mariadb-install-db is not installed ($install_db)." >&2; exit 1; }
+[ -x "$client" ] || { echo "mariadb client is not installed ($client)." >&2; exit 1; }
+
+if [ ! -d "$datadir/mysql" ]; then
+	password="${MARIADB_ROOT_PASSWORD:-}"
+	[ -n "$password" ] || { echo "Set MARIADB_ROOT_PASSWORD as a secret before the first start." >&2; exit 1; }
+	flat=$(printf '%s' "$password" | tr -d '\n')
+	[ "$flat" = "$password" ] || { echo "MARIADB_ROOT_PASSWORD cannot contain a newline." >&2; exit 1; }
+
+	initialized=0
+	init_pid=
+	cleanup_init() {
+		if [ -n "$init_pid" ]; then
+			kill -TERM "$init_pid" 2>/dev/null || true
+			wait "$init_pid" 2>/dev/null || true
+			init_pid=
+		fi
+		if [ "$initialized" -eq 0 ]; then
+			rm -rf "$datadir"
+		fi
+	}
+	trap cleanup_init EXIT
+	trap 'exit 1' TERM INT HUP
+
+	# mysql_native_password string rules: backslash is an escape, quotes end the literal.
+	escaped=$(printf '%s' "$password" | sed 's/\\/\\\\/g' | sed "s/'/\\\\'/g")
+	sql=$(printf "ALTER USER 'root'@'localhost' IDENTIFIED BY '%s';\nCREATE USER 'root'@'%%' IDENTIFIED BY '%s';\nGRANT ALL PRIVILEGES ON *.* TO 'root'@'%%' WITH GRANT OPTION;\nFLUSH PRIVILEGES;\n" "$escaped" "$escaped")
+
+	mkdir -p "$datadir"
+	"$install_db" --no-defaults --basedir=/usr/local --datadir="$datadir" \
+		--auth-root-authentication-method=normal --skip-test-db
+
+	sock=/tmp/mysql-init.sock
+	rm -f "$sock"
+	"$server" --no-defaults --basedir=/usr/local --datadir="$datadir" \
+		--tmpdir=/tmp --innodb-use-native-aio=0 \
+		--skip-networking --socket="$sock" --pid-file=/tmp/mysql-init.pid &
+	init_pid=$!
+
+	i=0
+	until "$client" --no-defaults --protocol=socket --socket="$sock" -u root --batch -e "SELECT 1" >/dev/null 2>&1; do
+		if ! kill -0 "$init_pid" 2>/dev/null; then
+			echo "MariaDB stopped during initialization." >&2
+			exit 1
+		fi
+		i=$((i + 1))
+		[ "$i" -lt 120 ] || { echo "MariaDB did not become ready during initialization." >&2; exit 1; }
+		sleep 0.5
+	done
+
+	printf '%s\n' "$sql" | "$client" --no-defaults --protocol=socket --socket="$sock" -u root --batch
+
+	initialized=1
+	kill -TERM "$init_pid" 2>/dev/null || true
+	wait "$init_pid" 2>/dev/null || true
+	init_pid=
+	rm -f "$sock" /tmp/mysql-init.pid
+	trap - EXIT
+	trap - TERM INT HUP
+fi
+
+exec "$server" --no-defaults --basedir=/usr/local --datadir="$datadir" \
+	--bind-address=0.0.0.0 --port="$port" \
+	--socket=/tmp/mysql.sock --pid-file=/tmp/mysql.pid \
+	--tmpdir=/tmp --innodb-use-native-aio=0 --skip-name-resolve

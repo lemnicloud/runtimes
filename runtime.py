@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Version complete PocketBase runtime definitions as editable local files.
+
+pull exports to a NEW directory. plan is read-only. apply requires --write.
+Credentials: ANGELCLOUD_TOKEN or --password-file (or a hidden password prompt).
+Default superuser email: syahrial@lemniskett.moe; override with --email.
+"""
+import argparse
+import getpass
+import json
+import mimetypes
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+
+FIELDS = set('''name base_packages packages envs smoke_tests pools audit_policy enabled
+ display_name description sort_order example_entrypoint application entrypoint
+ default_port private required_envs min_cpu min_memory_mb shell required_mount_path
+ example_source_filename example_source_code example_build_script example_entrypoint_editor
+ env_reference base parent freebsd_release service_user example_build_script_prefill'''.split())
+OPTIONAL = {'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor'}
+FIELDS |= OPTIONAL
+MANAGED = FIELDS | {'files', 'setup_commands', 'icon'}
+SYSTEM = {'id', 'created', 'updated', 'definition_hash'}
+TEXT = {'example_source_code': 'examples/source.txt', 'example_build_script': 'examples/build.sh'}
+NAME = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
+
+
+class ConfigError(Exception):
+    pass
+
+
+def dump(value):
+    return json.dumps(value, indent=2, ensure_ascii=False) + '\n'
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ConfigError(f'duplicate JSON key: {key}')
+        result[key] = value
+    return result
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
+
+
+def local_path(root, source):
+    if not isinstance(source, str) or not source or '\\' in source:
+        raise ConfigError(f'invalid local source: {source!r}')
+    path = PurePosixPath(source)
+    if path.is_absolute() or '..' in path.parts or str(path) != source:
+        raise ConfigError(f'unsafe local source: {source!r}')
+    result = root / source
+    # Reject even internal symlinks so a checkout cannot silently change meaning.
+    for part in [result, *result.parents]:
+        if part == root.parent:
+            break
+        if part.is_symlink():
+            raise ConfigError(f'symlink source: {source}')
+    return result
+
+
+def target_source(target):
+    if not isinstance(target, str) or not target.startswith('/') or target == '/':
+        raise ConfigError(f'invalid template path: {target!r}')
+    source = 'rootfs/' + target[1:]
+    if str(PurePosixPath(target)) != target or '..' in PurePosixPath(target).parts:
+        raise ConfigError(f'unsafe template path: {target!r}')
+    return source
+
+
+class API:
+    def __init__(self, url, email=None, password_file=None):
+        self.url = url.rstrip('/')
+        parsed = urllib.parse.urlsplit(self.url)
+        if parsed.scheme != 'https' and not (parsed.scheme == 'http' and parsed.hostname in ('localhost', '127.0.0.1', '::1')):
+            raise ConfigError('use HTTPS, or HTTP on localhost')
+        self.token = os.environ.get('ANGELCLOUD_TOKEN', '')
+        if not self.token:
+            if not email:
+                raise ConfigError('--email is required without ANGELCLOUD_TOKEN')
+            password = Path(password_file).read_text().rstrip('\r\n') if password_file else getpass.getpass('Superuser password: ')
+            self.token = self.request('POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password})['token']
+
+    def request(self, method, path, data=None, raw=False, icon=None):
+        headers = {'Origin': self.url, 'User-Agent': 'angelcloud-runtime-config/1'}
+        if self.token:
+            headers['Authorization'] = self.token
+        body = None
+        if data is not None:
+            if icon is None:
+                body = json.dumps(data).encode()
+                headers['Content-Type'] = 'application/json'
+            else:
+                boundary = 'angelcloud-' + os.urandom(16).hex()
+                chunks = []
+                for key, value in data.items():
+                    value = json.dumps(value) if isinstance(value, (dict, list, bool)) or value is None else str(value)
+                    chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
+                filename, content = icon
+                mime = mimetypes.guess_type(filename)[0] or 'application/octet-stream'
+                chunks.append(f'--{boundary}\r\nContent-Disposition: form-data; name="icon"; filename="{filename}"\r\nContent-Type: {mime}\r\n\r\n'.encode() + content + b'\r\n')
+                chunks.append(f'--{boundary}--\r\n'.encode())
+                body = b''.join(chunks)
+                headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.url + path, data=body, headers=headers, method=method), timeout=60) as response:
+                result = response.read()
+                return result if raw else json.loads(result)
+        except urllib.error.HTTPError as error:
+            # Never echo server bodies, which may include submitted values.
+            raise ConfigError(f'{method} {path}: HTTP {error.code}; check authentication/schema/record validation') from None
+
+    def records(self, collection):
+        result, page = [], 1
+        while True:
+            data = self.request('GET', f'/api/collections/{collection}/records?perPage=500&sort=name&page={page}')
+            result.extend(data['items'])
+            if page >= data['totalPages']:
+                return result
+            page += 1
+
+    def schema(self):
+        schema = self.request('GET', '/api/collections/runtimes')
+        actual = {f['name'] for f in schema['fields']} - SYSTEM
+        if actual - MANAGED or (MANAGED - OPTIONAL) - actual:
+            raise ConfigError(f'runtime schema differs: unhandled={sorted(actual - MANAGED)}, missing={sorted(MANAGED - actual)}; update runtime.py before exporting/applying')
+        return schema
+
+    def icon(self, record):
+        if not record.get('icon'):
+            return None
+        name = urllib.parse.quote(record['icon'], safe='')
+        collection = record.get('collectionId', 'runtimes')
+        return self.request('GET', f'/api/files/{collection}/{record["id"]}/{name}', raw=True)
+
+
+def index(records):
+    result = {}
+    for record in records:
+        if record['name'] in result:
+            raise ConfigError('duplicate record name: ' + record['name'])
+        result[record['name']] = record
+    return result
+
+
+def write_record(root, record, runtimes, pools, icon):
+    name = record['name']
+    if not NAME.fullmatch(name):
+        raise ConfigError(f'invalid runtime name: {name}')
+    tree = root / name
+    tree.mkdir()
+    def write(source, content):
+        path = local_path(tree, source)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    runtime = {key: record[key] for key in sorted(FIELDS) if key in record}
+    runtime['parent'] = runtimes[runtime['parent']] if runtime['parent'] else ''
+    runtime['pools'] = [pools[pool] for pool in runtime['pools']]
+    manifest = {'format': 1, 'runtime': runtime, 'files': [], 'setup_commands': [], 'text': {}, 'icon': None}
+    seen = set()
+    for entry in record.get('files') or []:
+        source = target_source(entry['path'])
+        if source in seen:
+            raise ConfigError(f'{name}: duplicate file path {entry["path"]}')
+        seen.add(source)
+        write(source, entry['contents'].encode('utf-8'))
+        spec = {key: value for key, value in entry.items() if key != 'contents'}
+        if set(spec) - {'path', 'mode', 'owner'}:
+            raise ConfigError(f'{name}: unknown file metadata')
+        spec['source'] = source
+        manifest['files'].append(spec)
+    # null and [] have different definition hashes; retain the original shape.
+    if record.get('files') is None:
+        manifest['files'] = None
+    for number, command in enumerate(record.get('setup_commands') or []):
+        source = f'setup/{number:03d}.sh'
+        write(source, command.encode('utf-8'))
+        manifest['setup_commands'].append(source)
+    if record.get('setup_commands') is None:
+        manifest['setup_commands'] = None
+    for field, source in TEXT.items():
+        if runtime[field]:
+            write(source, runtime.pop(field).encode('utf-8'))
+            manifest['text'][field] = source
+    if icon is not None:
+        suffix = Path(record['icon']).suffix.lower()
+        if suffix not in ('.svg', '.png', '.webp'):
+            raise ConfigError(f'{name}: unsupported icon extension')
+        manifest['icon'] = 'icon' + suffix
+        write(manifest['icon'], icon)
+    write('runtime.json', dump(manifest).encode('utf-8'))
+
+
+def load_record(tree):
+    manifest = read_json(tree / 'runtime.json')
+    if set(manifest) != {'format', 'runtime', 'files', 'setup_commands', 'text', 'icon'} or manifest['format'] != 1:
+        raise ConfigError(f'{tree}: unsupported manifest shape/version')
+    runtime = manifest['runtime'].copy()
+    for field, source in manifest['text'].items():
+        if field not in TEXT or field in runtime:
+            raise ConfigError(f'{tree}: invalid/duplicate external text field {field}')
+        runtime[field] = local_path(tree, source).read_bytes().decode('utf-8')
+    if set(runtime) - FIELDS or (FIELDS - OPTIONAL) - set(runtime):
+        raise ConfigError(f'{tree}: runtime fields differ: missing={sorted(FIELDS-set(runtime))}, unknown={sorted(set(runtime)-FIELDS)}')
+    if runtime['name'] != tree.name or not NAME.fullmatch(tree.name):
+        raise ConfigError(f'{tree}: name must match directory (renames require explicit database migration)')
+    if not isinstance(runtime['pools'], list) or not all(isinstance(p, str) for p in runtime['pools']):
+        raise ConfigError(f'{tree}: pools must be names')
+    if not isinstance(runtime['parent'], str):
+        raise ConfigError(f'{tree}: parent must be a name or empty string')
+    for field in ('files', 'setup_commands'):
+        if manifest[field] is not None and not isinstance(manifest[field], list):
+            raise ConfigError(f'{tree}: {field} must be an array or null')
+    files = [] if manifest['files'] is not None else None
+    seen = set()
+    for spec in manifest['files'] or []:
+        if set(spec) - {'path', 'source', 'mode', 'owner'} or not {'path', 'source'} <= set(spec):
+            raise ConfigError(f'{tree}: invalid file metadata')
+        target_source(spec['path'])
+        if spec['path'] in seen:
+            raise ConfigError(f'{tree}: duplicate template path')
+        seen.add(spec['path'])
+        entry = {key: value for key, value in spec.items() if key != 'source'}
+        entry['contents'] = local_path(tree, spec['source']).read_bytes().decode('utf-8')
+        files.append(entry)
+    runtime['files'] = files
+    commands = manifest['setup_commands']
+    runtime['setup_commands'] = None if commands is None else [local_path(tree, source).read_bytes().decode('utf-8') for source in commands]
+    source = manifest['icon']
+    icon = None
+    if source is not None:
+        path = local_path(tree, source)
+        if path.suffix not in ('.svg', '.png', '.webp') or path.name != 'icon' + path.suffix:
+            raise ConfigError(f'{tree}: icon must be icon.svg, icon.png, or icon.webp')
+        icon = (path.name, path.read_bytes())
+    return runtime, icon
+
+
+def load_catalog(root):
+    if root.is_symlink():
+        raise ConfigError(f'{root}: runtime/catalog directory must not be a symlink')
+    if (root / 'runtime.json').is_file():
+        return [load_record(root)]
+    configs = []
+    for tree in sorted(root.iterdir()):
+        if tree.name.startswith('.') or not tree.is_dir():
+            continue
+        if tree.is_symlink() or not (tree / 'runtime.json').is_file():
+            raise ConfigError(f'{tree}: expected a runtime directory with runtime.json')
+        configs.append(load_record(tree))
+    if not configs:
+        raise ConfigError(f'{root}: no runtime manifests found')
+    index([record for record, _ in configs])
+    return configs
+
+
+def pull(api, destination):
+    if destination.exists():
+        raise ConfigError('destination exists; export to a fresh directory and compare before replacing')
+    api.schema()
+    runtimes = api.records('runtimes')
+    pools = api.records('runner_pools')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = Path(tempfile.mkdtemp(prefix='.runtime-export-', dir=destination.parent))
+    try:
+        names = {r['id']: r['name'] for r in runtimes}
+        pool_names = {p['id']: p['name'] for p in pools}
+        for record in runtimes:
+            write_record(temporary, record, names, pool_names, api.icon(record))
+        load_catalog(temporary)
+        temporary.rename(destination)
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
+    print(f'Exported {len(runtimes)} runtimes to {destination}')
+
+
+def plan(api, configs):
+    schema = api.schema()
+    fields = {f['name'] for f in schema['fields']} - SYSTEM - {'icon'}
+    for record, _ in configs:
+        if set(record) != fields:
+            raise ConfigError(f'{record["name"]}: manifest and target schema fields differ; export from this target first')
+    existing = index(api.records('runtimes'))
+    pools = index(api.records('runner_pools'))
+    local = index([record for record, _ in configs])
+    changes = []
+    # Validate all references before any writes. Only one level of inheritance.
+    for record, icon in configs:
+        for pool in record['pools']:
+            if pool not in pools:
+                raise ConfigError(f'{record["name"]}: unknown pool {pool}')
+        parent = record['parent']
+        if parent:
+            base = local.get(parent, existing.get(parent))
+            if not base or not base['base'] or not base['enabled'] or record['base']:
+                raise ConfigError(f'{record["name"]}: parent must be an enabled base')
+        old = existing.get(record['name'])
+        if old and old['base'] != record['base']:
+            raise ConfigError(f'{record["name"]}: base kind cannot change on an existing runtime')
+        comparable = record.copy()
+        comparable['pools'] = [pools[name]['id'] for name in record['pools']]
+        comparable['parent'] = existing[parent]['id'] if parent in existing else parent
+        fields = sorted(key for key, value in comparable.items() if old is None or value != old.get(key))
+        if old is None or (icon[1] if icon else None) != api.icon(old):
+            fields.append('icon')
+        if fields:
+            changes.append((record, icon, old, fields))
+    return changes, existing, pools
+
+
+def apply(api, changes, existing, pools):
+    # Bases first on creation; expansion before children, contraction after them.
+    def order(change):
+        record, _, old, _ = change
+        if not record['base']:
+            return 1
+        removing = old and (not record['enabled'] or not set(old['pools']) <= {pools[n]['id'] for n in record['pools']})
+        return 2 if removing else 0
+    for record, icon, old, fields in sorted(changes, key=order):
+        payload = record.copy()
+        payload['pools'] = [pools[name]['id'] for name in record['pools']]
+        parent = record['parent']
+        payload['parent'] = existing[parent]['id'] if parent else ''
+        # Send only changes. Preserve runtime IDs and all operational records.
+        payload = {key: value for key, value in payload.items() if key in fields}
+        changed_icon = 'icon' in fields
+        if changed_icon and icon is None:
+            payload['icon'] = ''
+        path = '/api/collections/runtimes/records'
+        if old:
+            path += '/' + old['id']
+        saved = api.request('PATCH' if old else 'POST', path, payload, icon=icon if changed_icon else None)
+        existing[record['name']] = saved
+        print(f'Applied {record["name"]}', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=['pull', 'validate', 'plan', 'apply'])
+    parser.add_argument('directory', type=Path, help='catalog or single runtime directory; pull uses a new export destination')
+    parser.add_argument('--url', default='https://angelcloud.lemniskett.moe')
+    parser.add_argument('--email', default='syahrial@lemniskett.moe',
+                        help='superuser email (default: %(default)s)')
+    parser.add_argument('--password-file', help='private file containing the password; never checked in')
+    parser.add_argument('--write', action='store_true', help='required to apply changes')
+    args = parser.parse_args()
+    try:
+        if args.command == 'validate':
+            print(f'Validated {len(load_catalog(args.directory))} runtime definitions')
+            return 0
+        configs = None if args.command == 'pull' else load_catalog(args.directory)
+        api = API(args.url, args.email, args.password_file)
+        if args.command == 'pull':
+            pull(api, args.directory)
+        else:
+            changes, existing, pools = plan(api, configs)
+            for record, _, old, fields in changes:
+                print(f'{"UPDATE" if old else "CREATE"} {record["name"]}: {", ".join(fields)}')
+            print(f'{len(changes)} change(s); remote runtimes absent locally are retained')
+            if args.command == 'apply':
+                if not args.write:
+                    raise ConfigError('apply requires --write; no changes made')
+                apply(api, changes, existing, pools)
+        return 0
+    except (ConfigError, OSError, ValueError, KeyError, TypeError, urllib.error.URLError) as error:
+        print(f'error: {error}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

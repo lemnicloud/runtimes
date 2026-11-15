@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 0,
+    "description": "All-in-one toolkit for JavaScript and TypeScript apps.",
+    "display_name": "Bun",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "",
+    "envs": null,
+    "example_build_script_prefill": false,
+    "example_entrypoint": "bun src/index.ts",
+    "example_entrypoint_editor": "bun index.ts",
+    "example_source_filename": "index.ts",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "bun",
+    "packages": null,
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": "",
+    "service_user": "bun",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "bun --version"
+    ],
+    "sort_order": 1,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": null,
+  "setup_commands": [
+    "setup/000.sh"
+  ],
+  "text": {
+    "example_source_code": "examples/source.txt",
+    "example_build_script": "examples/build.sh"
+  },
+  "icon": "icon.png"
+}

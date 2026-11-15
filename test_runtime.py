@@ -1,0 +1,156 @@
+import copy
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import runtime
+
+
+def record(name='base', **extra):
+    row = {field: '' for field in runtime.FIELDS}
+    row.update(id='runtimeid', name=name, base=True, enabled=True, pools=['poolid'],
+               parent='', files=[], setup_commands=[], envs={}, smoke_tests=[],
+               base_packages=['FreeBSD-set-minimal-jail'], packages=[], icon='',
+               example_source_code='print("hello")\r\n', example_build_script='echo ok\n')
+    row.update(extra)
+    return row
+
+
+class FakeAPI:
+    def __init__(self, rows):
+        self.rows, self.writes = copy.deepcopy(rows), []
+
+    def schema(self):
+        return {'fields': [{'name': f} for f in runtime.MANAGED | runtime.SYSTEM]}
+
+    def records(self, collection):
+        return [{'id': 'poolid', 'name': 'pool'}] if collection == 'runner_pools' else self.rows
+
+    def icon(self, row):
+        return b'<svg/>' if row['icon'] else None
+
+    def request(self, method, path, payload, icon=None):
+        self.writes.append((method, path, payload, icon))
+        return dict(payload, id='newid')
+
+
+class RuntimeTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def export(self, row, icon=None):
+        runtime.write_record(self.root, row, {'runtimeid': 'base'}, {'poolid': 'pool'}, icon)
+        return self.root / row['name']
+
+    def test_exact_roundtrip(self):
+        row = record(files=[{'path': '/z', 'contents': 'z\r\n', 'mode': '0600', 'owner': 1000},
+                            {'path': '/a', 'contents': 'a\n', 'mode': '0755', 'owner': 'svc:svc'}],
+                     setup_commands=['echo one\n', 'echo two'], envs={'MULTILINE': 'a\nb='},
+                     required_envs={'PASS': {'secret': True, 'immutable': True}})
+        loaded, icon = runtime.load_record(self.export(row))
+        expected = {k: row[k] for k in runtime.MANAGED - {'icon'}}
+        expected['pools'] = ['pool']
+        self.assertEqual(loaded, expected)
+        self.assertIsNone(icon)
+
+    def test_single_runtime_selection_excludes_siblings(self):
+        selected = self.export(record())
+        self.export(record('other', id='otherid'))
+        configs = runtime.load_catalog(selected)
+        self.assertEqual([row['name'] for row, _ in configs], ['base'])
+        self.assertEqual(configs, [runtime.load_record(selected)])
+        self.assertEqual(len(runtime.load_catalog(self.root)), 2)
+
+    def test_single_runtime_symlink_rejected(self):
+        selected = self.export(record())
+        link = self.root / 'alias'
+        link.symlink_to(selected, target_is_directory=True)
+        with self.assertRaises(runtime.ConfigError):
+            runtime.load_catalog(link)
+
+    def test_null_arrays(self):
+        loaded, _ = runtime.load_record(self.export(record(files=None, setup_commands=None)))
+        self.assertIsNone(loaded['files'])
+        self.assertIsNone(loaded['setup_commands'])
+
+    def test_icon(self):
+        _, icon = runtime.load_record(self.export(record(icon='node_random.svg'), b'<svg/>'))
+        self.assertEqual(icon, ('icon.svg', b'<svg/>'))
+
+    def test_export_plan_noop(self):
+        row = record(icon='base_x.svg')
+        self.export(row, b'<svg/>')
+        api = FakeAPI([row])
+        self.assertEqual(runtime.plan(api, runtime.load_catalog(self.root))[0], [])
+        self.assertEqual(api.writes, [])
+
+    def test_apply_only_changed_fields(self):
+        row = record()
+        tree = self.export(row)
+        (tree / 'examples/source.txt').write_text('new code')
+        api = FakeAPI([row])
+        changes, existing, pools = runtime.plan(api, runtime.load_catalog(tree))
+        self.assertEqual(changes[0][3], ['example_source_code'])
+        runtime.apply(api, changes, existing, pools)
+        self.assertEqual(api.writes[0][0], 'PATCH')
+        self.assertEqual(api.writes[0][2], {'example_source_code': 'new code'})
+
+    def test_source_traversal_and_symlink(self):
+        for source in ('../outside', '/etc/passwd', 'a/../../b', 'a//b', 'a\\b'):
+            with self.assertRaises(runtime.ConfigError):
+                runtime.local_path(self.root, source)
+        (self.root / 'link').symlink_to('/tmp', target_is_directory=True)
+        with self.assertRaises(runtime.ConfigError):
+            runtime.local_path(self.root, 'link/file')
+
+    def test_duplicate_file(self):
+        row = record(files=[{'path': '/x', 'contents': 'a'}, {'path': '/x', 'contents': 'b'}])
+        with self.assertRaises(runtime.ConfigError):
+            self.export(row)
+
+    def test_duplicate_json_and_unknown_field(self):
+        path = self.export(record()) / 'runtime.json'
+        text = path.read_text()
+        path.write_text(text.replace('"format": 1', '"format": 1, "format": 1'))
+        with self.assertRaises(runtime.ConfigError):
+            runtime.load_record(path.parent)
+        path.write_text(text.replace('"name": "base"', '"name": "base", "definition_hash": "unsafe"'))
+        with self.assertRaises(runtime.ConfigError):
+            runtime.load_record(path.parent)
+
+    def test_unknown_pool_before_writes(self):
+        self.export(record())
+        configs = runtime.load_catalog(self.root)
+        configs[0][0]['pools'] = ['unknown']
+        api = FakeAPI([])
+        with self.assertRaises(runtime.ConfigError):
+            runtime.plan(api, configs)
+        self.assertFalse(api.writes)
+
+    def test_schema_drift(self):
+        api = object.__new__(runtime.API)
+        fields = [{'name': f} for f in runtime.MANAGED | runtime.SYSTEM | {'future_field'}]
+        with patch.object(api, 'request', return_value={'fields': fields}):
+            with self.assertRaises(runtime.ConfigError):
+                api.schema()
+
+    def test_new_base_before_child(self):
+        self.export(record())
+        self.export(record('child', base=False, parent='runtimeid'))
+        api = FakeAPI([])
+        changes, existing, pools = runtime.plan(api, list(reversed(runtime.load_catalog(self.root))))
+        runtime.apply(api, changes, existing, pools)
+        self.assertEqual([write[2]['name'] for write in api.writes], ['base', 'child'])
+        self.assertEqual(api.writes[1][2]['parent'], 'newid')
+
+    def test_pull_refuses_overwrite(self):
+        with self.assertRaises(runtime.ConfigError):
+            runtime.pull(FakeAPI([]), self.root)
+
+
+if __name__ == '__main__':
+    unittest.main()

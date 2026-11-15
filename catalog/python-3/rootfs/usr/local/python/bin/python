@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+venv=/srv/.venv
+if [ -x "$venv/bin/python3" ]; then
+    export VIRTUAL_ENV="$venv"
+    export PATH="$venv/bin:$PATH"
+    unset PYTHONHOME
+    exec "$venv/bin/python3" "$@"
+fi
+
+exec /usr/local/bin/python3.14 "$@"

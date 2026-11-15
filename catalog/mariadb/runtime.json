@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": true,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 3306,
+    "description": "A general purpose open source relational database management system.",
+    "display_name": "MariaDB",
+    "enabled": true,
+    "entrypoint": "/usr/local/bin/angelcloud-mariadb",
+    "env_reference": "",
+    "envs": null,
+    "example_build_script": "",
+    "example_build_script_prefill": false,
+    "example_entrypoint": "",
+    "example_entrypoint_editor": "",
+    "example_source_code": "",
+    "example_source_filename": "",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "mariadb",
+    "packages": [
+      "mariadb118-server"
+    ],
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": true,
+    "required_envs": {
+      "MARIADB_ROOT_PASSWORD": {
+        "description": "Root password for initialization and interactive shell.",
+        "immutable": true,
+        "secret": true
+      }
+    },
+    "required_mount_path": "data",
+    "service_user": "mariadb",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "/usr/local/libexec/mariadbd --version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0644",
+      "owner": "1000:1000",
+      "path": "/home/svc/.profile.d/mariadb.sh",
+      "source": "rootfs/home/svc/.profile.d/mariadb.sh"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-mariadb",
+      "source": "rootfs/usr/local/bin/angelcloud-mariadb"
+    },
+    {
+      "mode": "0644",
+      "path": "/usr/local/etc/mysql/my.cnf",
+      "source": "rootfs/usr/local/etc/mysql/my.cnf"
+    }
+  ],
+  "setup_commands": null,
+  "text": {},
+  "icon": "icon.png"
+}

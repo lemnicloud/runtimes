@@ -1,0 +1,29 @@
+#!/usr/local/bin/lua54
+package.path='/usr/local/share/angelcloud/lua/?.lua;' .. package.path
+local rpc=require('angelcloud.rpc')
+local process=require('angelcloud.process')
+rpc.main({
+    descriptor='/usr/local/share/angelcloud/pocketbase/descriptor.json',
+    inspect=function()
+        local f=io.open('/srv/data/pb_data/data.db','rb')
+        local ready=f~=nil; if f then f:close() end
+        return {protocol=1,status=ready and 'ready' or 'starting',operations={
+            ['superuser.upsert']={available=ready,reason=ready and '' or 'Waiting for PocketBase data initialization.'}
+        }}
+    end,
+    invoke={
+        ['superuser.upsert']=function(values)
+            rpc.progress('Saving administrator')
+            local ok=process.run({
+                '/usr/local/bin/pocketbase',
+                '--dir=/srv/data/pb_data',
+                '--hooksDir=/usr/local/share/angelcloud/pocketbase/hooks',
+                '--migrationsDir=/usr/local/share/angelcloud/pocketbase/migrations',
+                '--automigrate=false',
+                'angelcloud-rpc-superuser'
+            }, assert(rpc.json.encode(values)))
+            if not ok then return rpc.failure('upsert_failed','Administrator could not be saved. Check that PocketBase is initialized and the email/password are valid.') end
+            return rpc.success('Administrator saved')
+        end
+    }
+})

@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 0,
+    "description": "A popular general-purpose scripting language that powers everything from your blog to the most popular websites in the world.",
+    "display_name": "PHP",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "",
+    "envs": null,
+    "example_build_script_prefill": false,
+    "example_entrypoint": "angelcloud-php-apache /srv",
+    "example_entrypoint_editor": "angelcloud-php-apache /srv",
+    "example_source_filename": "index.php",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "php-8-apache",
+    "packages": [
+      "apache24",
+      "php85",
+      "php85-extensions",
+      "php85-bcmath",
+      "php85-curl",
+      "php85-exif",
+      "php85-fileinfo",
+      "php85-ftp",
+      "php85-gd",
+      "php85-gmp",
+      "php85-intl",
+      "php85-mbstring",
+      "php85-mysqli",
+      "php85-pcntl",
+      "php85-pdo_mysql",
+      "php85-pdo_pgsql",
+      "php85-pecl-APCu",
+      "php85-pecl-imagick",
+      "php85-pgsql",
+      "php85-redis",
+      "php85-soap",
+      "php85-sockets",
+      "php85-sodium",
+      "php85-zip",
+      "php85-zlib",
+      "php85-bz2"
+    ],
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": "",
+    "service_user": "www-data",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "php-fpm -v"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-php-apache",
+      "source": "rootfs/usr/local/bin/angelcloud-php-apache"
+    }
+  ],
+  "setup_commands": null,
+  "text": {
+    "example_source_code": "examples/source.txt",
+    "example_build_script": "examples/build.sh"
+  },
+  "icon": "icon.webp"
+}

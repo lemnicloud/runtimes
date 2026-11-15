@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": true,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 5432,
+    "description": "A powerful, open-source object-relational database management system.",
+    "display_name": "PostgreSQL",
+    "enabled": true,
+    "entrypoint": "angelcloud-postgres",
+    "env_reference": "",
+    "envs": null,
+    "example_build_script": "",
+    "example_build_script_prefill": false,
+    "example_entrypoint": "",
+    "example_entrypoint_editor": "",
+    "example_source_code": "",
+    "example_source_filename": "",
+    "freebsd_release": "",
+    "min_cpu": 0.5,
+    "min_memory_mb": 512,
+    "name": "postgresql",
+    "packages": [
+      "postgresql18-server"
+    ],
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": true,
+    "required_envs": {
+      "POSTGRES_PASSWORD": {
+        "description": "Superuser password for initialization and interactive shell.",
+        "immutable": true,
+        "secret": true
+      }
+    },
+    "required_mount_path": "data",
+    "service_user": "postgresql",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "postgres --version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0644",
+      "owner": "1000:1000",
+      "path": "/home/svc/.profile.d/postgres.sh",
+      "source": "rootfs/home/svc/.profile.d/postgres.sh"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-postgres",
+      "source": "rootfs/usr/local/bin/angelcloud-postgres"
+    }
+  ],
+  "setup_commands": null,
+  "text": {},
+  "icon": "icon.webp"
+}

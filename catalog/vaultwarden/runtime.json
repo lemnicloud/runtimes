@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": true,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 8080,
+    "description": "Unofficial Bitwarden compatible server written in Rust",
+    "display_name": "Vaultwarden",
+    "enabled": true,
+    "entrypoint": "angelcloud-vaultwarden",
+    "env_reference": "https://github.com/dani-garcia/vaultwarden/blob/main/.env.template",
+    "envs": {
+      "DATA_FOLDER": "/srv/data",
+      "IP_HEADER": "X-Real-IP",
+      "WEB_VAULT_FOLDER": "/usr/local/share/web-vault"
+    },
+    "example_build_script": "",
+    "example_build_script_prefill": false,
+    "example_entrypoint": "",
+    "example_entrypoint_editor": "",
+    "example_source_code": "",
+    "example_source_filename": "",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "vaultwarden",
+    "packages": [
+      "postgresql18-client"
+    ],
+    "parent": "base-15-1-r1",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": {
+      "DATABASE_URL": {
+        "default": "sqlite:///srv/data/vaultwarden.db",
+        "description": "Database URL for storing Vaultwarden data, supports sqlite:// and postgresql://.",
+        "immutable": false,
+        "secret": false
+      }
+    },
+    "required_mount_path": "data",
+    "service_user": "vaultwarden",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "vaultwarden --version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-vaultwarden",
+      "source": "rootfs/usr/local/bin/angelcloud-vaultwarden"
+    }
+  ],
+  "setup_commands": [
+    "setup/000.sh"
+  ],
+  "text": {},
+  "icon": "icon.webp"
+}
