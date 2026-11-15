@@ -31,3 +31,10 @@ The administrator password uses `password_random`. Its `password_charset` includ
 lowercase/uppercase letters, digits and symbols. Generate offers a secure random
 password; you can still type your own. Copy/save the password before creating the
 account, because it is cleared after the action completes.
+
+`random_length: 20` sets the exact generated length; manually typed passwords only
+need to meet the ordinary min/max constraints. The adapter and build smoke test
+probe for `password_random` support so a child cloned from an older r2 snapshot
+fails with a compatibility diagnostic. Update r2 and wait for its build, then
+apply/rebuild PocketBase and redeploy the service; existing clones do not change
+when their base definition is updated.

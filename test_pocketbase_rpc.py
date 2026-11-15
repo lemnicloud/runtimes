@@ -50,6 +50,50 @@ class PocketBaseManifestTest(unittest.TestCase):
             self.assertNotIn(password, result.stdout)
 
 
+    @unittest.skipUnless(shutil.which('lua'), 'Lua interpreter unavailable')
+    def test_current_sdk_accepts_generated_password_through_real_adapter(self):
+        descriptor = TREE / 'rootfs/usr/local/share/angelcloud/pocketbase/descriptor.json'
+        source = SCRIPT.read_text().split('\n', 1)[1].replace("descriptor='/usr/local/share/angelcloud/pocketbase/descriptor.json'", 'descriptor=' + json.dumps(str(descriptor)))
+        script = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
+        script += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
+        script += "package.preload['angelcloud.process']=function() return {run=function(argv,input) assert(argv[#argv-3]=='create'); assert(input==''); return true end} end; "
+        script += 'arg={"invoke"}; assert(load(' + json.dumps(source) + '))()'
+        body = json.dumps({'protocol': 1, 'operation': 'superuser.create', 'values': {'email': 'test@example.com', 'password': 'Generated-example12!X'}})
+        result = subprocess.run(['lua', '-e', script], input=body, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        events = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(events[-1]['type'], 'result')
+        self.assertTrue(events[-1]['success'])
+        self.assertNotIn('Generated-example12!X', result.stdout)
+
+    @unittest.skipUnless(shutil.which('lua'), 'Lua interpreter unavailable')
+    def test_outdated_base_reports_compatibility_error_not_field_error(self):
+        current = (LIB / 'angelcloud/rpc.lua').read_text()
+        legacy = current.replace('password_random=true,', '')
+        self.assertNotEqual(legacy, current)
+        script = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
+        script += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
+        script += "package.preload['angelcloud.rpc']=function() return assert(load(" + json.dumps(legacy) + "))() end; "
+        script += 'arg={"invoke"}; dofile(' + json.dumps(str(SCRIPT)) + ')'
+        result = subprocess.run(['lua', '-e', script], input='{}', text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        response = json.loads(result.stdout)
+        self.assertEqual(response['code'], 'rpc_sdk_outdated')
+        self.assertIn('rebuild', response['message'])
+
+    @unittest.skipUnless(shutil.which('lua'), 'Lua interpreter unavailable')
+    def test_build_probe_checks_password_random_support(self):
+        manifest = json.loads((TREE / 'runtime.json').read_text())
+        checks = manifest['runtime']['smoke_tests']
+        self.assertTrue(any('password_random' in check and 'rpc.validate' in check for check in checks))
+        source = (LIB / 'angelcloud/rpc.lua').read_text()
+        for version, expected in ((source, 0), (source.replace('password_random=true,', ''), 1)):
+            script = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
+            script += 'local rpc=assert(load(' + json.dumps(version) + '))(); assert(rpc.validate({password={type="password_random"}},{password="sdk-compatibility-probe"}))'
+            result = subprocess.run(['lua', '-e', script], capture_output=True, text=True)
+            self.assertEqual(result.returncode == 0, expected == 0)
+
+
 @unittest.skipUnless(shutil.which('pocketbase'), 'PocketBase CLI unavailable')
 class PocketBaseNativeCLITest(unittest.TestCase):
     def test_create_and_duplicate_rejection_with_running_server(self):
