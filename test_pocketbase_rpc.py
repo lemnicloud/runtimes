@@ -102,6 +102,13 @@ class PocketBaseNativeCLITest(unittest.TestCase):
             common = [shutil.which('pocketbase'), '--dir=' + str(root / 'pb_data'),
                       '--hooksDir=' + str(root / 'no-hooks'),
                       '--migrationsDir=' + str(root / 'no-migrations'), '--automigrate=false']
+            # A fresh server automatically opens the installer in the user's browser.
+            # Seed a separate account first; the account under test is still created
+            # while the server is running, and all data stays in this temporary tree.
+            seed = subprocess.run(common + ['superuser', 'create', '--',
+                                  'bootstrap@example.com', 'temporary-test-bootstrap-12!'],
+                                  capture_output=True, text=True, timeout=15)
+            self.assertEqual(seed.returncode, 0, 'Temporary bootstrap account creation failed')
             with socket.socket() as listener:
                 listener.bind(('127.0.0.1', 0))
                 port = listener.getsockname()[1]
