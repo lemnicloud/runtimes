@@ -23,7 +23,7 @@
     "min_memory_mb": 0,
     "name": "pocketbase",
     "packages": null,
-    "parent": "base-15-1-r3",
+    "parent": "base-15-1-r5",
     "pools": [
       "x"
     ],
@@ -34,7 +34,7 @@
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
       "pocketbase --version",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"posix.unistd\"); require(\"angelcloud.process\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}),\"Outdated base RPC library: apply r3 and rebuild PocketBase\")'"
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"posix.unistd\"); require(\"angelcloud.process\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}),\"Outdated base RPC library: apply r5 and rebuild PocketBase\")'"
     ],
     "sort_order": 0,
     "target_binary_example": "",

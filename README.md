@@ -77,14 +77,14 @@ Operational state (`runtime_versions`, hashes, build status, snapshots, record I
 and timestamps) stays in the database. See
 [the design notes](../docs/runtime-versioning.md) for the boundary and verification.
 
-## Lua management operations and r3
+## Lua management operations and r5
 
-`catalog/base-15-1-r3` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-PocketBase and MariaDB declare `runtime.rpc` and use r3. PostgreSQL uses r5 for table actions. Other runtime definitions
-keep their existing base. An empty `rpc` means no management operations.
+`catalog/base-15-1-r5` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
+All runtime definitions use r5. PocketBase, PostgreSQL and MariaDB declare
+`runtime.rpc`; other applications can opt in as needed. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
-changes. Apply r3 first, wait for it to build, then apply the child application and deploy a
+changes. Apply r5 first, wait for it to build, then apply the child application and deploy a
 new service release. The detailed [rollout and authoring guide](../docs/service-operations.md)
 covers UID 1000 execution, the protocol, UI behavior and activity logging.
 Nothing in this local change has been applied to production.
@@ -112,7 +112,7 @@ and the opt-in MariaDB 11.8 integration test.
 
 ## PostgreSQL Actions tables and r5
 
-`base-15-1-r5` preserves r3/r4 and retains read-only table reads, contextual row
+`base-15-1-r5` provides read-only table reads, contextual row
 operations, strict duplicate-key checks and bounded process capture. PostgreSQL
 shows Database users in Actions, with Create user in the header and Change
 password/Delete user on eligible rows. User creation includes a **Create matching
@@ -139,5 +139,6 @@ protected roles, dependencies/active sessions, the matching-database option,
 failure cleanup and bounded capture. Statement logs must not contain plaintext
 passwords. FreeBSD package/jail checks still need the actual target runner.
 
-The r4 SDK retains its previous operation-visibility flag. Rebuild r5 and wait
-for it to be ready before applying/building PostgreSQL with `hidden` descriptors.
+r5 is the only base in the local catalog. Build it ready before applying/building
+child runtimes. Older local base definitions have been removed; apply retains
+remote runtimes absent locally, so existing deployed records/snapshots remain untouched.

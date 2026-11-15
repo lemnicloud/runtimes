@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-LIB = ROOT / "catalog/base-15-1-r3/rootfs/usr/local/share/angelcloud/lua"
+LIB = ROOT / "catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua"
 DESC = ROOT / "catalog/pocketbase/rootfs/usr/local/share/angelcloud/pocketbase/descriptor.json"
 
 @unittest.skipUnless(shutil.which("lua"), "Lua interpreter unavailable")

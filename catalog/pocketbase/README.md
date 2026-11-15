@@ -9,7 +9,7 @@ Attach a volume at `/srv/data` when the data should outlive the cell. The script
 ## Actions operations
 
 `runtime.rpc` points to `/usr/local/libexec/angelcloud-svc-rpc`, an interpreted
-Lua script using the shared modules from `base-15-1-r3`. `superuser.create` appears
+Lua script using the shared modules from `base-15-1-r5`. `superuser.create` appears
 in Actions and the post-install setup page. All RPC commands run as UID 1000.
 
 The handler invokes the bundled PocketBase command directly:
@@ -34,7 +34,7 @@ account, because it is cleared after the action completes.
 
 `random_length: 20` sets the exact generated length; manually typed passwords only
 need to meet the ordinary min/max constraints. The adapter and build smoke test
-probe for `password_random` support so a child cloned from an older r2 snapshot
-fails with a compatibility diagnostic. Apply r3 and wait for its build, then
+probe for `password_random` support so a child cloned from an older SDK snapshot
+fails with a compatibility diagnostic. Apply r5 and wait for its build, then
 apply/rebuild PocketBase and redeploy the service; existing clones do not change
 when their base definition is updated.

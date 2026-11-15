@@ -62,7 +62,7 @@ There is no `/dev/stdout`. Logs are the process's own stderr, or a fifo the scri
 ## Runtime management RPC
 
 `runtime.rpc` is the absolute path of the child runtime's Lua management executable;
-empty means unsupported. Shared Lua modules live in base r2 under
+empty means unsupported. Shared Lua modules live in base r5 under
 `/usr/local/share/angelcloud/lua`. Every command must run as UID 1000. Keep JSON
 inputs/credentials on stdin, use `angelcloud.process` for argv-based execution,
 and emit safe protocol events rather than raw application output. All operations
