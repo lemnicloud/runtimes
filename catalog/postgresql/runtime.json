@@ -25,7 +25,7 @@
     "packages": [
       "postgresql18-server"
     ],
-    "parent": "base-15-1-r3",
+    "parent": "base-15-1-r4",
     "pools": [
       "x"
     ],
@@ -36,7 +36,7 @@
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
       "postgres --version",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"angelcloud.process\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); assert(type(require(\"angelcloud.process\").capture)==\"function\"); assert(type(rpc.read_table)==\"function\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
       "test -x /usr/bin/lockf",
       "command -v mkfifo"
     ],
@@ -71,6 +71,11 @@
       "mode": "0644",
       "path": "/usr/local/share/angelcloud/postgresql/descriptor.json",
       "source": "rootfs/usr/local/share/angelcloud/postgresql/descriptor.json"
+    },
+    {
+      "path": "/usr/local/share/angelcloud/postgresql/users.lua",
+      "source": "rootfs/usr/local/share/angelcloud/postgresql/users.lua",
+      "mode": "0644"
     }
   ],
   "setup_commands": null,

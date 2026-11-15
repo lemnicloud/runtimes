@@ -20,6 +20,127 @@
         "password"
       ],
       "submit_label": "Save password"
+    },
+    "user.create": {
+      "title": "Create user",
+      "table_only": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 63
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?"
+        },
+        "create_database": {
+          "type": "boolean",
+          "label": "Create matching database",
+          "description": "Create a database with the same name, owned by this user.",
+          "default": true
+        }
+      },
+      "field_order": [
+        "username",
+        "password",
+        "create_database"
+      ],
+      "submit_label": "Create user"
+    },
+    "password.change": {
+      "title": "Change password",
+      "table_only": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?"
+        }
+      },
+      "field_order": [
+        "username",
+        "password"
+      ],
+      "submit_label": "Change password"
+    },
+    "user.delete": {
+      "title": "Delete user",
+      "table_only": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true
+        }
+      },
+      "field_order": [
+        "username"
+      ],
+      "submit_label": "Delete user",
+      "destructive": true
     }
-  }
+  },
+  "tables": {
+    "users": {
+      "title": "Database users",
+      "row_key": "id",
+      "columns": {
+        "username": {
+          "label": "Username",
+          "type": "text"
+        },
+        "superuser": {
+          "label": "Administrator",
+          "type": "boolean"
+        },
+        "connection_limit": {
+          "label": "Connection limit",
+          "type": "integer"
+        }
+      },
+      "column_order": [
+        "username",
+        "superuser",
+        "connection_limit"
+      ],
+      "actions": {
+        "user.create": {
+          "label": "Create user"
+        }
+      },
+      "row_actions": {
+        "password.change": {
+          "label": "Change password",
+          "bind": {
+            "username": "username"
+          }
+        },
+        "user.delete": {
+          "label": "Delete user",
+          "bind": {
+            "username": "username"
+          }
+        }
+      }
+    }
+  },
+  "table_order": [
+    "users"
+  ]
 }

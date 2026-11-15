@@ -23,11 +23,15 @@ local failures={
     password_change={'password_change_failed','The postgres administrator password could not be changed. Check the database state before retrying.'},
     waiting_for_server={'server_start_timeout','The cluster was initialized, but PostgreSQL did not become ready. Check service startup logs; do not reinitialize the database.'},
 }
-rpc.main({
+local users=dofile('/usr/local/share/angelcloud/postgresql/users.lua')
+local options={
+    tables={users=users.read},
     descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json',
     inspect=function()
         local ready=available()
-        return {protocol=1,status=ready and 'ready' or 'starting',operations={
+        local dbready=exists(data..'/PG_VERSION') and process.run({'/usr/local/bin/pg_isready','-q','-h','/tmp/postgres','-p',os.getenv('PORT') or '5432'},'')
+        return {protocol=1,status=ready and 'ready' or 'starting',tables={users={available=dbready}},operations={
+            ['user.create']={available=dbready},['password.change']={available=dbready},['user.delete']={available=dbready},
             ['admin.password']={available=ready,reason=ready and '' or 'Waiting for the service to accept administrator password changes.'}
         }}
     end,
@@ -52,4 +56,6 @@ rpc.main({
             return rpc.success('The postgres administrator password has been saved.')
         end
     }
-})
+}
+for key,handler in pairs(users.invoke) do options.invoke[key]=handler end
+rpc.main(options)

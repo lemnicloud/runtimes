@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).parent
 TREE = ROOT / 'catalog/postgresql'
-LIB = ROOT / 'catalog/base-15-1-r3/rootfs/usr/local/share/angelcloud/lua'
+LIB = ROOT / 'catalog/base-15-1-r4/rootfs/usr/local/share/angelcloud/lua'
 SCRIPT = TREE / 'rootfs/usr/local/libexec/angelcloud-svc-rpc'
 DESC = TREE / 'rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
 
@@ -20,8 +20,12 @@ DESC = TREE / 'rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
 class PostgreSQLManifestTest(unittest.TestCase):
     def test_setup_descriptor_and_manifest(self):
         manifest = json.loads((TREE / 'runtime.json').read_text())
-        self.assertEqual(manifest['runtime']['parent'], 'base-15-1-r3')
+        self.assertEqual(manifest['runtime']['parent'], 'base-15-1-r4')
         self.assertIsNone(manifest['runtime']['required_envs'])
+        self.assertTrue(any('rpc.read_table' in test and '.capture' in test for test in manifest['runtime']['smoke_tests']))
+        create = json.loads(DESC.read_text())['operations']['user.create']
+        self.assertTrue(create['table_only'])
+        self.assertEqual(create['fields']['create_database'], {'type': 'boolean', 'label': 'Create matching database', 'description': 'Create a database with the same name, owned by this user.', 'default': True})
         self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
         files = {entry['path']: entry for entry in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'], '0755')
@@ -37,7 +41,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
             setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
             setup += "package.preload['angelcloud.process']=function() return {run=function(argv,input) if argv[1]=='/usr/local/bin/pg_isready' then assert(input=='');return true end; assert(argv[1]=='/usr/bin/lockf'); assert(#argv==6); assert(argv[#argv]=='/usr/local/libexec/angelcloud-postgres-init'); assert(input==" + json.dumps('literal \'" $() password\n') + "); return true end} end; "
@@ -67,7 +71,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             for phase, code in [('launching', 'initializer_unavailable'), ('initdb', 'initialization_failed'), ('waiting_for_server', 'server_start_timeout'), ('untrusted_diagnostic_canary', 'password_save_failed')]:
                 setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
                 setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
