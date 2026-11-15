@@ -125,7 +125,7 @@ class PostgreSQLTablesTest(unittest.TestCase):
             self.assertLessEqual(len(page['rows']), 20)
             for row in page['rows']:
                 self.assertNotIn(row['id'], seen); seen.add(row['id'])
-                self.assertEqual(set(row['values']), {'username', 'superuser', 'connection_limit'})
+                self.assertEqual(set(row['values']), {'username', 'superuser'})
             if not page.get('next_cursor'): break
             query = {'limit': 20, 'cursor': page['next_cursor']}
         self.assertGreaterEqual(len(seen), 106)

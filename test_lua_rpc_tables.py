@@ -16,7 +16,7 @@ class LuaTableContractTest(unittest.TestCase):
         code = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path;'
         code += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end;"
         code += 'local r=require("angelcloud.rpc");arg={' + json.dumps(method) + '};r.main({descriptor=' + json.dumps(str(DESC))
-        code += ",tables={users=function(q) return {protocol=1,rows={{id='123',revision='revision-one',values={username='fixed-target',superuser=false,connection_limit=-1},actions={['password.change']={available=true},['user.delete']={available=false,reason='Protected'}}}}} end},invoke={['password.change']=function(v) assert(v.username=='fixed-target');return r.success('Changed.') end,['user.create']=function(v) return r.success('Created.') end}})"
+        code += ",tables={users=function(q) return {protocol=1,rows={{id='123',revision='revision-one',values={username='fixed-target',superuser=false},actions={['password.change']={available=true},['user.delete']={available=false,reason='Protected'}}}}} end},invoke={['password.change']=function(v) assert(v.username=='fixed-target');return r.success('Changed.') end,['user.create']=function(v) return r.success('Created.') end}})"
         result = subprocess.run(['lua', '-e', code], input=body if isinstance(body, str) else json.dumps(body), capture_output=True, text=True, timeout=5)
         return json.loads(result.stdout.splitlines()[-1])
 

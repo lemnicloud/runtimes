@@ -52,7 +52,8 @@
         "password",
         "create_database"
       ],
-      "submit_label": "Create user"
+      "submit_label": "Create user",
+      "description": "Create a database user and optionally a matching database owned by them."
     },
     "password.change": {
       "title": "Change password",
@@ -77,7 +78,8 @@
         "username",
         "password"
       ],
-      "submit_label": "Change password"
+      "submit_label": "Change password",
+      "description": "Choose a new password for the selected database user."
     },
     "user.delete": {
       "title": "Delete user",
@@ -93,7 +95,8 @@
         "username"
       ],
       "submit_label": "Delete user",
-      "destructive": true
+      "destructive": true,
+      "description": "Delete the selected database user. Users who own databases or other objects cannot be deleted."
     }
   },
   "tables": {
@@ -108,16 +111,11 @@
         "superuser": {
           "label": "Administrator",
           "type": "boolean"
-        },
-        "connection_limit": {
-          "label": "Connection limit",
-          "type": "integer"
         }
       },
       "column_order": [
         "username",
-        "superuser",
-        "connection_limit"
+        "superuser"
       ],
       "actions": {
         "user.create": {
