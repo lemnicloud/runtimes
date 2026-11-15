@@ -24,7 +24,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
         self.assertIsNone(manifest['runtime']['required_envs'])
         self.assertTrue(any('rpc.read_table' in test and '.capture' in test for test in manifest['runtime']['smoke_tests']))
         create = json.loads(DESC.read_text())['operations']['user.create']
-        self.assertTrue(create['table_only'])
+        self.assertTrue(create['hidden'])
         self.assertEqual(create['fields']['create_database'], {'type': 'boolean', 'label': 'Create matching database', 'description': 'Create a database with the same name, owned by this user.', 'default': True})
         self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
         files = {entry['path']: entry for entry in manifest['files']}

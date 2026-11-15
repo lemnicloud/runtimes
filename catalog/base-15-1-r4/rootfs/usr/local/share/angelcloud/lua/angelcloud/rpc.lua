@@ -101,7 +101,7 @@ local function resolve(options,descriptor,key,values,context)
     assert(type(values)=='table','invalid values')
     local merged={};for k,v in pairs(values) do merged[k]=v end
     if context==nil or context==json.null then
-        if op.table_only then return nil,'invalid_context' end
+        if op.hidden then return nil,'invalid_context' end
     else
         if type(context)~='table' then return nil,'invalid_context' end
         for k in pairs(context) do if k~='table' and k~='action' and k~='row_key' and k~='row_revision' then return nil,'invalid_context' end end
@@ -145,7 +145,7 @@ function M.main(options)
         end
         assert(not request.table and not request.query,'ambiguous operation')
         local key=request.operation;local operation=assert(descriptor.operations[key],'unknown operation')
-        if method=='read' then assert(not operation.table_only and operation.read and options.read and options.read[key],'read unsupported');return options.read[key]() end
+        if method=='read' then assert(not operation.hidden and operation.read and options.read and options.read[key],'read unsupported');return options.read[key]() end
         assert(method=='invoke' and options.invoke and options.invoke[key],'invoke unsupported')
         local values,code=resolve(options,descriptor,key,request.values,request.context)
         if not values then return M.failure(code,code=='stale_row' and 'The selected row changed. Refresh the table.' or 'Check the operation fields and table context.') end

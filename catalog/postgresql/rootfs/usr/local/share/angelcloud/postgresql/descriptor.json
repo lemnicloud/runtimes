@@ -23,7 +23,7 @@
     },
     "user.create": {
       "title": "Create user",
-      "table_only": true,
+      "hidden": true,
       "fields": {
         "username": {
           "type": "text",
@@ -57,7 +57,7 @@
     },
     "password.change": {
       "title": "Change password",
-      "table_only": true,
+      "hidden": true,
       "fields": {
         "username": {
           "type": "text",
@@ -83,7 +83,7 @@
     },
     "user.delete": {
       "title": "Delete user",
-      "table_only": true,
+      "hidden": true,
       "fields": {
         "username": {
           "type": "text",
