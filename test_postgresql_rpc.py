@@ -1,6 +1,7 @@
 """PostgreSQL setup adapter and native lifecycle checks in isolated temporary data."""
 import json
 import os
+import shlex
 from pathlib import Path
 import shutil
 import socket
@@ -37,7 +38,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
             root = Path(tmp)
             marker = root / 'awaiting-setup'
             marker.touch()
-            source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres/awaiting-setup', str(marker)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             for username in ('', 'owner\'"$()'):
                 setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
                 setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
@@ -54,6 +55,24 @@ class PostgreSQLManifestTest(unittest.TestCase):
             result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True, env=env)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(json.loads(result.stdout)['code'], 'already_initialized')
+
+    @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
+    def test_failure_phases_are_actionable_and_untrusted_text_is_discarded(self):
+        with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
+            root = Path(tmp)
+            (root / 'awaiting-setup').touch()
+            source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            for phase, code in [('launching', 'initializer_unavailable'), ('initdb', 'initialization_failed'), ('waiting_for_server', 'server_start_timeout'), ('untrusted_diagnostic_canary', 'initialization_failed')]:
+                setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
+                setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
+                setup += "package.preload['angelcloud.process']=function() return {run=function() local f=assert(io.open(" + json.dumps(str(root / 'setup-phase')) + ",'w'));f:write(" + json.dumps(phase + '\n') + ");f:close();return false end} end; "
+                setup += 'arg={"invoke"}; assert(load(' + json.dumps(source) + '))()'
+                body = json.dumps({'protocol': 1, 'operation': 'database.initialize', 'values': {'password': 'password_secret_canary'}})
+                result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True, env=dict(os.environ, PGDATA=str(root / 'pgdata')))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(json.loads(result.stdout.splitlines()[-1])['code'], code)
+                self.assertNotIn('password_secret_canary', result.stdout)
+                self.assertNotIn('untrusted_diagnostic_canary', result.stdout)
 
 
 @unittest.skipUnless(all(shutil.which(p) for p in ('initdb', 'postgres', 'psql', 'pg_ctl', 'pg_isready')) and os.getuid() != 0, 'Native non-root PostgreSQL tools unavailable')
@@ -96,6 +115,7 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     # A failed initialization must not publish a partial cluster.
                     failed = subprocess.run(init, input='\n', env=env, capture_output=True, text=True, timeout=30)
                     self.assertNotEqual(failed.returncode, 0)
+                    self.assertEqual((sock / 'setup-phase').read_text().strip(), 'password_input')
                     self.assertFalse((data / 'pgdata/PG_VERSION').exists())
                     self.assertEqual(list(data.glob('pgdata.angelcloud-init.*')), [])
                     partial = tools / 'initdb'
@@ -105,10 +125,19 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     self.assertNotEqual(failed.returncode, 0)
                     self.assertFalse((data / 'pgdata/PG_VERSION').exists(), 'Partial initialization published')
                     self.assertEqual(list(data.glob('pgdata.angelcloud-init.*')), [])
+                    self.assertEqual(list(sock.glob('initdb.*')), [], 'Password FIFO or writer leaked after failure')
+                    self.assertEqual((sock / 'setup-phase').read_text().strip(), 'initdb')
                     partial.unlink()
+                    # Reject the old /dev/stdin path, even on a host that has it.
+                    # This guarantees the real initdb receives a private named pipe.
+                    native = shlex.quote(shutil.which('initdb'))
+                    partial.write_text('#!/bin/sh\nfor arg do\ncase "$arg" in --pwfile=*) fifo=${arg#--pwfile=} ;; esac\ndone\n[ -p "$fifo" ] || exit 90\nexec ' + native + ' "$@"\n')
+                    partial.chmod(0o755)
                     result = subprocess.run(init, input=password + '\n', env=env, capture_output=True, text=True, timeout=60)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertNotIn(password, result.stdout + result.stderr)
+                    self.assertEqual(list(sock.glob('initdb.*')), [], 'Password FIFO leaked after success')
+                    self.assertEqual((sock / 'setup-phase').read_text().strip(), 'ready')
                     self.assertEqual((data / 'pgdata/.angelcloud-user').read_text().strip(), username)
                     self.assertEqual(sock.stat().st_mode & 0o777, 0o700)
                     authed = dict(env, PGPASSWORD=password)

@@ -20,8 +20,8 @@ The post-install page offers **Set up PostgreSQL**:
   must have 8–1024 characters and cannot contain NUL or line breaks.
 
 The RPC script is `/usr/local/libexec/angelcloud-svc-rpc`. It invokes the
-initializer under FreeBSD `lockf`, as UID 1000. The password travels through stdin
-into `initdb --pwfile=/dev/stdin`; no plaintext password file, argument or
+initializer under FreeBSD `lockf`, as UID 1000. The password arrives on stdin, then reaches initdb through a private mode-0600
+FIFO in `/tmp/postgres`; no plaintext password file, argument or
 credential environment variable is created. Application output is suppressed.
 The initializer builds a cluster in a private staging directory on the volume,
 then publishes the completed cluster by rename. Failed initialization does not
@@ -63,3 +63,10 @@ The [PostgreSQL initdb documentation](https://www.postgresql.org/docs/18/app-ini
 describes initialization and authentication options; the
 [libpq environment documentation](https://www.postgresql.org/docs/18/libpq-envars.html)
 describes the shell connection variables.
+
+The initializer does not require `/dev/stdin` or `/dev/fd`, which are absent in
+minimal service jails. Its private FIFO and background writer are cleaned up on
+success and ordinary failure, including an initdb failure before it opens the
+pipe. The regression test rejects password inputs that are not named pipes.
+Failures report a fixed explanation for the last setup phase (launch, storage,
+pipe, initdb, publication or server readiness), never raw application stderr.

@@ -36,7 +36,9 @@
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
       "postgres --version",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"angelcloud.process\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'"
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"angelcloud.process\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
+      "test -x /usr/bin/lockf",
+      "command -v mkfifo"
     ],
     "sort_order": 0,
     "target_binary_example": "",
