@@ -80,7 +80,7 @@ and timestamps) stays in the database. See
 ## Lua management operations and r3
 
 `catalog/base-15-1-r3` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-PocketBase and MariaDB declare `runtime.rpc` and use r3. PostgreSQL uses r4 for table actions. Other runtime definitions
+PocketBase and MariaDB declare `runtime.rpc` and use r3. PostgreSQL uses r5 for table actions. Other runtime definitions
 keep their existing base. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
@@ -110,9 +110,9 @@ with a private Unix socket and no required credential environment variable.
 See [the MariaDB runtime guide](catalog/mariadb/README.md) for setup, upgrades,
 and the opt-in MariaDB 11.8 integration test.
 
-## PostgreSQL Actions tables and r4
+## PostgreSQL Actions tables and r5
 
-`base-15-1-r4` preserves r3 and adds read-only table reads, contextual row
+`base-15-1-r5` preserves r3/r4 and retains read-only table reads, contextual row
 operations, strict duplicate-key checks and bounded process capture. PostgreSQL
 shows Database users in Actions, with Create user in the header and Change
 password/Delete user on eligible rows. User creation includes a **Create matching
@@ -121,9 +121,9 @@ owned by the new role. Turn it off to create only a user. The postgres
 administrator remains protected and uses Set admin password.
 
 Deploy the table-capable backend **and rebuilt runner**, then frontend. Apply
-`catalog/base-15-1-r4 --write`, wait for the base to build ready, apply
+`catalog/base-15-1-r5 --write`, wait for the base to build ready, apply
 `catalog/postgresql --write`, wait for the child build, and redeploy services.
-Table actions require r4; applying files alone does not update existing cells.
+The `hidden` operation flag requires r5; applying files alone does not update existing cells.
 No table changes are made to PocketBase or MariaDB in this pass.
 
 Local contract tests run with `python3 -m unittest test_lua_rpc_tables test_postgresql_rpc`. For native PostgreSQL 18 and Lua-posix tests:
@@ -138,3 +138,6 @@ literal identifiers/passwords, pagination/direct lookup, target locking,
 protected roles, dependencies/active sessions, the matching-database option,
 failure cleanup and bounded capture. Statement logs must not contain plaintext
 passwords. FreeBSD package/jail checks still need the actual target runner.
+
+The r4 SDK retains its previous operation-visibility flag. Rebuild r5 and wait
+for it to be ready before applying/building PostgreSQL with `hidden` descriptors.

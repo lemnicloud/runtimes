@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).parent
-LIB = ROOT / 'catalog/base-15-1-r4/rootfs/usr/local/share/angelcloud/lua'
+LIB = ROOT / 'catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua'
 DESC = ROOT / 'catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
 
 @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')

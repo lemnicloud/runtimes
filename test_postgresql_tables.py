@@ -23,7 +23,7 @@ class PostgreSQLTablesTest(unittest.TestCase):
     def setUpClass(cls):
         cls.container = subprocess.check_output(['docker', 'run', '-d', '--rm', '--entrypoint', 'sleep', '--tmpfs', '/srv/data:uid=1000,gid=1000', '--tmpfs', '/tmp:mode=1777', '-v', f'{ROOT}:/angel-src:ro', IMAGE, 'infinity'], text=True).strip()
         cls.addClassCleanup(subprocess.run, ['docker', 'rm', '-f', cls.container], capture_output=True)
-        cls.shell('mkdir -p /usr/local/share/angelcloud /tmp/postgres; chown 1000:1000 /tmp/postgres; ln -sfn /angel-src/catalog/base-15-1-r4/rootfs/usr/local/share/angelcloud/lua /usr/local/share/angelcloud/lua; ln -sfn /angel-src/catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql /usr/local/share/angelcloud/postgresql; ln -sfn /usr/lib/postgresql/18/bin/psql /usr/local/bin/psql; ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready', root=True)
+        cls.shell('mkdir -p /usr/local/share/angelcloud /tmp/postgres; chown 1000:1000 /tmp/postgres; ln -sfn /angel-src/catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua /usr/local/share/angelcloud/lua; ln -sfn /angel-src/catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql /usr/local/share/angelcloud/postgresql; ln -sfn /usr/lib/postgresql/18/bin/psql /usr/local/bin/psql; ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready', root=True)
         cls.shell("/usr/lib/postgresql/18/bin/initdb -D /srv/data/pgdata -U postgres --auth-local=trust --auth-host=scram-sha-256 --no-locale -E UTF8 >/tmp/init.log && /usr/lib/postgresql/18/bin/pg_ctl -D /srv/data/pgdata -l /tmp/server.log -o '-k /tmp/postgres -c log_statement=all' start")
 
     @classmethod

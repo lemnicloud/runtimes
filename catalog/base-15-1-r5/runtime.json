@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": true,
+    "base_packages": [
+      "FreeBSD-set-minimal-jail",
+      "FreeBSD-libexecinfo",
+      "FreeBSD-kerberos-lib",
+      "FreeBSD-devmatch"
+    ],
+    "compiled_default": false,
+    "default_port": 0,
+    "description": "",
+    "display_name": "",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "",
+    "envs": null,
+    "example_build_script": "",
+    "example_build_script_prefill": false,
+    "example_entrypoint": "",
+    "example_entrypoint_editor": "",
+    "example_source_code": "",
+    "example_source_filename": "",
+    "freebsd_release": "15.1",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "base-15-1-r5",
+    "packages": [
+      "bash",
+      "nano",
+      "curl",
+      "wget",
+      "jq",
+      "git-lite",
+      "ripgrep",
+      "htop",
+      "tmux",
+      "tree",
+      "ncdu",
+      "rsync",
+      "socat",
+      "sqlite3",
+      "postgresql18-client",
+      "neovim",
+      "lua54",
+      "lua54-posix"
+    ],
+    "parent": "",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": "",
+    "service_user": "",
+    "shell": "",
+    "smoke_tests": null,
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0644",
+      "owner": "1000:1000",
+      "path": "/home/svc/.config/nvim/init.lua",
+      "source": "rootfs/home/svc/.config/nvim/init.lua"
+    },
+    {
+      "mode": "0600",
+      "owner": "1000:1000",
+      "path": "/home/svc/.profile",
+      "source": "rootfs/home/svc/.profile"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-shell",
+      "source": "rootfs/usr/local/bin/angelcloud-shell"
+    },
+    {
+      "path": "/usr/local/share/angelcloud/lua/angelcloud/process.lua",
+      "source": "rootfs/usr/local/share/angelcloud/lua/angelcloud/process.lua",
+      "mode": "0644"
+    },
+    {
+      "path": "/usr/local/share/angelcloud/lua/angelcloud/rpc.lua",
+      "source": "rootfs/usr/local/share/angelcloud/lua/angelcloud/rpc.lua",
+      "mode": "0644"
+    },
+    {
+      "path": "/usr/local/share/angelcloud/lua/vendor/README.md",
+      "source": "rootfs/usr/local/share/angelcloud/lua/vendor/README.md",
+      "mode": "0644"
+    },
+    {
+      "path": "/usr/local/share/angelcloud/lua/vendor/dkjson.lua",
+      "source": "rootfs/usr/local/share/angelcloud/lua/vendor/dkjson.lua",
+      "mode": "0644"
+    }
+  ],
+  "setup_commands": null,
+  "text": {},
+  "icon": null
+}
