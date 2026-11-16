@@ -125,7 +125,7 @@
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
       "/usr/local/sbin/php-fpm -v",
-      "/usr/local/sbin/httpd -v",
+      "test -x /usr/local/sbin/httpd",
       "/usr/local/bin/php -r 'assert(extension_loaded(\"mysqli\")); assert(extension_loaded(\"posix\"));'",
       "/usr/local/bin/wp --info",
       "test -L /usr/local/share/wordpress/wp-content",

@@ -136,6 +136,12 @@ invalidation and plaintext absence from database query logs. Test-only fixture
 bridges and MariaDB containers are not installed in the application image.
 Linux integration does not replace FreeBSD nullfs/mount and deployment acceptance.
 
+Template smoke tests run in a plain chroot without the cell's device mounts.
+Apache's `httpd -v` initializes APR randomness and fails there when `/dev/random`
+is absent. The build checks that `httpd` is executable; the runner's shared-library
+scan checks its dependencies. Validate Apache configuration and HTTP behavior in
+the running jail, where entropy devices are available.
+
 Deploy the updated backend, **rebuild and restart the runner**, and deploy the
 frontend before applying these runtime definitions. Apply/build base-15-1-r6
 ready, then apply/build WordPress and deploy it. Existing PHP/MariaDB definitions
