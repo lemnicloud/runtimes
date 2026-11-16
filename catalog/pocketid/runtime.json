@@ -51,18 +51,30 @@
     "service_user": "pocket-id",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
-      "pocket-id version"
+      "pocket-id version",
+      "test -x /usr/bin/fetch",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; require(\"angelcloud.rpc\"); require(\"angelcloud.process\")'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": ""
+    "rpc": "/usr/local/libexec/angelcloud-svc-rpc"
   },
   "files": [
     {
       "mode": "0755",
       "path": "/usr/local/bin/angelcloud-pocketid",
       "source": "rootfs/usr/local/bin/angelcloud-pocketid"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelcloud-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc"
+    },
+    {
+      "mode": "0644",
+      "path": "/usr/local/share/angelcloud/pocketid/descriptor.json",
+      "source": "rootfs/usr/local/share/angelcloud/pocketid/descriptor.json"
     }
   ],
   "setup_commands": [

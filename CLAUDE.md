@@ -73,7 +73,11 @@ adapter. The full backend/frontend contract is in
   uses `/usr/local/bin/lua54`; do not install another language runtime for RPC.
 - Keep four CLI verbs: `describe`, `inspect`, `read`, `invoke`, protocol 1.
   Requests arrive on stdin. IDs are JSON object keys, not separate `id` fields.
-- `operations` describes forms; top-level `tables` describes read-only data.
+- `operations` describes forms or `type: "message"` instruction cards; top-level
+  `tables` describes read-only data. Message cards declare a `link` with `label`
+  and service-relative `path`, have no fields/read/invoke handler, and stay visible
+  in Actions. With `post_install: true`, Continue acknowledges the instructions;
+  opening the link does not advance the step or prove application setup succeeded.
   `hidden: true` operations are excluded from standalone Actions and post-install
   and require a declared table context to execute. Do not use `table_only`.
 - `post_install: true` selects a subset of visible Actions operations. Setup

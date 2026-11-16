@@ -80,7 +80,7 @@ and timestamps) stays in the database. See
 ## Lua management operations and r5
 
 `catalog/base-15-1-r5` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-All runtime definitions use r5. PocketBase, PostgreSQL and MariaDB declare
+All runtime definitions use r5. PocketBase, Pocket ID, PostgreSQL and MariaDB declare
 `runtime.rpc`; other applications can opt in as needed. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
@@ -112,6 +112,19 @@ MariaDB also provides a reusable root-password action for post-install and Actio
 with a private Unix socket and no required credential environment variable.
 See [the MariaDB runtime guide](catalog/mariadb/README.md) for setup, upgrades,
 and the opt-in MariaDB 11.8 integration test.
+
+## Pocket ID setup instructions
+
+Pocket ID exposes a `type: "message"` operation in Actions and post-install with
+an **Open Pocket ID setup** link to the service's `/setup` path. The frontend
+resolves the current public HTTPS address; the runtime never supplies a hostname.
+The link opens a new tab. Continue acknowledges the instructions and advances the
+setup timeline; it does not assert that account setup completed in Pocket ID.
+This message has no fields or invoke handler and creates no RPC execution record.
+
+Deploy the message-capable backend, rebuilt runner and frontend first, then
+apply/build `catalog/pocketid` and redeploy. The existing r5 base is sufficient.
+See [RPC.md](RPC.md#message-operations-and-application-setup-links) for authoring.
 
 ## PostgreSQL Actions tables and r5
 

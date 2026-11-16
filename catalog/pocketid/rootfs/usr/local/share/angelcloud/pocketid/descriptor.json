@@ -1,0 +1,15 @@
+{
+  "protocol": 1,
+  "operations": {
+    "setup.open": {
+      "type": "message",
+      "title": "Finish setting up Pocket ID",
+      "description": "Open Pocket ID to create your first administrator account. Complete setup in the application, then return here to continue.",
+      "post_install": true,
+      "link": {
+        "label": "Open Pocket ID setup",
+        "path": "/setup"
+      }
+    }
+  }
+}

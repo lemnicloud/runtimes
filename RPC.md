@@ -54,7 +54,7 @@ select options and action references. IDs are keys containing definitions.
 Ordering uses `operation_order`, `field_order`, `table_order` and `column_order`;
 otherwise the UI sorts keys. Do not add an `id` property to operation definitions.
 
-Visible operations appear as standalone forms in Actions. `post_install: true`
+Visible form operations appear as standalone forms in Actions. `post_install: true`
 adds a visible operation to the full-page setup sequence as well; it remains in
 Actions afterward. There is no `available_in` split. Make setup operations safely
 reusable: an administrator password action should rotate the password after setup,
@@ -85,6 +85,57 @@ changes and installation are RPC operations, not required credential variables.
 The first-install action can be available while the cell is still starting and
 before its TCP port opens. In `inspect`, distinguish RPC/setup availability from
 listener health and table availability so setup is not blocked by its own wait loop.
+
+## Message operations and application setup links
+
+An operation with `type: "message"` renders an instruction card, not a form.
+Omitted `type` retains existing form behavior; `type: "form"` is also accepted.
+Messages stay visible in Actions, and `post_install: true` includes them in the
+same full-page setup timeline. Pocket ID uses this to send users to its own setup:
+
+```json
+{
+  "protocol": 1,
+  "operations": {
+    "setup.open": {
+      "type": "message",
+      "title": "Finish setting up Pocket ID",
+      "description": "Open Pocket ID to create your first administrator account.",
+      "post_install": true,
+      "link": {"label": "Open Pocket ID setup", "path": "/setup"}
+    }
+  }
+}
+```
+
+A message requires a link with a label and service-relative path. It cannot have
+fields, field order, submit label, prefill read, hidden visibility or destructive
+execution settings, and cannot be referenced by table actions. The backend
+canonicalizes absent fields to an empty map for stable descriptor transport/hash.
+Do not add an invoke handler: messages are not executable through the API or CLI.
+
+The frontend resolves the public hostname with the same `serviceHost()` helper
+used by the service page, combines it with the path and displays the full HTTPS
+URL. Absolute/protocol-relative links, backslashes, control characters and escaped
+versions of those unsafe forms are rejected. Links remain on the service origin;
+there is no hostname template, runtime-provided origin or environment substitution.
+If no public web address is available, show an explanation and disable the link.
+Operation availability also gates opening it. Links open in a new tab without
+sharing window.opener.
+
+Opening the link does not advance post-install or claim setup succeeded. Continue
+records a local acknowledgement and advances; Skip for now remains available.
+The summary distinguishes Acknowledged from successful RPC actions. Viewing the
+message, opening the link and acknowledging it produce no operation run/activity
+request. Normal discovery/inspection remain read-only. No remote setup-completion
+check is inferred from an acknowledgement.
+
+See the [Pocket ID descriptor](catalog/pocketid/rootfs/usr/local/share/angelcloud/pocketid/descriptor.json)
+and [adapter](catalog/pocketid/rootfs/usr/local/libexec/angelcloud-svc-rpc).
+The adapter checks local HTTP readiness before enabling the setup link and exposes
+no read/invoke handler. This feature adds typed backend/runner metadata and a
+frontend renderer; it needs no shared r5 SDK change. Deploy those binaries before
+applying/building Pocket ID and redeploying the service.
 
 ## Tables, reads and bindings
 
