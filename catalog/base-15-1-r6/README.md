@@ -8,3 +8,7 @@ Service values are private `hostname:port` strings; no credentials are resolved.
 Build r6 ready before building WordPress or another service-field adapter. Existing
 r5 children and deployed snapshots remain unchanged. Service field descriptors
 also require the updated backend, rebuilt/restarted runner and frontend.
+
+Base runtime records cannot declare smoke tests. WordPress carries the r6 SDK
+compatibility checks in its child smoke tests; the shared SDK also has local
+contract tests.

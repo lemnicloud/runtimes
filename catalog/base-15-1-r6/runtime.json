@@ -56,9 +56,7 @@
     "required_mount_path": "",
     "service_user": "",
     "shell": "",
-    "smoke_tests": [
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local r=require(\"angelcloud.rpc\"); assert(r.validate({database={type=\"service\",required=true}},{database=\"mariadb.default.internal:3306\"})); assert(not r.validate({database={type=\"service\"}},{database=\"http://invalid\"}))'"
-    ],
+    "smoke_tests": null,
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
