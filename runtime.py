@@ -3,7 +3,7 @@
 
 pull exports to a NEW directory. plan is read-only. apply requires --write.
 rebase CATALOG BASE updates all local non-base parents; --dry-run previews it.
-Credentials: ANGELCLOUD_TOKEN or --password-file (or a hidden password prompt).
+Credentials: ANGELCLOUD_TOKEN, --password-file, ../passwd, or a hidden password prompt.
 Default superuser email: syahrial@lemniskett.moe; override with --email.
 """
 import argparse
@@ -119,7 +119,11 @@ class API:
         if not self.token:
             if not email:
                 raise ConfigError('--email is required without ANGELCLOUD_TOKEN')
-            password = Path(password_file).read_text().rstrip('\r\n') if password_file else getpass.getpass('Superuser password: ')
+            password_path = Path(password_file) if password_file else Path('../passwd')
+            if password_file or password_path.is_file():
+                password = password_path.read_text().rstrip('\r\n')
+            else:
+                password = getpass.getpass('Superuser password: ')
             self.token = self.request('POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password})['token']
 
     def request(self, method, path, data=None, raw=False, icon=None):
@@ -427,7 +431,7 @@ def main():
     parser.add_argument('--url', default='https://angelcloud.lemniskett.moe')
     parser.add_argument('--email', default='syahrial@lemniskett.moe',
                         help='superuser email (default: %(default)s)')
-    parser.add_argument('--password-file', help='private file containing the password; never checked in')
+    parser.add_argument('--password-file', help='password file (default: ../passwd relative to the working directory, if present; otherwise prompt)')
     parser.add_argument('--write', action='store_true', help='required to apply changes')
     args = parser.parse_args()
     if args.command == 'rebase' and not args.base:

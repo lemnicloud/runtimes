@@ -32,7 +32,7 @@ From this directory:
 python3 runtime.py validate catalog
 python3 -m unittest discover -v
 
-# Prompts privately for the password. Authenticates against _superusers.
+# Uses ../passwd when present, otherwise prompts. Authenticates against _superusers.
 python3 runtime.py plan catalog
 
 # Apply the displayed changes through the existing record API and validation hooks.
@@ -65,7 +65,11 @@ already exist on the target.
 
 The superuser email defaults to `syahrial@lemniskett.moe`; use `--email` to
 override it. Use `--url` for another backend. Automation can supply `ANGELCLOUD_TOKEN` or
-`--password-file /private/path`. Credentials are never written into the catalog.
+`--password-file /private/path`. Without either override, `../passwd` relative to
+the current working directory is used when present; otherwise the CLI prompts
+privately. An explicit password-file path takes precedence over the default, and
+a missing explicit file fails rather than silently prompting. Credentials are
+never written into the catalog.
 Plans print names and changed field names, not environment values or script contents.
 
 Applying preserves existing record IDs and does not delete remote runtimes absent

@@ -227,6 +227,27 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual(runtime.main(), 0)
         self.assertEqual(runtime.read_json(path)['runtime']['parent'], 'base')
 
+    def test_auth_default_password_file_override_and_prompt(self):
+        work = self.root/'work'; work.mkdir()
+        default = self.root/'passwd'; default.write_text('default-canary\n')
+        override = work/'explicit'; override.write_text('override-canary\n')
+        with patch.dict('runtime.os.environ', {'ANGELCLOUD_TOKEN': ''}), patch('runtime.Path', side_effect=lambda value: work/value), patch.object(runtime.API, 'request', return_value={'token':'auth-token'}) as request, patch('runtime.getpass.getpass', return_value='prompt-canary') as prompt:
+            runtime.API('https://example.com', 'user@example.com')
+            self.assertEqual(request.call_args.args[2]['password'], 'default-canary')
+            prompt.assert_not_called()
+            runtime.API('https://example.com', 'user@example.com', 'explicit')
+            self.assertEqual(request.call_args.args[2]['password'], 'override-canary')
+            default.unlink()
+            runtime.API('https://example.com', 'user@example.com')
+            self.assertEqual(request.call_args.args[2]['password'], 'prompt-canary')
+            prompt.assert_called_once()
+            with self.assertRaises(FileNotFoundError):
+                runtime.API('https://example.com', 'user@example.com', 'missing')
+            self.assertEqual(prompt.call_count, 1)
+        with patch.dict('runtime.os.environ', {'ANGELCLOUD_TOKEN':'existing-token'}), patch('runtime.Path', side_effect=AssertionError('token auth must not read password files')), patch.object(runtime.API, 'request') as request:
+            self.assertEqual(runtime.API('https://example.com').token, 'existing-token')
+            request.assert_not_called()
+
     def test_pull_refuses_overwrite(self):
         with self.assertRaises(runtime.ConfigError):
             runtime.pull(FakeAPI([]), self.root)
