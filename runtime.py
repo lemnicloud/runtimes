@@ -22,7 +22,7 @@ import urllib.request
 
 FIELDS = set('''name base_packages packages envs smoke_tests pools audit_policy enabled
  display_name description sort_order example_entrypoint application entrypoint
- default_port private required_envs min_cpu min_memory_mb shell required_mount_path
+ default_port private required_envs min_cpu min_memory_mb shell required_mount_path requirements
  example_source_filename example_source_code example_build_script example_entrypoint_editor
  env_reference base parent freebsd_release service_user example_build_script_prefill'''.split())
 OPTIONAL = {'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor'}

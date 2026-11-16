@@ -13,7 +13,8 @@ name. Keep packages, parent, service/application settings, environment requireme
 and presentation fields in `runtime.json`. File contents live under `rootfs/`;
 register each file's source, target path, mode and owner in the manifest's `files`
 array. Setup command order comes from `setup_commands`, not filenames. Fixed
-variables live in `runtime.envs`; service-supplied variables in `runtime.required_envs`.
+variables live in `runtime.envs`. Service-supplied variables live in `runtime.required_envs`.
+Advisory placement rules live in `runtime.requirements`. `private_network` asks for a private network. `services` names runtimes that network should already contain. The console can ignore them. The API does not enforce them.
 
 Use a parent base for a child runtime; pools must exist on the target. Use absolute
 paths in smoke tests: their PATH may not include `/usr/local/bin`. Use RPC

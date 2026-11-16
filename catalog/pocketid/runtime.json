@@ -48,6 +48,7 @@
       }
     },
     "required_mount_path": "data",
+    "requirements": null,
     "service_user": "pocket-id",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [

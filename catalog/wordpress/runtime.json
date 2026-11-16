@@ -58,6 +58,12 @@
     "private": false,
     "required_envs": null,
     "required_mount_path": "wp-content",
+    "requirements": {
+      "private_network": true,
+      "services": [
+        { "runtime": "mariadb" }
+      ]
+    },
     "service_user": "www-data",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
