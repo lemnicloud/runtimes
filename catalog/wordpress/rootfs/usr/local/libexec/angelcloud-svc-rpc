@@ -9,16 +9,17 @@ local function call(method,request)
     return value
 end
 local function inspect()
-    local s=call('status');local ready=s.state=='current'
+    local s=call('status');local ready=s.state=='current' and s.site_configured==true
     local result={protocol=1,status='ready',tables={users={available=ready,reason=ready and '' or s.reason}},operations={}}
-    for _,key in ipairs({'dashboard.open','site.settings','user.create','password.change','user.delete'}) do result.operations[key]={available=ready,reason=ready and '' or s.reason} end
+    for _,key in ipairs({'dashboard.open','user.create','password.change','user.delete'}) do result.operations[key]={available=ready,reason=ready and '' or s.reason} end
+    result.operations['site.settings']={available=s.state=='current',reason=s.state=='current' and '' or s.reason}
     result.operations['site.configure']={available=true}
     result.operations['site.install']={available=s.state=='empty',reason=s.state=='current' and 'WordPress is already installed.' or s.reason}
     result.operations['database.upgrade']={available=s.state=='upgrade',reason=s.state=='current' and 'The WordPress database is already current.' or s.reason}
     return result
 end
 local handlers={}
-local labels={['site.configure']='Connecting your site',['site.install']='Installing WordPress',['site.settings']='Saving site settings',['database.upgrade']='Upgrading WordPress database',['user.create']='Creating WordPress user',['password.change']='Changing user password',['user.delete']='Deleting WordPress user'}
+local labels={['site.configure']='Connecting database',['site.install']='Installing WordPress',['site.settings']='Saving site settings',['database.upgrade']='Upgrading WordPress database',['user.create']='Creating WordPress user',['password.change']='Changing user password',['user.delete']='Deleting WordPress user'}
 for key,label in pairs(labels) do
     handlers[key]=function(values,_,context)
         rpc.progress(label)
@@ -29,6 +30,6 @@ for key,label in pairs(labels) do
 end
 rpc.main({
     descriptor='/usr/local/share/angelcloud/wordpress/descriptor.json',inspect=inspect,
-    read={['site.configure']=function() return call('connection.read') end,['site.settings']=function() return call('settings.read') end},
+    read={['site.install']=function() return call('installation.read') end,['site.configure']=function() return call('connection.read') end,['site.settings']=function() return call('settings.read') end},
     tables={users=function(query) return call('users',query) end},invoke=handlers
 })

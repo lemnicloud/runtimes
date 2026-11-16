@@ -30,11 +30,20 @@ function ac_connection_read() {
     $settings=ac_settings(); $values=[];
     // Reads are partial prefills, not submitted forms. A required field with no
     // saved value must be absent rather than an invalid empty string.
-    foreach (['database','database_name','database_user','site_url'] as $key) {
+    foreach (['database','database_name','database_user'] as $key) {
         $value=$settings[$key]??null;
         if (is_string($value) && $value!=='') { $values[$key]=$value; }
     }
     return ['protocol'=>1,'values'=>(object)$values];
+}
+function ac_address_read() {
+    $settings=ac_settings(); $url=$settings['site_url']??null;
+    return ['protocol'=>1,'values'=>(object)(is_string($url) && $url!=='' ? ['site_url'=>$url] : [])];
+}
+function ac_valid_url($url) {
+    if (!is_string($url) || $url==='' || strlen($url)>2048 || preg_match('/[\x00-\x20\x7f]/',$url)) { return false; }
+    $u=parse_url($url);
+    return $u && ($u['scheme']??'')==='https' && !empty($u['host']) && !isset($u['user']) && !isset($u['pass']) && !isset($u['query']) && !isset($u['fragment']) && in_array($u['path']??'', ['', '/'], true);
 }
 function ac_value($key) {
     // One snapshot per PHP request, so an atomic connection edit cannot mix old
@@ -49,8 +58,8 @@ function ac_prefix() {
     return $p;
 }
 function ac_url() { $url=ac_value('site_url'); return is_string($url) ? rtrim($url, '/') : ''; }
-function ac_config() {
-    foreach (['database','database_name','database_user','database_password','site_url'] as $key) {
+function ac_config($require_url=true) {
+    foreach (['database','database_name','database_user','database_password'] as $key) {
         $v=ac_value($key);
         if (!is_string($v) || $v==='' || strlen($v)>4096 || strpos($v,"\0")!==false) { throw new RuntimeException('configuration'); }
     }
@@ -60,8 +69,7 @@ function ac_config() {
         $v=$salts[$name]??null;
         if (!is_string($v) || strlen($v)<32 || strlen($v)>256 || preg_match('/[\x00\r\n]/',$v)) { throw new RuntimeException('configuration'); }
     }
-    $u=parse_url(ac_url());
-    if (!$u || ($u['scheme']??'')!=='https' || empty($u['host']) || isset($u['user']) || isset($u['pass']) || isset($u['query']) || isset($u['fragment']) || !in_array($u['path']??'', ['', '/'], true)) { throw new RuntimeException('configuration'); }
+    if ($require_url && !ac_valid_url(ac_url())) { throw new RuntimeException('configuration'); }
     if (!preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_value('database'), $m) || (int)$m[2]>65535) { throw new RuntimeException('configuration'); }
     ac_prefix();
 }
@@ -85,7 +93,7 @@ function ac_new_salts($fetch=null) {
     return $salts;
 }
 function ac_db() {
-    ac_config();
+    ac_config(false);
     preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_value('database'), $m);
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     $db=mysqli_init(); $db->options(MYSQLI_OPT_CONNECT_TIMEOUT,2);
@@ -104,7 +112,7 @@ function ac_option($db, $name) {
 }
 function ac_status() {
     try {
-        ac_config(); $version = ac_versions(); $db = ac_db();
+        ac_config(false); $version = ac_versions(); $db = ac_db();
         $tables = array_column($db->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')->fetch_all(MYSQLI_ASSOC), 'TABLE_NAME');
         if (!$tables) { return $version+['state'=>'empty','reason'=>'Ready to install WordPress.']; }
         foreach (['commentmeta','comments','links','options','postmeta','posts','term_relationships','term_taxonomy','termmeta','terms','usermeta','users'] as $t) {
@@ -117,9 +125,10 @@ function ac_status() {
         // origin without silently rewriting stored content or database settings.
         $state = (int)$schema === $version['expected'] ? 'current' : ((int)$schema < $version['expected'] ? 'upgrade' : 'newer');
         $reason = ['current'=>'WordPress is ready.','upgrade'=>'This WordPress release needs a database upgrade. Open Actions to upgrade it.','newer'=>'The database belongs to newer WordPress core. Deploy a compatible image; schema downgrades are not supported.'][$state];
-        return $version+['state'=>$state,'reason'=>$reason];
+        if ($state==='current' && !ac_valid_url(ac_url())) { $reason='Open Site settings in Actions to set the public site address.'; }
+        return $version+['state'=>$state,'reason'=>$reason,'site_configured'=>ac_valid_url(ac_url())];
     } catch (Throwable $e) {
-        return ['state'=>$e->getMessage()==='configuration'?'configuration':'unreachable','reason'=>$e->getMessage()==='configuration'?'Open Connect your site in Actions to choose MariaDB and configure your site.':'Could not connect to MariaDB. Check the service and update the connection in Actions.'];
+        return ['state'=>$e->getMessage()==='configuration'?'configuration':'unreachable','reason'=>$e->getMessage()==='configuration'?'Open Connect database in Actions to choose MariaDB and configure the connection.':'Could not connect to MariaDB. Check the service and update the connection in Actions.'];
     }
 }
 function ac_work() {
@@ -138,7 +147,7 @@ function ac_atomic_write($path, $contents, $mode = 0600) {
 }
 function ac_gate($status) {
     ac_work();
-    if ($status['state'] === 'current') {
+    if ($status['state'] === 'current' && ac_valid_url(ac_url())) {
         ac_atomic_write(AC_WORK.'/ready', "ready\n");
     } else { if (file_exists(AC_WORK.'/ready') && !unlink(AC_WORK.'/ready')) { throw new RuntimeException('storage'); } }
 }

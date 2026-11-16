@@ -36,7 +36,10 @@ class WordPressManifestTest(unittest.TestCase):
         self.assertTrue(connect['post_install'])
         self.assertEqual(connect['fields']['database']['type'],'service')
         self.assertEqual(connect['fields']['database']['runtime'],'mariadb')
-        self.assertEqual(connect['fields']['site_url']['default'],'{url}')
+        self.assertNotIn('site_url',connect['fields'])
+        for operation in ['site.install','site.settings']:
+            self.assertEqual(d['operations'][operation]['fields']['site_url']['default'],'{url}')
+            self.assertTrue(d['operations'][operation]['read'])
         self.assertEqual(connect['fields']['database_password']['type'],'password')
         self.assertEqual(d['operations']['database.upgrade']['fields'],{})
         self.assertNotIn('post_install',d['operations']['database.upgrade'])
@@ -202,7 +205,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         config_path='/srv/wp-content/.angelcloud-wordpress.json'
         self.assertNotEqual(self.exec_cmd(['test','-f',config_path],check=False).returncode,0)
         self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values'],{})
-        connection={'database':'mariadb.default.internal:3306','database_name':'wordpress','database_user':'wordpress','database_password':DB_PASSWORD,'site_url':'https://wordpress.example.test'}
+        connection={'database':'mariadb.default.internal:3306','database_name':'wordpress','database_user':'wordpress','database_password':DB_PASSWORD}
         # Wrong credentials do not save a configuration or expose secrets.
         rejected=self.invoke('site.configure',{**connection,'database_password':'wrong-test-password'})
         self.assertEqual(rejected['code'],'connection_failed')
@@ -224,15 +227,26 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertTrue(self.invoke('site.configure',connection).get('success'))
         self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['salts'],private['salts'])
         # An unrelated schema is also rejected if it appears after configuration.
-        install={'title':'My WordPress site','username':'owner','email':'owner@example.test','password':PASSWORD}
+        install={'title':'My WordPress site','username':'owner','email':'owner@example.test','password':PASSWORD,'site_url':'https://wordpress.example.test'}
         self.sql('CREATE TABLE unrelated_existing_data(value INT); INSERT INTO unrelated_existing_data VALUES(42)')
         self.assertEqual(self.invoke('site.install',install)['code'],'installation_blocked')
         self.sql('DROP TABLE unrelated_existing_data')
+        self.assertNotIn('site_url',private)
+        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.install'})['values'],{})
+        for invalid in ['http://wordpress.example.test','https://wordpress.example.test/path']:
+            self.assertEqual(self.invoke('site.install',{**install,'site_url':invalid})['code'],'validation_failed')
+        self.assertNotIn('site_url',json.loads(self.exec_cmd(['cat',config_path]).stdout))
         result=self.invoke('site.install',install);self.assertTrue(result.get('success'),result)
+        installed=json.loads(self.exec_cmd(['cat',config_path]).stdout)
+        self.assertEqual(installed['site_url'],install['site_url'])
+        self.assertEqual(installed['salts'],private['salts'])
+        private=installed
+        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.install'})['values']['site_url'],install['site_url'])
         inspect=self.rpc('inspect');self.assertFalse(inspect['operations']['site.install']['available']);self.assertTrue(inspect['operations']['dashboard.open']['available'])
         self.assertTrue(self.invoke('site.install',install).get('success'))
         result=self.rpc('read',{'protocol':1,'operation':'site.settings'});self.assertEqual(result['values']['title'],'My WordPress site')
-        result=self.invoke('site.settings',{'title':'Updated site','tagline':'A persistent site'});self.assertTrue(result.get('success'),result)
+        settings={'title':'Updated site','tagline':'A persistent site','site_url':install['site_url']}
+        result=self.invoke('site.settings',settings);self.assertTrue(result.get('success'),result)
         result=self.invoke('user.create',{'username':'writer','email':'writer@example.test','password':PASSWORD,'role':'subscriber'});self.assertTrue(result.get('success'),result)
         owner=self.find('owner');self.assertFalse(owner['actions']['user.delete']['available'])
         writer=self.find('writer');result=self.invoke('password.change',{'password':'changed password12!'},writer);self.assertTrue(result.get('success'),result)
@@ -260,13 +274,27 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.exec_cmd(['php','/usr/local/libexec/wp-cli.phar','--path=/usr/local/share/wordpress','rewrite','structure','/%postname%/'])
         # Connection changes reuse salts, validate before replacing, and apply
         # immediately without environment releases or destructive reinstallation.
-        alternate={**connection,'site_url':'https://changed.example.test'}
-        self.assertTrue(self.invoke('site.configure',alternate).get('success'))
-        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values']['site_url'],alternate['site_url'])
+        alternate={**settings,'site_url':'https://changed.example.test'}
+        self.assertTrue(self.invoke('site.settings',alternate).get('success'))
+        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.settings'})['values']['site_url'],alternate['site_url'])
+        self.assertNotIn('site_url',self.rpc('read',{'protocol':1,'operation':'site.configure'})['values'])
         self.assertTrue(self.invoke('site.configure',connection).get('success'))
-        self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['salts'],private['salts'])
+        saved=json.loads(self.exec_cmd(['cat',config_path]).stdout)
+        self.assertEqual(saved['site_url'],alternate['site_url'])
+        self.assertEqual(saved['salts'],private['salts'])
+        self.assertEqual(self.invoke('site.settings',{**settings,'site_url':'http://invalid.example.test'})['code'],'validation_failed')
+        self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['site_url'],alternate['site_url'])
+        self.assertTrue(self.invoke('site.settings',settings).get('success'))
         self.assertEqual(self.invoke('site.configure',{**connection,'database_password':'wrong-test-password'})['code'],'connection_failed')
         self.assertEqual(self.rpc('inspect')['operations']['dashboard.open']['available'],True)
+        # An existing database without a saved address can be repaired from Site
+        # settings; traffic stays gated until the address is configured.
+        self.exec_cmd(['php','-r',"$p='/srv/wp-content/.angelcloud-wordpress.json';$s=json_decode(file_get_contents($p),true);unset($s['site_url']);file_put_contents($p,json_encode($s));"])
+        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','gate'])
+        inspect=self.rpc('inspect');self.assertTrue(inspect['operations']['site.settings']['available']);self.assertFalse(inspect['operations']['dashboard.open']['available'])
+        self.assertNotIn('site_url',self.rpc('read',{'protocol':1,'operation':'site.settings'})['values'])
+        self.assertTrue(self.invoke('site.settings',settings).get('success'))
+        self.assertTrue(self.rpc('inspect')['operations']['dashboard.open']['available'])
         self.sql("UPDATE wp_options SET option_value=CAST(option_value AS UNSIGNED)+1 WHERE option_name='db_version'")
         before=self.sql("SELECT option_value FROM wp_options WHERE option_name='db_version'").stdout
         self.assertEqual(self.invoke('database.upgrade')['code'],'operation_unavailable')

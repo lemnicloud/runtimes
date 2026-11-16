@@ -51,19 +51,19 @@ function ac_wp_load() {
 }
 function ac_password($p) { return is_string($p) && strlen($p)>=8 && strlen($p)<=4096 && $p===trim($p) && !preg_match('/[\x00\r\n]/', $p); }
 function ac_connect($v) {
-    foreach (['database','database_name','database_user','database_password','site_url'] as $key) {
-        if (!is_string($v[$key]??null) || $v[$key]==='' || strlen($v[$key])>4096 || strpos($v[$key],"\0")!==false) { return ac_failure('validation_failed','Choose MariaDB and enter the database name, username, password and public HTTPS address.'); }
+    foreach (['database','database_name','database_user','database_password'] as $key) {
+        if (!is_string($v[$key]??null) || $v[$key]==='' || strlen($v[$key])>4096 || strpos($v[$key],"\0")!==false) { return ac_failure('validation_failed','Choose MariaDB and enter the database name, username and password.'); }
     }
     $previous=ac_settings();
     $salts=$previous['salts']??[];
     $valid=is_array($salts);
     foreach (ac_salt_names() as $name) { if (!is_string($salts[$name]??null) || strlen($salts[$name])<32) { $valid=false; } }
     $candidate=['format'=>1,'table_prefix'=>$previous['table_prefix']??'wp_','salts'=>$valid?$salts:ac_new_salts()];
-    foreach (['database','database_name','database_user','database_password','site_url'] as $key) { $candidate[$key]=$v[$key]; }
-    $candidate['site_url']=rtrim($candidate['site_url'],'/');
+    foreach (['database','database_name','database_user','database_password'] as $key) { $candidate[$key]=$v[$key]; }
+    if (!empty($previous['site_url'])) { $candidate['site_url']=$previous['site_url']; }
     $GLOBALS['ac_settings_override']=$candidate;
     try {
-        try { ac_config(); } catch (RuntimeException $e) { return ac_failure('validation_failed','Check the database connection and use a public HTTPS origin without a path, query or fragment.'); }
+        try { ac_config(false); } catch (RuntimeException $e) { return ac_failure('validation_failed','Check the database connection.'); }
         for ($attempt=0;$attempt<5;$attempt++) {
             $status=ac_status();
             if ($status['state']!=='unreachable') { break; }
@@ -72,7 +72,7 @@ function ac_connect($v) {
         if (!in_array($status['state'],['empty','current','upgrade','newer'],true)) { return ac_failure('connection_failed',$status['reason']); }
         ac_atomic_write(AC_SETTINGS,json_encode($candidate,JSON_THROW_ON_ERROR));
         ac_gate($status);
-        return ['ok'=>true,'message'=>'Site connection saved.'];
+        return ['ok'=>true,'message'=>'Database connection saved.'];
     } finally { unset($GLOBALS['ac_settings_override']); }
 }
 function ac_bridge($method, $request) {
@@ -81,16 +81,20 @@ function ac_bridge($method, $request) {
     if ($method==='gate') { ac_gate(ac_status()); return ['ok'=>true]; }
     if ($method==='users') { return ac_users($request); }
     if ($method==='connection.read') { return ac_connection_read(); }
-    if ($method==='settings.read') { if(ac_status()['state']!=='current'){return ac_failure('operation_unavailable','Install or upgrade WordPress first.');} $db=ac_db();return ['protocol'=>1,'values'=>['title'=>ac_option($db,'blogname'),'tagline'=>ac_option($db,'blogdescription')]]; }
+    if ($method==='installation.read') { return ac_address_read(); }
+    if ($method==='settings.read') { if(ac_status()['state']!=='current'){return ac_failure('operation_unavailable','Install or upgrade WordPress first.');} $db=ac_db();return ['protocol'=>1,'values'=>['title'=>ac_option($db,'blogname'),'tagline'=>ac_option($db,'blogdescription')]+(array)ac_address_read()['values']]; }
     $lock=ac_lock(); $status=ac_status(); $v=$request['values']??[]; $context=$request['context']??[];
     if ($method==='site.configure') { return ac_connect($v); }
     if ($method==='site.install') {
-        if (!is_string($v['title']??null) || trim($v['title'])==='' || !is_string($v['username']??null) || !preg_match('/^[a-zA-Z0-9_.@-]{1,60}$/D',$v['username']) || !filter_var($v['email']??'',FILTER_VALIDATE_EMAIL) || !ac_password($v['password']??null)) {return ac_failure('validation_failed','Check the site title, administrator username, email and password.');}
+        if (!is_string($v['title']??null) || trim($v['title'])==='' || !is_string($v['username']??null) || !preg_match('/^[a-zA-Z0-9_.@-]{1,60}$/D',$v['username']) || !filter_var($v['email']??'',FILTER_VALIDATE_EMAIL) || !ac_password($v['password']??null) || !ac_valid_url($v['site_url']??null)) {return ac_failure('validation_failed','Check the site title, public HTTPS address, administrator username, email and password.');}
         if ($status['state']==='current') {
             $db=ac_db();$q=$db->prepare('SELECT ID FROM `'.ac_prefix().'users` WHERE user_login=? AND user_email=?');$q->bind_param('ss',$v['username'],$v['email']);$q->execute();
-            if($q->get_result()->num_rows===1 && ac_option($db,'blogname')===$v['title'] && rtrim((string)ac_option($db,'siteurl'),'/')===ac_url()){return ['ok'=>true,'message'=>'WordPress is already installed.'];}
+            if($q->get_result()->num_rows===1 && ac_option($db,'blogname')===$v['title'] && rtrim((string)ac_option($db,'siteurl'),'/')===rtrim($v['site_url'],'/') && ac_url()===rtrim($v['site_url'],'/')){return ['ok'=>true,'message'=>'WordPress is already installed.'];}
         }
         if ($status['state']!=='empty') {return ac_failure('installation_blocked',$status['reason']);}
+        $settings=ac_settings(); $settings['site_url']=rtrim($v['site_url'],'/');
+        ac_atomic_write(AC_SETTINGS,json_encode($settings,JSON_THROW_ON_ERROR));
+        $GLOBALS['ac_settings_loaded']=$settings;
         $intent=['url'=>ac_url(),'title'=>$v['title'],'username'=>$v['username'],'email'=>$v['email']];
         ac_atomic_write(AC_CONTENT.'/.angelcloud-install.json',json_encode($intent));
         // WordPress browser authentication consumes slashed password input. The
@@ -109,11 +113,20 @@ function ac_bridge($method, $request) {
         return ['ok'=>true,'message'=>'WordPress database upgraded.'];
     }
     if ($status['state']!=='current') {return ac_failure('operation_unavailable',$status['reason']);}
-    ac_wp_load();
     if ($method==='site.settings') {
-        if (!is_string($v['title']??null)||trim($v['title'])===''||!is_string($v['tagline']??null)) {return ac_failure('validation_failed','Check the site title and tagline.');}
-        update_option('blogname',$v['title']);update_option('blogdescription',$v['tagline']);return ['ok'=>true,'message'=>'Site settings saved.'];
+        if (!is_string($v['title']??null)||trim($v['title'])===''||!is_string($v['tagline']??null)||!ac_valid_url($v['site_url']??null)) {return ac_failure('validation_failed','Check the site title, tagline and public HTTPS address.');}
+        $settings=ac_settings(); $settings['site_url']=rtrim($v['site_url'],'/');
+        $GLOBALS['ac_settings_override']=$settings;
+        try {
+            ac_wp_load();
+            update_option('blogname',$v['title']);update_option('blogdescription',$v['tagline']);
+            ac_atomic_write(AC_SETTINGS,json_encode($settings,JSON_THROW_ON_ERROR));
+            $GLOBALS['ac_settings_loaded']=$settings;
+            ac_gate(ac_status());
+            return ['ok'=>true,'message'=>'Site settings saved.'];
+        } finally { unset($GLOBALS['ac_settings_override']); }
     }
+    ac_wp_load();
     if ($method==='user.create') {
         if (!is_string($v['username']??null)||!preg_match('/^[a-zA-Z0-9_.@-]{1,60}$/D',$v['username'])||!filter_var($v['email']??'',FILTER_VALIDATE_EMAIL)||!ac_password($v['password']??null)||!in_array($v['role']??'subscriber',['subscriber','contributor','author','editor','administrator'],true)) {return ac_failure('validation_failed','Check the username, email, password and role.');}
         $id=wp_insert_user(['user_login'=>$v['username'],'user_email'=>$v['email'],'user_pass'=>wp_slash($v['password']),'role'=>$v['role']??'subscriber']);

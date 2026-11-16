@@ -17,13 +17,12 @@ MariaDB service. Both applications and their RPCs run as UID 1000 in separate ja
    enabled. Save its password. The account uses host `%`, equivalent to `*`.
 3. Create WordPress on the same private network. Attach a volume at `wp-content`.
 4. Deploy without any required WordPress environment variables.
-5. In **Connect your site**, select MariaDB and enter the database name, username,
-   saved database password and public HTTPS site address. The selector supplies
-   only the private host/port. The action checks the connection before saving it.
-   The public site address is prefilled from the service URL using `{url}`; edit
-   it if you want to use a custom domain. Saved custom addresses take precedence.
-6. In **Install WordPress**, enter the site title and WordPress administrator
-   username/email/password, save the password, then Install WordPress.
+5. In **Connect database**, select MariaDB and enter the database name, username
+   and saved database password. The selector supplies only the private host/port.
+   The action checks the connection before saving it.
+6. In **Install WordPress**, enter the site title, public HTTPS address and
+   administrator username/email/password. The address is prefilled using `{url}`;
+   edit it for a custom domain. Save the password, then Install WordPress.
 7. Open the dashboard link and Continue to finish setup. The same actions remain
    available later in Actions.
 
@@ -70,8 +69,8 @@ are denied. Uploaded .htaccess files do not change server behavior.
 
 ## Configuration through Actions
 
-**Connect your site** (`site.configure`) is a post-install step and remains
-available in Actions for later connection/password or public-address changes:
+**Connect database** (`site.configure`) is a post-install step and remains
+available in Actions for later database connection/password changes:
 
 | Input | Meaning |
 | --- | --- |
@@ -79,13 +78,20 @@ available in Actions for later connection/password or public-address changes:
 | Database name | Database you created manually in MariaDB Actions |
 | Database username | Dedicated site user you created manually |
 | Database password | Existing site database password; never prefilled or returned |
-| Public site address | Canonical public HTTPS origin; configures WP_HOME and WP_SITEURL |
 
 The action validates connectivity and database state before atomically saving
 mode-0600 JSON to `.angelcloud-wordpress.json` on the content volume. Failed
 connection checks preserve the previous working configuration. Non-secret inputs
 are prefilled on later visits. No environment release or redeploy is needed.
 The runtime keeps only its `WORDPRESS_TABLE_PREFIX=wp_` default environment setting.
+
+The public site address belongs to **Site settings**, alongside the title and
+tagline. The install form collects it initially with a `{url}` default; later
+Site settings reads and updates the saved address without asking for MariaDB
+credentials again. Changes preserve the database connection and stable salts.
+Database connection edits retain the saved public address. Invalid address
+submissions leave the saved configuration untouched. An existing current database
+with no saved address stays gated until the address is set in Site settings.
 
 On first successful setup, generate all eight keys/salts using the
 [official WordPress secret-key service](https://api.wordpress.org/secret-key/1.1/salt/).
@@ -109,11 +115,13 @@ are respected; confirm custom domains and loopback/WP-Cron on the deployed ingre
 
 ## Actions and core releases
 
-- Connect your site: post-install and Actions; prefilled connection/public URL,
+- Connect database: post-install and Actions; prefilled database connection,
   with a blank password field. Validates before replacing saved configuration.
-- Install WordPress: post-install and Actions; disabled once installed.
+- Install WordPress: post-install and Actions; title, public address and initial
+  administrator details; disabled once installed.
 - Open dashboard: message link to /wp-admin/, also a post-install step.
-- Site settings: prefilled title and tagline; saves normal WordPress options.
+- Site settings: prefilled title, tagline and public address. Saves normal
+  WordPress title/tagline options and the persistent canonical address.
 - WordPress users: read-only username/email/role table with hidden create,
   password-change and delete forms. The final administrator is protected; users
   owning posts must have content reassigned through WordPress before deletion.

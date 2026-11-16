@@ -2,7 +2,7 @@
   "protocol": 1,
   "operations": {
     "site.configure": {
-      "title": "Connect your site",
+      "title": "Connect database",
       "description": "Choose your MariaDB service and enter the credentials you created in its Actions tab. We will save the connection and generate WordPress security keys for you.",
       "post_install": true,
       "read": true,
@@ -31,25 +31,15 @@
           "required": true,
           "max_length": 1024,
           "description": "The password you saved when creating the MariaDB user."
-        },
-        "site_url": {
-          "type": "url",
-          "label": "Public site address",
-          "required": true,
-          "max_length": 2048,
-          "placeholder": "https://blog.example.com",
-          "description": "Your public HTTPS address, without a path. The service address is filled in automatically; use a custom domain if you prefer.",
-          "default": "{url}"
         }
       },
       "field_order": [
         "database",
         "database_name",
         "database_user",
-        "database_password",
-        "site_url"
+        "database_password"
       ],
-      "submit_label": "Connect site"
+      "submit_label": "Connect database"
     },
     "site.install": {
       "title": "Install WordPress",
@@ -61,6 +51,15 @@
           "label": "Site title",
           "required": true,
           "max_length": 160
+        },
+        "site_url": {
+          "type": "url",
+          "label": "Public site address",
+          "required": true,
+          "max_length": 2048,
+          "placeholder": "https://blog.example.com",
+          "description": "Your public HTTPS address, without a path. The service address is filled in automatically; use a custom domain if you prefer.",
+          "default": "{url}"
         },
         "username": {
           "type": "text",
@@ -87,11 +86,13 @@
       },
       "field_order": [
         "title",
+        "site_url",
         "username",
         "email",
         "password"
       ],
-      "submit_label": "Install WordPress"
+      "submit_label": "Install WordPress",
+      "read": true
     },
     "dashboard.open": {
       "type": "message",
@@ -105,7 +106,7 @@
     },
     "site.settings": {
       "title": "Site settings",
-      "description": "Update your site title and tagline. Use Connect your site to change the public address or database connection.",
+      "description": "Update your site title, tagline and public address.",
       "read": true,
       "fields": {
         "title": {
@@ -119,11 +120,21 @@
           "label": "Tagline",
           "max_length": 500,
           "default": ""
+        },
+        "site_url": {
+          "type": "url",
+          "label": "Public site address",
+          "required": true,
+          "max_length": 2048,
+          "placeholder": "https://blog.example.com",
+          "description": "Your public HTTPS address, without a path. The service address is filled in automatically; use a custom domain if you prefer.",
+          "default": "{url}"
         }
       },
       "field_order": [
         "title",
-        "tagline"
+        "tagline",
+        "site_url"
       ],
       "submit_label": "Save settings"
     },
