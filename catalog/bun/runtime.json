@@ -21,7 +21,7 @@
     "min_memory_mb": 0,
     "name": "bun",
     "packages": null,
-    "parent": "base-15-1-r5",
+    "parent": "base-15-1-r6",
     "pools": [
       "x"
     ],

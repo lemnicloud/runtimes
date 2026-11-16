@@ -25,7 +25,7 @@
     "packages": [
       "postgresql18-server"
     ],
-    "parent": "base-15-1-r5",
+    "parent": "base-15-1-r6",
     "pools": [
       "x"
     ],
