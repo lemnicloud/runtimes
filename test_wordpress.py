@@ -36,6 +36,7 @@ class WordPressManifestTest(unittest.TestCase):
         self.assertTrue(connect['post_install'])
         self.assertEqual(connect['fields']['database']['type'],'service')
         self.assertEqual(connect['fields']['database']['runtime'],'mariadb')
+        self.assertEqual(connect['fields']['site_url']['default'],'{url}')
         self.assertEqual(connect['fields']['database_password']['type'],'password')
         self.assertEqual(d['operations']['database.upgrade']['fields'],{})
         self.assertNotIn('post_install',d['operations']['database.upgrade'])

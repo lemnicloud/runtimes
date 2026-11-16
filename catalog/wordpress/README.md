@@ -20,6 +20,8 @@ MariaDB service. Both applications and their RPCs run as UID 1000 in separate ja
 5. In **Connect your site**, select MariaDB and enter the database name, username,
    saved database password and public HTTPS site address. The selector supplies
    only the private host/port. The action checks the connection before saving it.
+   The public site address is prefilled from the service URL using `{url}`; edit
+   it if you want to use a custom domain. Saved custom addresses take precedence.
 6. In **Install WordPress**, enter the site title and WordPress administrator
    username/email/password, save the password, then Install WordPress.
 7. Open the dashboard link and Continue to finish setup. The same actions remain
@@ -160,10 +162,10 @@ is absent. The build checks that `httpd` is executable; the runner's shared-libr
 scan checks its dependencies. Validate Apache configuration and HTTP behavior in
 the running jail, where entropy devices are available.
 
-The service-field foundation requires the matching backend, runner and frontend,
-with base-15-1-r6 built and ready. If that foundation is already deployed, this
-Action-based setup change needs only an updated WordPress runtime build and
-redeployment; it does not require a new base or runner change. This change has
-not been synced to production.
+The service-field foundation requires base-15-1-r6 built and ready. Automatic
+`{url}` prefill additionally requires the updated backend, a rebuilt/restarted
+runner and the updated frontend before applying/building the WordPress runtime
+and redeploying it. The r6 base is unchanged; no new base revision is needed.
+This change has not been synced to production.
 
 Password integration reference: [upstream WP-CLI core installer escaping fix](https://github.com/wp-cli/core-command/pull/311).

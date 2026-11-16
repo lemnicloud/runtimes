@@ -88,6 +88,18 @@ inputs. Each returned value must satisfy its field schema. A fresh unconfigured
 form should return `{"protocol":1,"values":{}}`, with an object rather than an
 empty array. Submission still requires all required fields.
 
+Use `"default": "{url}"` to prefill a field with the service's full public HTTPS
+origin, without a trailing slash. `{url}` is expanded by the frontend in `text`,
+`textarea` and `url` defaults and read values; suffixes such as `{url}/setup` work.
+Saved values returned by `read` override defaults. User edits stay literal, and
+passwords, service selectors and table-bound values are not interpolated. If the
+public address is unavailable, the field stays blank for manual entry. This is
+fixed token replacement, not a script or expression language. CLI callers must
+supply a real URL; invocation validation does not accept an unresolved URL token.
+
+URL templates require an updated backend, rebuilt/restarted runner and updated
+frontend. They do not change the base SDK or require a new base revision.
+
 Environment variables configure the running process. Account creation, password
 changes and installation are RPC operations, not required credential variables.
 The first-install action can be available while the cell is still starting and

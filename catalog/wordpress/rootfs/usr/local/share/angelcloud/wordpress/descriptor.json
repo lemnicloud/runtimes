@@ -38,7 +38,8 @@
           "required": true,
           "max_length": 2048,
           "placeholder": "https://blog.example.com",
-          "description": "Your public HTTPS address, without a path. Use the same address visitors will use."
+          "description": "Your public HTTPS address, without a path. The service address is filled in automatically; use a custom domain if you prefer.",
+          "default": "{url}"
         }
       },
       "field_order": [
