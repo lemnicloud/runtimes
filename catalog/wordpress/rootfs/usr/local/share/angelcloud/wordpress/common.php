@@ -26,6 +26,16 @@ function ac_settings() {
     }
     return ac_legacy_settings();
 }
+function ac_connection_read() {
+    $settings=ac_settings(); $values=[];
+    // Reads are partial prefills, not submitted forms. A required field with no
+    // saved value must be absent rather than an invalid empty string.
+    foreach (['database','database_name','database_user','site_url'] as $key) {
+        $value=$settings[$key]??null;
+        if (is_string($value) && $value!=='') { $values[$key]=$value; }
+    }
+    return ['protocol'=>1,'values'=>(object)$values];
+}
 function ac_value($key) {
     // One snapshot per PHP request, so an atomic connection edit cannot mix old
     // and new credentials across the constants loaded by wp-config.php.

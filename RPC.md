@@ -82,6 +82,12 @@ does not restrict manually typed passwords. Neither password type may have a
 default or be returned by prefill/table reads. Prefill may report secret presence
 through `fields.<field>.is_set` without returning a secret value.
 
+Form reads return a partial `values` object. Omit fields without saved values,
+including required fields; do not return empty strings or null for required
+inputs. Each returned value must satisfy its field schema. A fresh unconfigured
+form should return `{"protocol":1,"values":{}}`, with an object rather than an
+empty array. Submission still requires all required fields.
+
 Environment variables configure the running process. Account creation, password
 changes and installation are RPC operations, not required credential variables.
 The first-install action can be available while the cell is still starting and

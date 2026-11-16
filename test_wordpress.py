@@ -200,7 +200,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         inspect=self.rpc('inspect');self.assertTrue(inspect['operations']['site.configure']['available']);self.assertFalse(inspect['operations']['site.install']['available']);self.assertFalse(inspect['tables']['users']['available'])
         config_path='/srv/wp-content/.angelcloud-wordpress.json'
         self.assertNotEqual(self.exec_cmd(['test','-f',config_path],check=False).returncode,0)
-        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values']['database'],'')
+        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values'],{})
         connection={'database':'mariadb.default.internal:3306','database_name':'wordpress','database_user':'wordpress','database_password':DB_PASSWORD,'site_url':'https://wordpress.example.test'}
         # Wrong credentials do not save a configuration or expose secrets.
         rejected=self.invoke('site.configure',{**connection,'database_password':'wrong-test-password'})

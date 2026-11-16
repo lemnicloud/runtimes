@@ -50,11 +50,6 @@ function ac_wp_load() {
     require_once AC_CORE.'/wp-admin/includes/user.php';
 }
 function ac_password($p) { return is_string($p) && strlen($p)>=8 && strlen($p)<=4096 && $p===trim($p) && !preg_match('/[\x00\r\n]/', $p); }
-function ac_connection_read() {
-    $settings=ac_settings(); $values=[];
-    foreach (['database','database_name','database_user','site_url'] as $key) { $values[$key]=$settings[$key]??''; }
-    return ['protocol'=>1,'values'=>$values];
-}
 function ac_connect($v) {
     foreach (['database','database_name','database_user','database_password','site_url'] as $key) {
         if (!is_string($v[$key]??null) || $v[$key]==='' || strlen($v[$key])>4096 || strpos($v[$key],"\0")!==false) { return ac_failure('validation_failed','Choose MariaDB and enter the database name, username, password and public HTTPS address.'); }
