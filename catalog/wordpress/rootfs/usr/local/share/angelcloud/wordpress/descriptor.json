@@ -1,9 +1,58 @@
 {
   "protocol": 1,
   "operations": {
+    "site.configure": {
+      "title": "Connect your site",
+      "description": "Choose your MariaDB service and enter the credentials you created in its Actions tab. We will save the connection and generate WordPress security keys for you.",
+      "post_install": true,
+      "read": true,
+      "fields": {
+        "database": {
+          "type": "service",
+          "runtime": "mariadb",
+          "label": "MariaDB service",
+          "required": true
+        },
+        "database_name": {
+          "type": "text",
+          "label": "Database name",
+          "required": true,
+          "max_length": 64
+        },
+        "database_user": {
+          "type": "text",
+          "label": "Database username",
+          "required": true,
+          "max_length": 80
+        },
+        "database_password": {
+          "type": "password",
+          "label": "Database password",
+          "required": true,
+          "max_length": 1024,
+          "description": "The password you saved when creating the MariaDB user."
+        },
+        "site_url": {
+          "type": "url",
+          "label": "Public site address",
+          "required": true,
+          "max_length": 2048,
+          "placeholder": "https://blog.example.com",
+          "description": "Your public HTTPS address, without a path. Use the same address visitors will use."
+        }
+      },
+      "field_order": [
+        "database",
+        "database_name",
+        "database_user",
+        "database_password",
+        "site_url"
+      ],
+      "submit_label": "Connect site"
+    },
     "site.install": {
       "title": "Install WordPress",
-      "description": "Create your site and its first administrator using the configured MariaDB database. Save the administrator password before continuing.",
+      "description": "Create your site and its first administrator using the MariaDB connection saved in the previous step. Save the administrator password before continuing.",
       "post_install": true,
       "fields": {
         "title": {
@@ -55,7 +104,7 @@
     },
     "site.settings": {
       "title": "Site settings",
-      "description": "Update your site title and tagline. The public address is managed through configuration.",
+      "description": "Update your site title and tagline. Use Connect your site to change the public address or database connection.",
       "read": true,
       "fields": {
         "title": {
@@ -177,6 +226,7 @@
     }
   },
   "operation_order": [
+    "site.configure",
     "site.install",
     "dashboard.open",
     "site.settings",

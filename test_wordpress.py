@@ -30,10 +30,13 @@ class WordPressManifestTest(unittest.TestCase):
         self.assertFalse(any('server' in package and ('mariadb' in package or 'mysql' in package) for package in wp['runtime']['packages']))
         self.assertEqual(wp['runtime']['parent'],'base-15-1-r6')
         self.assertEqual(wp['runtime']['required_mount_path'],'wp-content')
-        self.assertEqual(wp['runtime']['required_envs']['WORDPRESS_DB_HOST']['type'],'service')
-        self.assertEqual(wp['runtime']['required_envs']['WORDPRESS_DB_HOST']['runtime'],'mariadb')
-        self.assertTrue(wp['runtime']['required_envs']['WORDPRESS_DB_PASSWORD']['secret'])
+        self.assertIsNone(wp['runtime']['required_envs'])
         d=json.loads((TREE/'rootfs/usr/local/share/angelcloud/wordpress/descriptor.json').read_text())
+        connect=d['operations']['site.configure']
+        self.assertTrue(connect['post_install'])
+        self.assertEqual(connect['fields']['database']['type'],'service')
+        self.assertEqual(connect['fields']['database']['runtime'],'mariadb')
+        self.assertEqual(connect['fields']['database_password']['type'],'password')
         self.assertEqual(d['operations']['database.upgrade']['fields'],{})
         self.assertNotIn('post_install',d['operations']['database.upgrade'])
         self.assertTrue(d['operations']['site.install']['post_install'])
@@ -42,6 +45,46 @@ class WordPressManifestTest(unittest.TestCase):
         config=(TREE/'rootfs/usr/local/share/angelcloud/wordpress/wp-config.php').read_text()
         self.assertNotIn('AUTOMATIC_UPDATER_DISABLED',config)
         self.assertNotIn('DISALLOW_FILE_MODS',config)
+
+@unittest.skipUnless(shutil.which('php'),'PHP unavailable')
+class WordPressSettingsTest(unittest.TestCase):
+    def php(self, code, env=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            source=(TREE/'rootfs/usr/local/share/angelcloud/wordpress/common.php').read_text()
+            source=source.replace("const AC_CONTENT = '/srv/wp-content';",'const AC_CONTENT = '+json.dumps(tmp)+';')
+            helper=Path(tmp)/'common.php';helper.write_text(source)
+            script='<?php require '+json.dumps(str(helper))+';'+code
+            result=subprocess.run(['php'],input=script,text=True,capture_output=True,env={**os.environ,**(env or {})})
+            self.assertEqual(result.returncode,0,result.stderr)
+            return json.loads(result.stdout)
+
+    def test_official_salts_are_parsed_as_data_and_offline_fallback_is_unique(self):
+        result=self.php(r"""
+$fixture='';$expected=[];
+foreach(ac_salt_names() as $i=>$name){$value=str_repeat(chr(65+$i),64);$expected[$name]=$value;$fixture.="define('".$name."', '".$value."');\n";}
+$fixture.="file_put_contents(AC_CONTENT.'/executed','bad');";
+$parsed=ac_new_salts(function()use($fixture){return $fixture;});
+$fallback=ac_new_salts(function(){return false;});
+$again=ac_new_salts(function(){throw new RuntimeException('network');});
+echo json_encode(['matches'=>$parsed===$expected,'executed'=>file_exists(AC_CONTENT.'/executed'),'fallback_count'=>count(array_unique($fallback)),'lengths'=>array_map('strlen',array_values($fallback)),'fresh'=>$fallback!==$again,'rejects_partial'=>ac_parse_salts("define('AUTH_KEY', 'short');")===null]);
+""")
+        self.assertTrue(result['matches']);self.assertFalse(result['executed'])
+        self.assertEqual(result['fallback_count'],8);self.assertEqual(result['lengths'],[64]*8)
+        self.assertTrue(result['fresh']);self.assertTrue(result['rejects_partial'])
+
+    def test_private_file_precedes_legacy_environment_and_is_not_executed(self):
+        result=self.php(r"""
+$legacy=ac_settings();
+$saved=['format'=>1,'database'=>'saved.default.internal:3306','database_password'=>'saved-secret','salts'=>['AUTH_KEY'=>'literal <?php exit(99);']];
+ac_atomic_write(AC_SETTINGS,json_encode($saved));
+$read=ac_settings();
+$private=(fileperms(AC_SETTINGS)&0077)===0;
+unlink(AC_SETTINGS);symlink(AC_CONTENT.'/common.php',AC_SETTINGS);
+try {ac_settings();$refused=false;}catch(RuntimeException $e){$refused=$e->getMessage()==='configuration';}
+echo json_encode(['legacy'=>$legacy['database'],'saved'=>$read===$saved,'private'=>$private,'refused_symlink'=>$refused]);
+""",env={'WORDPRESS_DB_HOST':'legacy.default.internal:3306'})
+        self.assertEqual(result['legacy'],'legacy.default.internal:3306')
+        self.assertTrue(result['saved']);self.assertTrue(result['private']);self.assertTrue(result['refused_symlink'])
 
 @unittest.skipUnless(IMAGE and shutil.which('docker'),'Set ANGELCLOUD_WORDPRESS_IMAGE for native checks')
 class WordPressLifecycleTest(unittest.TestCase):
@@ -58,8 +101,7 @@ class WordPressLifecycleTest(unittest.TestCase):
             if cls.sql('SELECT 1',check=False).returncode==0:break
             time.sleep(.2)
         else:raise AssertionError('MariaDB fixture did not start')
-        env={'WORDPRESS_DB_HOST':'mariadb.default.internal:3306','WORDPRESS_DB_NAME':'wordpress','WORDPRESS_DB_USER':'wordpress','WORDPRESS_DB_PASSWORD':DB_PASSWORD,'WORDPRESS_SITE_URL':'https://wordpress.example.test','PORT':'8080','ANGEL_HTTPD':'/usr/sbin/apache2','ANGEL_APACHE_MODDIR':'/usr/lib/apache2/modules','ANGEL_APACHE_SERVERROOT':'/etc/apache2'}
-        for key in ['AUTH_KEY','SECURE_AUTH_KEY','LOGGED_IN_KEY','NONCE_KEY','AUTH_SALT','SECURE_AUTH_SALT','LOGGED_IN_SALT','NONCE_SALT']:env['WORDPRESS_'+key]='test-only-stable-'+key+'x'*40
+        env={'PORT':'8080','ANGEL_HTTPD':'/usr/sbin/apache2','ANGEL_APACHE_MODDIR':'/usr/lib/apache2/modules','ANGEL_APACHE_SERVERROOT':'/etc/apache2'}
         args=['docker','run','-d','--rm','--network',cls.network,'--entrypoint','sleep','--tmpfs','/srv/wp-content:uid=1000,gid=1000,mode=0755','--tmpfs','/tmp:mode=1777','-v',f'{ROOT}:/angel-src:ro','-v',f'{ARTIFACTS}:/angel-artifacts:ro']
         for key,value in env.items():args+=['-e',key+'='+value]
         cls.container=subprocess.check_output(args+[IMAGE,'infinity'],text=True).strip()
@@ -155,14 +197,36 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
 
     def test_full_lifecycle(self):
         self.sql("SET GLOBAL general_log_file='/tmp/wordpress-queries.log'; SET GLOBAL general_log=ON")
-        inspect=self.rpc('inspect');self.assertTrue(inspect['operations']['site.install']['available']);self.assertFalse(inspect['tables']['users']['available'])
-        install={'title':'My WordPress site','username':'owner','email':'owner@example.test','password':PASSWORD}
+        inspect=self.rpc('inspect');self.assertTrue(inspect['operations']['site.configure']['available']);self.assertFalse(inspect['operations']['site.install']['available']);self.assertFalse(inspect['tables']['users']['available'])
+        config_path='/srv/wp-content/.angelcloud-wordpress.json'
+        self.assertNotEqual(self.exec_cmd(['test','-f',config_path],check=False).returncode,0)
+        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values']['database'],'')
+        connection={'database':'mariadb.default.internal:3306','database_name':'wordpress','database_user':'wordpress','database_password':DB_PASSWORD,'site_url':'https://wordpress.example.test'}
+        # Wrong credentials do not save a configuration or expose secrets.
+        rejected=self.invoke('site.configure',{**connection,'database_password':'wrong-test-password'})
+        self.assertEqual(rejected['code'],'connection_failed')
+        self.assertNotEqual(self.exec_cmd(['test','-f',config_path],check=False).returncode,0)
         self.sql('CREATE TABLE unrelated_existing_data(value INT); INSERT INTO unrelated_existing_data VALUES(42)')
-        blocked=self.invoke('site.install',install);self.assertEqual(blocked['code'],'installation_blocked')
+        blocked=self.invoke('site.configure',connection);self.assertEqual(blocked['code'],'connection_failed')
         self.assertEqual(self.sql('SELECT value FROM unrelated_existing_data').stdout.strip(),'42')
         self.sql('DROP TABLE unrelated_existing_data')
-        wrong=self.exec_cmd(['env','WORDPRESS_DB_PASSWORD=wrong-test-password','php','/usr/local/libexec/angelcloud-wordpress-rpc.php','status'])
-        self.assertEqual(json.loads(wrong.stdout)['state'],'unreachable')
+        result=self.invoke('site.configure',connection);self.assertTrue(result.get('success'),result)
+        self.assertTrue(self.rpc('inspect')['operations']['site.install']['available'])
+        # The setup action is the only writer; discovery/read never generate salts.
+        private=json.loads(self.exec_cmd(['cat',config_path]).stdout)
+        self.assertEqual(len(private['salts']),8)
+        self.assertTrue(all(len(v)>=32 for v in private['salts'].values()))
+        mode=self.exec_cmd(['stat','-c','%a',config_path]).stdout.strip();self.assertEqual(mode,'600')
+        safe=self.rpc('read',{'protocol':1,'operation':'site.configure'})['values']
+        self.assertEqual(safe['database'],connection['database']);self.assertNotIn('database_password',safe);self.assertNotIn('salts',safe)
+        self.assertNotIn(DB_PASSWORD,json.dumps(self.rpc('describe'))+json.dumps(inspect)+json.dumps(safe))
+        self.assertTrue(self.invoke('site.configure',connection).get('success'))
+        self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['salts'],private['salts'])
+        # An unrelated schema is also rejected if it appears after configuration.
+        install={'title':'My WordPress site','username':'owner','email':'owner@example.test','password':PASSWORD}
+        self.sql('CREATE TABLE unrelated_existing_data(value INT); INSERT INTO unrelated_existing_data VALUES(42)')
+        self.assertEqual(self.invoke('site.install',install)['code'],'installation_blocked')
+        self.sql('DROP TABLE unrelated_existing_data')
         result=self.invoke('site.install',install);self.assertTrue(result.get('success'),result)
         inspect=self.rpc('inspect');self.assertFalse(inspect['operations']['site.install']['available']);self.assertTrue(inspect['operations']['dashboard.open']['available'])
         self.assertTrue(self.invoke('site.install',install).get('success'))
@@ -176,6 +240,9 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         # Content and installed settings survive a fresh launcher preparation.
         self.exec_cmd(['sh','-c','printf media > /srv/wp-content/uploads/survives.txt; mkdir -p /srv/wp-content/plugins/persistent; printf plugin > /srv/wp-content/plugins/persistent/file.txt'])
         self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','prepare'])
+        self.exec_cmd(['rm','-rf','/tmp/wordpress'])
+        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','prepare'])
+        self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['salts'],private['salts'])
         self.assertEqual(self.exec_cmd(['cat','/srv/wp-content/uploads/survives.txt']).stdout,'media')
         self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.settings'})['values']['title'],'Updated site')
         self.assertNotEqual(self.exec_cmd(['touch','/usr/local/share/wordpress/not-writable'],check=False).returncode,0)
@@ -190,9 +257,15 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertTrue(self.invoke('user.create',{'username':'browser-user','email':'browser@example.test','password':PASSWORD,'role':'subscriber'}).get('success'))
         # Configure native pretty permalinks, then launch the unchanged PHP supervisor.
         self.exec_cmd(['php','/usr/local/libexec/wp-cli.phar','--path=/usr/local/share/wordpress','rewrite','structure','/%postname%/'])
-        # A canonical URL configuration change must not require destructive reinstallation.
-        alternate=self.exec_cmd(['env','WORDPRESS_SITE_URL=https://changed.example.test','php','/usr/local/libexec/angelcloud-wordpress-rpc.php','status'])
-        self.assertEqual(json.loads(alternate.stdout)['state'],'current')
+        # Connection changes reuse salts, validate before replacing, and apply
+        # immediately without environment releases or destructive reinstallation.
+        alternate={**connection,'site_url':'https://changed.example.test'}
+        self.assertTrue(self.invoke('site.configure',alternate).get('success'))
+        self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values']['site_url'],alternate['site_url'])
+        self.assertTrue(self.invoke('site.configure',connection).get('success'))
+        self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['salts'],private['salts'])
+        self.assertEqual(self.invoke('site.configure',{**connection,'database_password':'wrong-test-password'})['code'],'connection_failed')
+        self.assertEqual(self.rpc('inspect')['operations']['dashboard.open']['available'],True)
         self.sql("UPDATE wp_options SET option_value=CAST(option_value AS UNSIGNED)+1 WHERE option_name='db_version'")
         before=self.sql("SELECT option_value FROM wp_options WHERE option_name='db_version'").stdout
         self.assertEqual(self.invoke('database.upgrade')['code'],'operation_unavailable')
@@ -211,7 +284,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
             time.sleep(.1)
         self.assertEqual(code,'200',self.exec_cmd(['cat','/tmp/wordpress.log']).stdout)
         self.exec_cmd(['sh','-c','printf "<?php echo 123;" > /srv/wp-content/uploads/denied.php; mkdir -p /srv/wp-content/upgrade /srv/wp-content/upgrade-temp-backup; printf secret > /srv/wp-content/upgrade/private.txt; printf secret > /srv/wp-content/upgrade-temp-backup/private.txt'])
-        for path in ['/wp-content/uploads/denied.php','/wp-content/uploads/denied.php/extra','/wp-content/upgrade/private.txt','/wp-content/upgrade-temp-backup/private.txt','/wp-config.php','/wp-content/.angelcloud.lock']:self.assertEqual(http(path),'403',path)
+        for path in ['/wp-content/uploads/denied.php','/wp-content/uploads/denied.php/extra','/wp-content/upgrade/private.txt','/wp-content/upgrade-temp-backup/private.txt','/wp-config.php','/wp-content/.angelcloud.lock','/wp-content/.angelcloud-wordpress.json']:self.assertEqual(http(path),'403',path)
         self.exec_cmd(['curl','-sS','-c','/tmp/login-cookies','-o','/dev/null','-H','Host: wordpress.example.test','-H','X-Forwarded-Proto: https','http://127.0.0.1:8080/wp-login.php'])
         login=self.exec_cmd(['curl','-sS','-b','/tmp/login-cookies','-c','/tmp/login-cookies','-o','/tmp/login-body','-D','/tmp/login-headers','-H','Cookie: wordpress_test_cookie=WP%20Cookie%20check','-H','Host: wordpress.example.test','-H','X-Forwarded-Proto: https','--data-binary','@-','http://127.0.0.1:8080/wp-login.php'],body=urllib.parse.urlencode({'log':'owner','pwd':PASSWORD,'wp-submit':'Log In','testcookie':'1'}))
         headers=self.exec_cmd(['cat','/tmp/login-headers']).stdout
@@ -239,3 +312,15 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertEqual(http('/'),'200')
         log=subprocess.check_output(['docker','exec',self.db,'cat','/tmp/wordpress-queries.log'],text=True)
         self.assertNotIn(PASSWORD,log);self.assertNotIn(DB_PASSWORD,log);self.assertNotIn('changed password12!',log);self.assertNotIn('test-only',log)
+        # A deployment from the previous adapter imports existing environment
+        # secrets once. Subsequent processes need none of those environment values.
+        migrate=r"""require '/usr/local/share/angelcloud/wordpress/common.php';
+$s=json_decode(stream_get_contents(STDIN),true);
+foreach(['database'=>'DB_HOST','database_name'=>'DB_NAME','database_user'=>'DB_USER','database_password'=>'DB_PASSWORD','site_url'=>'SITE_URL'] as $key=>$env){putenv('WORDPRESS_'.$env.'='.$s[$key]);}
+foreach(ac_salt_names() as $key){putenv('WORDPRESS_'.$key.'='.$s['salts'][$key]);}
+unlink(AC_SETTINGS);ac_prepare();"""
+        self.exec_cmd(['php','-r',migrate],body=json.dumps(private))
+        imported=json.loads(self.exec_cmd(['cat',config_path]).stdout)
+        self.assertEqual(imported['salts'],private['salts'])
+        self.assertEqual(imported['database_password'],DB_PASSWORD)
+        self.assertTrue(self.rpc('inspect')['operations']['dashboard.open']['available'])

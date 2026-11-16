@@ -1,13 +1,13 @@
 <?php
 require_once '/usr/local/share/angelcloud/wordpress/common.php';
 ac_config();
-define('DB_HOST', ac_env('WORDPRESS_DB_HOST'));
-define('DB_NAME', ac_env('WORDPRESS_DB_NAME'));
-define('DB_USER', ac_env('WORDPRESS_DB_USER'));
-define('DB_PASSWORD', ac_env('WORDPRESS_DB_PASSWORD'));
+define('DB_HOST', ac_value('database'));
+define('DB_NAME', ac_value('database_name'));
+define('DB_USER', ac_value('database_user'));
+define('DB_PASSWORD', ac_value('database_password'));
 define('DB_CHARSET', 'utf8mb4');
 define('DB_COLLATE', '');
-foreach (ac_salt_names() as $name) { define($name, ac_env('WORDPRESS_' . $name)); }
+foreach (ac_salt_names() as $name) { define($name, ac_value('salts')[$name]); }
 $table_prefix = ac_prefix();
 define('WP_HOME', ac_url());
 define('WP_SITEURL', ac_url());

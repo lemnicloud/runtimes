@@ -16,12 +16,12 @@ MariaDB service. Both applications and their RPCs run as UID 1000 in separate ja
 2. In MariaDB Actions, create a dedicated user with **Create matching database**
    enabled. Save its password. The account uses host `%`, equivalent to `*`.
 3. Create WordPress on the same private network. Attach a volume at `wp-content`.
-4. Select MariaDB for WORDPRESS_DB_HOST. Manually enter the database name,
-   username and secret password. Selection supplies only the private host/port.
-5. Configure WORDPRESS_SITE_URL as the site's public HTTPS origin, without a
-   subdirectory, query or fragment. Supply all eight stable secret keys/salts.
-6. In the full-page post-install flow, enter the site title and WordPress
-   administrator username/email/password, save the password, then Install WordPress.
+4. Deploy without any required WordPress environment variables.
+5. In **Connect your site**, select MariaDB and enter the database name, username,
+   saved database password and public HTTPS site address. The selector supplies
+   only the private host/port. The action checks the connection before saving it.
+6. In **Install WordPress**, enter the site title and WordPress administrator
+   username/email/password, save the password, then Install WordPress.
 7. Open the dashboard link and Continue to finish setup. The same actions remain
    available later in Actions.
 
@@ -45,6 +45,7 @@ initial credentials.
 | `/usr/local/share/wordpress/wp-content` | Absolute symlink to `/srv/wp-content` |
 | `/usr/local/share/wordpress-seed/wp-content/themes` | Read-only bundled default themes, outside DocumentRoot |
 | `/srv/wp-content` | Persistent plugins, themes, media, languages and native extension update staging |
+| `/srv/wp-content/.angelcloud-wordpress.json` | Private mode-0600 connection, canonical URL and stable keys/salts, written by the setup Action |
 | `/tmp/wordpress` | Disposable, private runtime workspace and database-upgrade gate |
 | `/tmp/wordpress/php-apache` | Original PHP/Apache supervisor workspace |
 
@@ -65,33 +66,49 @@ real content target. Plugin/theme PHP works; script requests under uploads,
 private dotfiles, wp-config.php and native upgrade/rollback staging directories
 are denied. Uploaded .htaccess files do not change server behavior.
 
-## Configuration
+## Configuration through Actions
 
-| Variable | Meaning |
+**Connect your site** (`site.configure`) is a post-install step and remains
+available in Actions for later connection/password or public-address changes:
+
+| Input | Meaning |
 | --- | --- |
-| `WORDPRESS_DB_HOST` | Required service selector, filtered to MariaDB on the same namespace/network; stores private host:port |
-| `WORDPRESS_DB_NAME` | Database you created manually |
-| `WORDPRESS_DB_USER` | Dedicated site user you created manually |
-| `WORDPRESS_DB_PASSWORD` | Secret site database password |
-| `WORDPRESS_SITE_URL` | Canonical public HTTPS origin; configures WP_HOME and WP_SITEURL |
-| `WORDPRESS_TABLE_PREFIX` | Runtime-fixed `wp_` prefix |
-| `WORDPRESS_AUTH_KEY`, `WORDPRESS_SECURE_AUTH_KEY`, `WORDPRESS_LOGGED_IN_KEY`, `WORDPRESS_NONCE_KEY` | Required stable secrets, at least 32 bytes each |
-| `WORDPRESS_AUTH_SALT`, `WORDPRESS_SECURE_AUTH_SALT`, `WORDPRESS_LOGGED_IN_SALT`, `WORDPRESS_NONCE_SALT` | Required stable secrets, at least 32 bytes each |
+| MariaDB service | Service selector filtered to MariaDB on the same namespace/network; stores private host:port |
+| Database name | Database you created manually in MariaDB Actions |
+| Database username | Dedicated site user you created manually |
+| Database password | Existing site database password; never prefilled or returned |
+| Public site address | Canonical public HTTPS origin; configures WP_HOME and WP_SITEURL |
 
-Generate independent keys/salts with `openssl rand -hex 32`, store them as secrets
-and retain them across releases. Their configuration is immutable after creation;
-secret-rotation workflows are outside this first version. Database credentials
-remain editable so you can rotate them manually alongside MariaDB.
+The action validates connectivity and database state before atomically saving
+mode-0600 JSON to `.angelcloud-wordpress.json` on the content volume. Failed
+connection checks preserve the previous working configuration. Non-secret inputs
+are prefilled on later visits. No environment release or redeploy is needed.
+The runtime keeps only its `WORDPRESS_TABLE_PREFIX=wp_` default environment setting.
+
+On first successful setup, generate all eight keys/salts using the
+[official WordPress secret-key service](https://api.wordpress.org/secret-key/1.1/salt/).
+Parse the returned definitions as data; never evaluate remote PHP. A failed,
+malformed or unavailable response falls back to independent cryptographically
+random 64-character values generated locally. Discovery, reads and restarts do
+not generate secrets. Connection edits preserve existing keys/salts and sessions.
+Complete legacy environment-based configuration is imported on first preparation,
+without rotating its existing salts; the saved file takes precedence afterward.
+
+The read-only image's `wp-config.php` reads this JSON as data; no PHP configuration
+is executed from the volume. Apache blocks direct requests for this hidden file
+and the temporary hidden files used for atomic writes. Include it in the content
+backup set alongside the matching database backup; it contains private secrets.
 
 The selector stores an address, without a persistent service-ID binding. Rename,
-port or private-network changes require reselection and redeployment. It fetches
-no credentials. Changes to the canonical site URL take effect through normal
-configuration deployment; existing content links are not automatically rewritten.
+port or private-network changes require reselection in Actions. It fetches no
+credentials. Changing the canonical URL does not rewrite stored content links.
 Both the public proxy HTTPS header and WordPress's canonical HTTPS configuration
 are respected; confirm custom domains and loopback/WP-Cron on the deployed ingress.
 
 ## Actions and core releases
 
+- Connect your site: post-install and Actions; prefilled connection/public URL,
+  with a blank password field. Validates before replacing saved configuration.
 - Install WordPress: post-install and Actions; disabled once installed.
 - Open dashboard: message link to /wp-admin/, also a post-install step.
 - Site settings: prefilled title and tagline; saves normal WordPress options.
@@ -128,7 +145,8 @@ docker build -t angelcloud-wordpress-test:8.5 tests/wordpress
 ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:8.5 python3 -m unittest -v test_wordpress
 ```
 
-Native tests cover initial setup/manual credentials, unrelated data preservation,
+Native tests cover setup without required environment variables, manual credentials,
+stable generated salts and private configuration, unrelated data preservation,
 user operations and last-admin protection, settings, read-only core, redeployment
 preparation, schema upgrades, HTTP access rules, pretty permalinks, administrator
 login, native FPM plugin/theme installs/updates, media thumbnails, OPcache
@@ -142,9 +160,10 @@ is absent. The build checks that `httpd` is executable; the runner's shared-libr
 scan checks its dependencies. Validate Apache configuration and HTTP behavior in
 the running jail, where entropy devices are available.
 
-Deploy the updated backend, **rebuild and restart the runner**, and deploy the
-frontend before applying these runtime definitions. Apply/build base-15-1-r6
-ready, then apply/build WordPress and deploy it. Existing PHP/MariaDB definitions
-and r5 children remain unchanged. This change has not been synced to production.
+The service-field foundation requires the matching backend, runner and frontend,
+with base-15-1-r6 built and ready. If that foundation is already deployed, this
+Action-based setup change needs only an updated WordPress runtime build and
+redeployment; it does not require a new base or runner change. This change has
+not been synced to production.
 
 Password integration reference: [upstream WP-CLI core installer escaping fix](https://github.com/wp-cli/core-command/pull/311).

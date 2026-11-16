@@ -4,14 +4,14 @@ umask 077
 PHP=/usr/local/bin/php
 HELPER=/usr/local/libexec/angelcloud-wordpress-rpc.php
 "$PHP" "$HELPER" prepare
-printf '%s\n' 'WordPress uses the configured MariaDB service and the wp-content volume.'
+printf '%s\n' 'WordPress stores its site connection and content on the wp-content volume.'
 waiting=0
 while :; do
     state=$("$PHP" "$HELPER" status)
     case "$state" in
         *'"state":"empty"'*|*'"state":"configuration"'*|*'"state":"unreachable"'*)
             if [ "$waiting" -eq 0 ]; then
-                printf '%s\n' 'Waiting for WordPress setup. Open Actions to install, or check database configuration.'
+                printf '%s\n' 'Waiting for WordPress setup. Open Actions to connect your site and install WordPress.'
                 waiting=1
             fi
             sleep 2

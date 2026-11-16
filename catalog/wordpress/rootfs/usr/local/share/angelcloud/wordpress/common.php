@@ -3,29 +3,83 @@
 const AC_CORE = '/usr/local/share/wordpress';
 const AC_CONTENT = '/srv/wp-content';
 const AC_WORK = '/tmp/wordpress';
-function ac_env($key) { $v = getenv($key); return $v === false ? '' : $v; }
+const AC_SETTINGS = AC_CONTENT.'/.angelcloud-wordpress.json';
 function ac_salt_names() { return ['AUTH_KEY','SECURE_AUTH_KEY','LOGGED_IN_KEY','NONCE_KEY','AUTH_SALT','SECURE_AUTH_SALT','LOGGED_IN_SALT','NONCE_SALT']; }
+function ac_legacy_settings() {
+    // Preserve the short-lived environment-based adapter on its next redeploy.
+    $keys=['database'=>'DB_HOST','database_name'=>'DB_NAME','database_user'=>'DB_USER','database_password'=>'DB_PASSWORD','site_url'=>'SITE_URL'];
+    $settings=['format'=>1,'table_prefix'=>getenv('WORDPRESS_TABLE_PREFIX') ?: 'wp_','salts'=>[]];
+    foreach ($keys as $name=>$env) { $value=getenv('WORDPRESS_'.$env); $settings[$name]=$value===false?'':$value; }
+    foreach (ac_salt_names() as $name) { $settings['salts'][$name]=getenv('WORDPRESS_'.$name) ?: ''; }
+    return $settings;
+}
+function ac_settings() {
+    if (isset($GLOBALS['ac_settings_override'])) { return $GLOBALS['ac_settings_override']; }
+    if (is_link(AC_SETTINGS)) { throw new RuntimeException('configuration'); }
+    if (file_exists(AC_SETTINGS)) {
+        if (!is_file(AC_SETTINGS) || (fileperms(AC_SETTINGS) & 0077)!==0) { throw new RuntimeException('configuration'); }
+        $body=file_get_contents(AC_SETTINGS, false, null, 0, 16385);
+        if (!is_string($body) || strlen($body)>16384) { throw new RuntimeException('configuration'); }
+        $settings=json_decode($body,true);
+        if (!is_array($settings) || ($settings['format']??null)!==1) { throw new RuntimeException('configuration'); }
+        return $settings;
+    }
+    return ac_legacy_settings();
+}
+function ac_value($key) {
+    // One snapshot per PHP request, so an atomic connection edit cannot mix old
+    // and new credentials across the constants loaded by wp-config.php.
+    if (isset($GLOBALS['ac_settings_override'])) { return $GLOBALS['ac_settings_override'][$key]??''; }
+    $GLOBALS['ac_settings_loaded']=$GLOBALS['ac_settings_loaded']??ac_settings();
+    return $GLOBALS['ac_settings_loaded'][$key]??'';
+}
 function ac_prefix() {
-    $p = ac_env('WORDPRESS_TABLE_PREFIX') ?: 'wp_';
-    if (!preg_match('/^[a-zA-Z0-9_]{1,32}$/D', $p)) { throw new RuntimeException('configuration'); }
+    $p=ac_value('table_prefix');
+    if (!is_string($p) || !preg_match('/^[a-zA-Z0-9_]{1,32}$/D', $p)) { throw new RuntimeException('configuration'); }
     return $p;
 }
-function ac_url() { return rtrim(ac_env('WORDPRESS_SITE_URL'), '/'); }
+function ac_url() { $url=ac_value('site_url'); return is_string($url) ? rtrim($url, '/') : ''; }
 function ac_config() {
-    foreach (['WORDPRESS_DB_HOST','WORDPRESS_DB_NAME','WORDPRESS_DB_USER','WORDPRESS_DB_PASSWORD','WORDPRESS_SITE_URL'] as $key) {
-        if (ac_env($key) === '' || strpos(ac_env($key), "\0") !== false) { throw new RuntimeException('configuration'); }
+    foreach (['database','database_name','database_user','database_password','site_url'] as $key) {
+        $v=ac_value($key);
+        if (!is_string($v) || $v==='' || strlen($v)>4096 || strpos($v,"\0")!==false) { throw new RuntimeException('configuration'); }
     }
-    foreach (ac_salt_names() as $name) { if (strlen(ac_env('WORDPRESS_'.$name)) < 32) { throw new RuntimeException('configuration'); } }
-    $u = parse_url(ac_url());
-    if (!$u || ($u['scheme'] ?? '') !== 'https' || empty($u['host']) || isset($u['user']) || isset($u['pass']) || isset($u['query']) || isset($u['fragment']) || !in_array($u['path'] ?? '', ['', '/'], true)) { throw new RuntimeException('configuration'); }
+    $salts=ac_value('salts');
+    if (!is_array($salts)) { throw new RuntimeException('configuration'); }
+    foreach (ac_salt_names() as $name) {
+        $v=$salts[$name]??null;
+        if (!is_string($v) || strlen($v)<32 || strlen($v)>256 || preg_match('/[\x00\r\n]/',$v)) { throw new RuntimeException('configuration'); }
+    }
+    $u=parse_url(ac_url());
+    if (!$u || ($u['scheme']??'')!=='https' || empty($u['host']) || isset($u['user']) || isset($u['pass']) || isset($u['query']) || isset($u['fragment']) || !in_array($u['path']??'', ['', '/'], true)) { throw new RuntimeException('configuration'); }
+    if (!preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_value('database'), $m) || (int)$m[2]>65535) { throw new RuntimeException('configuration'); }
     ac_prefix();
+}
+function ac_parse_salts($body) {
+    if (!is_string($body) || strlen($body)>8192) { return null; }
+    // The official endpoint returns define statements. Parse data, never eval it.
+    preg_match_all("~^define\\(\\s*'([A-Z_]+)'\\s*,\\s*'([^'\\r\\n]{64})'\\s*\\);\\s*$~m",$body,$matches,PREG_SET_ORDER);
+    $salts=[];
+    foreach ($matches as $m) { if (in_array($m[1],ac_salt_names(),true) && !isset($salts[$m[1]]) && !preg_match('/[\x00\\\\]/',$m[2])) { $salts[$m[1]]=$m[2]; } }
+    return count($salts)===8 && count(array_unique($salts))===8 ? $salts : null;
+}
+function ac_new_salts($fetch=null) {
+    $fetch=$fetch??function() {
+        $context=stream_context_create(['http'=>['timeout'=>3,'follow_location'=>0],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
+        return @file_get_contents('https://api.wordpress.org/secret-key/1.1/salt/',false,$context,0,8193);
+    };
+    try { $salts=ac_parse_salts($fetch()); } catch (Throwable $e) { $salts=null; }
+    if ($salts!==null) { return $salts; }
+    $salts=[];
+    foreach (ac_salt_names() as $name) { $salts[$name]=bin2hex(random_bytes(32)); }
+    return $salts;
 }
 function ac_db() {
     ac_config();
-    if (!preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_env('WORDPRESS_DB_HOST'), $m) || (int)$m[2] > 65535) { throw new RuntimeException('configuration'); }
+    preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_value('database'), $m);
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-    $db = mysqli_init(); $db->options(MYSQLI_OPT_CONNECT_TIMEOUT, 2);
-    $db->real_connect($m[1], ac_env('WORDPRESS_DB_USER'), ac_env('WORDPRESS_DB_PASSWORD'), ac_env('WORDPRESS_DB_NAME'), (int)$m[2]);
+    $db=mysqli_init(); $db->options(MYSQLI_OPT_CONNECT_TIMEOUT,2);
+    $db->real_connect($m[1],ac_value('database_user'),ac_value('database_password'),ac_value('database_name'),(int)$m[2]);
     $db->set_charset('utf8mb4');
     return $db;
 }
@@ -55,7 +109,7 @@ function ac_status() {
         $reason = ['current'=>'WordPress is ready.','upgrade'=>'This WordPress release needs a database upgrade. Open Actions to upgrade it.','newer'=>'The database belongs to newer WordPress core. Deploy a compatible image; schema downgrades are not supported.'][$state];
         return $version+['state'=>$state,'reason'=>$reason];
     } catch (Throwable $e) {
-        return ['state'=>$e->getMessage()==='configuration'?'configuration':'unreachable','reason'=>$e->getMessage()==='configuration'?'Check the database configuration, public HTTPS URL and all eight stable keys/salts.':'Could not connect to the configured database. Check MariaDB, network, database name, username and password.'];
+        return ['state'=>$e->getMessage()==='configuration'?'configuration':'unreachable','reason'=>$e->getMessage()==='configuration'?'Open Connect your site in Actions to choose MariaDB and configure your site.':'Could not connect to MariaDB. Check the service and update the connection in Actions.'];
     }
 }
 function ac_work() {
@@ -98,6 +152,11 @@ function ac_prepare() {
     $volume = @stat(AC_CONTENT); $parent = @stat('/srv');
     if (!$volume || !$parent || $volume['dev'] === $parent['dev'] || !is_dir(AC_CONTENT) || is_link(AC_CONTENT) || !is_writable(AC_CONTENT)) { throw new RuntimeException('storage'); }
     $lock = ac_lock(); ac_work();
+    if (!file_exists(AC_SETTINGS)) {
+        // Import complete legacy configuration once, without rotating its salts.
+        try { ac_config(); ac_atomic_write(AC_SETTINGS,json_encode(ac_settings(),JSON_THROW_ON_ERROR)); }
+        catch (RuntimeException $e) { if ($e->getMessage()!=='configuration') { throw $e; } }
+    }
     foreach (['plugins','themes','uploads','languages','mu-plugins'] as $d) {
         if (!is_dir(AC_CONTENT.'/'.$d) && !mkdir(AC_CONTENT.'/'.$d, 0755)) { throw new RuntimeException('storage'); }
         if (is_link(AC_CONTENT.'/'.$d)) { throw new RuntimeException('storage'); }

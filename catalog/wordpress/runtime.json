@@ -56,70 +56,7 @@
       "x"
     ],
     "private": false,
-    "required_envs": {
-      "WORDPRESS_DB_HOST": {
-        "type": "service",
-        "runtime": "mariadb",
-        "secret": false,
-        "description": "MariaDB on the same private network."
-      },
-      "WORDPRESS_DB_NAME": {
-        "secret": false,
-        "description": "The database you created in MariaDB Actions."
-      },
-      "WORDPRESS_DB_USER": {
-        "secret": false,
-        "description": "Your dedicated MariaDB username."
-      },
-      "WORDPRESS_DB_PASSWORD": {
-        "secret": true,
-        "description": "The password you saved when creating the MariaDB user."
-      },
-      "WORDPRESS_SITE_URL": {
-        "secret": false,
-        "description": "Canonical public HTTPS origin, for example https://blog.example.com."
-      },
-      "WORDPRESS_AUTH_KEY": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_SECURE_AUTH_KEY": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_LOGGED_IN_KEY": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_NONCE_KEY": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_AUTH_SALT": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_SECURE_AUTH_SALT": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_LOGGED_IN_SALT": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      },
-      "WORDPRESS_NONCE_SALT": {
-        "secret": true,
-        "immutable": true,
-        "description": "Stable WordPress secret, at least 32 characters. Generate with openssl rand -hex 32."
-      }
-    },
+    "required_envs": null,
     "required_mount_path": "wp-content",
     "service_user": "www-data",
     "shell": "/usr/local/bin/angelcloud-shell",
