@@ -46,7 +46,8 @@
       "php85-sodium",
       "php85-zip",
       "php85-zlib",
-      "php85-bz2"
+      "php85-bz2",
+      "php85-posix"
     ],
     "parent": "base-15-1-r5",
     "pools": [
