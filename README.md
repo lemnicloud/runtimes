@@ -87,7 +87,10 @@ Deploy the backend migration and capable runners before applying these catalog
 changes. Apply r5 first, wait for it to build, then apply the child application and deploy a
 new service release. The detailed [rollout and authoring guide](../docs/service-operations.md)
 covers UID 1000 execution, the protocol, UI behavior and activity logging.
-Nothing in this local change has been applied to production.
+For adapter development in this repository, read [RPC authoring and jail
+constraints](RPC.md) and the [contributor instructions](CLAUDE.md).
+Applying runtime definitions is separate from deploying backend/runner/frontend
+binaries and from redeploying services.
 
 Additional checks:
 

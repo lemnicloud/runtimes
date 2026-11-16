@@ -16,8 +16,9 @@ array. Setup command order comes from `setup_commands`, not filenames. Fixed
 variables live in `runtime.envs`; service-supplied variables in `runtime.required_envs`.
 
 Use a parent base for a child runtime; pools must exist on the target. Use absolute
-paths in smoke tests: their PATH may not include `/usr/local/bin`. Required
-first-start passwords should be secret and immutable. Keep runtime-specific notes
+paths in smoke tests: their PATH may not include `/usr/local/bin`. Use RPC
+actions for initial account/password setup and later account changes; environment
+variables configure process behavior. Keep runtime-specific notes
 in that directory's README.md; only explicitly referenced assets are imported.
 
 Run local validation and tests, then inspect a read-only plan. Apply only within
@@ -53,7 +54,7 @@ There is no `/dev/stdout`. Logs are the process's own stderr, or a fifo the scri
 - `PORT` comes from the service. Default to the port the application usually uses.
 - Listen on all IPv4 addresses. Another service on the private network connects by IP and port. Private means no public URL. It still needs a password.
 - First start initializes the data directory. A later start must not initialize again.
-- A secret comes from the environment, or from a `0600` file that is removed afterwards, including when init fails. Never put it on argv.
+- Process configuration secrets may come from environment variables. RPC account/password inputs arrive as JSON on stdin; do not turn them into required environment variables. Prefer stdin pipes over temporary credential files and keep secrets out of argv except for the documented PocketBase CLI exception.
 - If init can stop halfway, the next start has to be able to retry. A marker written before the password is set will skip the password forever. On failure, remove only the data directory this start created, and only when that path is under `/srv/data`.
 - Escape values that land in SQL or shell. A password can contain quotes, backslashes, and `$()`.
 - `exec` the server so it is the process the jail signals.
@@ -61,16 +62,56 @@ There is no `/dev/stdout`. Logs are the process's own stderr, or a fifo the scri
 
 ## Runtime management RPC
 
-`runtime.rpc` is the absolute path of the child runtime's Lua management executable;
-empty means unsupported. Shared Lua modules live in base r5 under
-`/usr/local/share/angelcloud/lua`. Every command must run as UID 1000. Keep JSON
-inputs/credentials on stdin, use `angelcloud.process` for argv-based execution,
-and emit safe protocol events rather than raw application output. All operations
-appear in Actions; `post_install: true` selects the creation setup subset only.
-See ../docs/service-operations.md for the contract and deployment order.
+Read [RPC authoring and jail constraints](RPC.md) before adding or changing an
+adapter. The full backend/frontend contract is in
+[Service operations](../docs/service-operations.md).
 
-PocketBase management specifically uses the native `superuser create` command,
-whose CLI requires positional email/password arguments. This is an explicit
-exception to the stdin-only child-credential guideline: keep RPC input on stdin,
-pass literal argv without a shell, suppress child output and never persist the
-credentials. Its RPC executable lives under `/usr/local/libexec/`.
+- Every child uses `base-15-1-r5`. `runtime.rpc` points to its interpreted Lua
+  executable, normally `/usr/local/libexec/angelcloud-svc-rpc`, mode `0755`.
+  Register the executable, descriptor and helper modules in `runtime.json.files`.
+- Shared modules live under `/usr/local/share/angelcloud/lua`. The entrypoint
+  uses `/usr/local/bin/lua54`; do not install another language runtime for RPC.
+- Keep four CLI verbs: `describe`, `inspect`, `read`, `invoke`, protocol 1.
+  Requests arrive on stdin. IDs are JSON object keys, not separate `id` fields.
+- `operations` describes forms; top-level `tables` describes read-only data.
+  `hidden: true` operations are excluded from standalone Actions and post-install
+  and require a declared table context to execute. Do not use `table_only`.
+- `post_install: true` selects a subset of visible Actions operations. Setup
+  actions remain available in Actions afterward; support password rotation.
+- Table header `actions` and `row_actions` reference operation keys. `bind` maps
+  immutable input fields to columns. Resolve targets by opaque row ID/revision;
+  reject caller-supplied bound values and recheck identity before mutation.
+- All commands run as UID 1000, including discovery and reads. Actions/Shell can
+  run while the cell is starting. Expose setup readiness separately from listener
+  readiness; do not require TCP readiness before first-install configuration.
+- Use `angelcloud.process.run(argv, stdin)` for suppressed output and
+  `capture(argv, stdin, max_bytes)` for bounded, validated reads. Use absolute
+  executables and literal argv; never interpolate inputs into shell source.
+- Emit controlled progress/final errors on stdout, never raw child output or
+  credentials. API invokes use the backend run/activity pipeline automatically;
+  adapters have no activity credentials and emit no separate completion events.
+- Environment variables remain configuration, not a substitute for account
+  creation, password changes, installation or other management operations.
+
+## Jail pitfalls to account for
+
+The jail is deliberately minimal; do not assume a desktop FreeBSD or Linux
+process environment. [RPC.md](RPC.md#minimal-jail-pitfalls) documents the tested
+workarounds and a credential-free diagnostic command.
+
+- `/dev` may contain only `null`, `random`, `urandom` and `zero`. Do not depend on
+  `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/fd/0`, `/dev/tty` or `/dev/shm`.
+  Inherited descriptors 0/1/2 still work; use stdin, shell redirection or pipes.
+- A tool requiring a password *path* needs a private FIFO, not `/dev/stdin`.
+  Use `umask 077`, a private temporary directory, a background writer and traps
+  that kill/reap the writer and remove temporary resources on every exit path.
+- Put sockets/PIDs/locks under an application-owned directory in `/tmp`, not
+  root-owned `/var/run`. Persistent data belongs on the attached volume.
+- `/srv` and the jail root are read-only; volumes are `noexec,nosuid`. Install
+  runtime executables into the template at build time. Never run a script from
+  the data volume. `/tmp` and `/var/tmp` are temporary per-cell scratch.
+- Use FreeBSD `/bin/sh`, not Bash or GNU-only flags. Check one command at a time
+  with `command -v`; multiple names failed in the service shell we tested.
+- A passing Linux/container test does not validate FreeBSD jail devices, peer
+  authentication, `lockf`, shared memory or permissions. Include child smoke
+  checks and verify the real jail as UID 1000.

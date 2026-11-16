@@ -1,0 +1,249 @@
+# RPC authoring and jail constraints
+
+Use this guide with [CLAUDE.md](CLAUDE.md) when changing a runtime adapter.
+The complete transport, validation and UI contract lives in
+[Service operations](../docs/service-operations.md). PostgreSQL is the reference
+for tables; PocketBase and MariaDB show standalone setup/password actions.
+
+## Files and execution
+
+Every child runtime uses `base-15-1-r5`. Set `runtime.rpc` to
+`/usr/local/libexec/angelcloud-svc-rpc` and install that Lua script with mode `0755`.
+Its first lines are:
+
+```lua
+#!/usr/local/bin/lua54
+package.path = '/usr/local/share/angelcloud/lua/?.lua;' .. package.path
+local rpc = require('angelcloud.rpc')
+local process = require('angelcloud.process')
+```
+
+Register every installed file in `runtime.json.files`: executable, JSON descriptor
+and any adapter helper modules. A file present in rootfs without a manifest entry
+is not installed. Descriptors/helpers normally use mode `0644` and an
+application-specific directory under `/usr/local/share/angelcloud/`.
+
+All RPC verbs execute as UID 1000 inside the jail, never as host root. The SDK
+checks the effective UID too. Resolve account identity from the jail; a database
+package's account name does not imply that the application runs as that account.
+Do not require interactive login, a terminal, sudo or service-manager privileges.
+
+The r5 SDK entrypoint is `rpc.main(options)`:
+
+| Option | Adapter responsibility |
+| --- | --- |
+| `descriptor` | Absolute JSON descriptor path |
+| `inspect()` | Protocol/status plus keyed operation and table availability |
+| `read[operation]()` | Optional non-secret prefill for an operation with `read: true` |
+| `tables[table](query)` | Read-only page or direct row lookup |
+| `invoke[operation](values, request_id, context)` | Mutation handler; values include freshly resolved bindings |
+
+Only `invoke` mutates application state. Discovery, inspection and both read
+forms must be safe to repeat. Use `process.run(argv, stdin)` to suppress arbitrary
+child output, or `process.capture(argv, stdin, max_bytes)` for bounded output.
+Capture returns output on success and nil on failure; the cap is at most 256 KiB.
+It is not an error-log transport. Validate captured data before returning it.
+Both helpers use literal argv and pipes; absolute executable paths are required.
+Runner timeouts bound API execution; direct CLI callers do not get that runner
+supervision automatically.
+
+## Descriptor and forms
+
+Use protocol 1 and keyed JSON objects: `operations`, `fields`, `tables`, columns,
+select options and action references. IDs are keys containing definitions.
+Ordering uses `operation_order`, `field_order`, `table_order` and `column_order`;
+otherwise the UI sorts keys. Do not add an `id` property to operation definitions.
+
+Visible operations appear as standalone forms in Actions. `post_install: true`
+adds a visible operation to the full-page setup sequence as well; it remains in
+Actions afterward. There is no `available_in` split. Make setup operations safely
+reusable: an administrator password action should rotate the password after setup,
+not reinitialize existing data.
+
+`hidden: true` hides standalone forms and requires a valid declared table context.
+Hidden operations must be referenced by a table and cannot declare `post_install`
+or operation-prefill `read` in this version. This is the current name of the flag;
+do not author `table_only`. `destructive: true` selects destructive confirmation
+styling; the runtime must still enforce its own protection rules.
+
+The eleven input types are `text`, `textarea`, `password`, `password_random`,
+`email`, `url`, `integer`, `number`, `boolean`, `select`, `multiselect`.
+Use `default` for an actual non-secret default and `placeholder` for a hint.
+The frontend applies defaults to omitted/empty-string submissions, preserving
+explicit false, zero and null. Direct CLI handlers must implement any fallback
+they need; the SDK does not synthesize form defaults for them.
+
+`password_random` is editable and offers Generate, Show/Hide and Copy. Declare
+`password_charset` and optionally `random_length` within the length bounds.
+Generation happens in the browser using cryptographic randomness; the alphabet
+does not restrict manually typed passwords. Neither password type may have a
+default or be returned by prefill/table reads. Prefill may report secret presence
+through `fields.<field>.is_set` without returning a secret value.
+
+Environment variables configure the running process. Account creation, password
+changes and installation are RPC operations, not required credential variables.
+The first-install action can be available while the cell is still starting and
+before its TCP port opens. In `inspect`, distinguish RPC/setup availability from
+listener health and table availability so setup is not blocked by its own wait loop.
+
+## Tables, reads and bindings
+
+Tables are top-level, read-only views, not field types or editable grids. Column
+types are text, boolean, integer and number. Return only declared scalar columns;
+never credentials, password verifiers, nested objects or HTML. Put **Create user**
+in table `actions`; put **Change password** and **Delete user** in `row_actions`.
+Their referenced operations use `hidden: true` to avoid duplicate Actions forms.
+
+Keep four CLI verbs: `describe`, `inspect`, `read`, `invoke`. Table reads and
+operation prefill share `read`, with mutually exclusive targets. Examples:
+
+```json
+{"protocol":1,"table":"users","query":{"limit":50}}
+```
+
+```json
+{"protocol":1,"table":"users","query":{"row_key":"123"}}
+```
+
+```json
+{"protocol":1,"operation":"settings.read"}
+```
+
+The prefill example requires a visible `settings.read` operation declaring
+`read: true`; the operation key alone does not imply prefill support.
+
+A table page returns protocol 1, a rows array and optionally `next_cursor`.
+Each row has an opaque `id`, deterministic `revision`, keyed scalar `values`, and
+keyed action availability. Empty rows must serialize as `[]`, not `{}`; the SDK
+sets the array metatable. Queries default to 50 rows, maximum 100. `row_key`
+lookup excludes cursor/limit. Cursors are bounded pagination positions, not SQL
+fragments or authorization. Inspection includes keyed `tables` availability as
+well as `operations`; a table failing to load must not block standalone setup.
+
+`bind` maps operation input names to column keys. The UI presents bound values as
+fixed context. Invocation submits only editable values and a typed context:
+
+```json
+{"protocol":1,"operation":"password.change","context":{"table":"users","action":"password.change","row_key":"123","row_revision":"revision"},"values":{"password":"example-only-password"}}
+```
+
+Header action contexts contain `table` and `action` without a row key/revision.
+Row actions require both. The backend, runner and SDK validate placement and
+re-resolve the row before merging bindings. Reject submitted bound fields rather
+than letting clients override target identity. The adapter must also recheck
+identity/protection under the relevant application lock or transaction immediately
+before mutation; a rename or same-name replacement must not retarget the action.
+Use stable IDs such as PostgreSQL role OIDs, not display names, for row identity.
+
+See the actual [PostgreSQL descriptor](catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/descriptor.json),
+[adapter](catalog/postgresql/rootfs/usr/local/libexec/angelcloud-svc-rpc) and
+[user helper](catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/users.lua).
+PostgreSQL displays Username and Administrator only. Creating a user optionally
+creates a matching database (boolean default true). Deleting its owner fails until
+ownership is transferred; never silently delete owned databases, cascade object
+removal or terminate sessions.
+
+## Output, errors and activity
+
+Describe/inspect/read return one JSON document. Invoke emits controlled JSONL
+progress and exactly one final result or error. Use `rpc.progress(message)`,
+`rpc.success(message)` and `rpc.failure(code, message, fields)`; handlers return
+the final object. Emit no banners or raw child stdout/stderr on the RPC stream.
+The SDK rejects malformed requests, duplicate JSON keys and unknown request keys.
+The document bound is 256 KiB; table text cells are limited to 4096 bytes.
+
+Use fixed, actionable errors for known conditions, such as active connections,
+dependent objects, an owned database or a stale target. Do not collapse every
+failure into an undiagnosable message. Do not return raw SQL/application errors.
+If an external mutation may have completed before a connection/process failure,
+return `execution_unknown` and preserve data for inspection rather than claiming
+rollback. Initialization must stage and publish complete data atomically where
+possible and leave existing data intact on failure.
+
+API invokes automatically use durable runs and accepted namespace activity.
+Scripts have no activity credentials and emit no second completion event. Reads
+and row resolution are excluded from activity. Keep submitted/bound values,
+passwords, verifiers and SQL out of progress, activity and retained diagnostics.
+Direct Shell/CLI invocation does not pass through the backend's API activity path.
+
+PocketBase's native `superuser create` CLI is the explicit credential-argv
+exception: its CLI requires positional email/password. Pass literal argv, suppress
+child output, never interpolate shell source and never claim those arguments are
+invisible to privileged process inspection. Prefer stdin-capable APIs elsewhere.
+
+## Minimal jail pitfalls
+
+These constraints come from the runner and failures observed in real service jails:
+
+- **Incomplete `/dev`:** a tested jail exposed only `null`, `random`, `urandom`,
+  `zero`. Do not assume `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/fd/0`,
+  `/dev/tty` or Linux `/dev/shm` exists. Inherited descriptors still work: use
+  `IFS= read -r`, Lua `io.read`, shell pipes, and `>&2` for stderr. The absence of
+  `/dev/stdin` is not evidence that stdin itself is unavailable.
+- **Password path versus stream:** PostgreSQL `initdb --pwfile` needs a path.
+  Use a private named FIFO under an application-owned `/tmp` directory. Start a
+  writer in the background so opening the FIFO cannot deadlock the caller.
+  Always kill/reap the writer and remove its directory on success, failure and
+  signals. A consumer failing before opening the pipe must not leak a writer.
+  See [the tested initializer](catalog/postgresql/rootfs/usr/local/libexec/angelcloud-postgres-init).
+- **No writable system tree:** `/srv` and the jail root are read-only. Put durable
+  data on `/srv/<mount>`; attached volumes are `noexec,nosuid`, so install scripts
+  in the runtime template rather than executing them from the volume. `/tmp` and
+  `/var/tmp` are temporary per-cell scratch and must not hold the only data copy.
+- **Private sockets and locks:** `/var/run` is runner-owned/root-owned. Create an
+  application-owned directory under `/tmp` for sockets, PIDs and lock files, with
+  restrictive permissions. Use absolute paths for tools such as `/usr/bin/lockf`.
+  PostgreSQL uses `/tmp/postgres`; its shell sets PGHOST to that directory and
+  management clients explicitly select the private socket and fixed administrator.
+- **Peer identity and defaults:** local database authentication must match the
+  actual UID 1000 jail account, not the package's username. Pin management client
+  routing so inherited client environment variables cannot redirect credentials.
+  Preserve existing database rules/data when adding local management access.
+- **Shared memory:** do not assume Linux shared-memory mounts or unrestricted host
+  facilities. The PostgreSQL entrypoint explicitly uses
+  `dynamic_shared_memory_type=sysv`. Verify application-specific requirements in
+  the actual FreeBSD jail rather than copying host defaults.
+- **FreeBSD shell and PATH:** use `/bin/sh`, not Bash syntax or GNU-only options.
+  `command -v lockf initdb pg_isready` failed in the service shell we tested; probe
+  one command at a time. Smoke tests should use absolute executable paths.
+- **No interactive terminal:** RPC is a noninteractive stdin/stdout protocol.
+  Avoid TTY-only prompts, terminal password readers and assumptions about shell
+  startup files. The runner supplies the service environment after dropping
+  privileges; adapter helpers should explicitly select required paths/accounts.
+
+Credential-free diagnostics in the service Shell:
+
+```sh
+id -u
+ls -l /dev
+for tool in lockf initdb pg_isready mkfifo; do
+    command -v "$tool"
+done
+for device in /dev/stdin /dev/stdout /dev/stderr /dev/fd/0 /dev/tty; do
+    if [ -e "$device" ]; then ls -l "$device"; else printf 'absent: %s\n' "$device"; fi
+done
+```
+
+Do not ask users to paste passwords, environment dumps or database credential files.
+
+## Validation and rollout
+
+Run `python3 runtime.py validate catalog` and `python3 -m unittest discover -v`.
+Use [test_lua_rpc_tables.py](test_lua_rpc_tables.py) for direct hidden/context/JSON
+checks and the adapter-specific tests for lifecycle behavior. Native tests that
+need a host CLI or an opt-in container can skip; report those skips. Linux tests
+are useful but do not prove FreeBSD jail device, peer-auth or filesystem behavior.
+Include child smoke tests for required SDK functions and installed executables.
+
+When the protocol changes, update backend models/protobuf, runner validation,
+frontend rendering, SDK, adapters, docs and relevant tests together. A UI-only
+change needs only the frontend; an adapter-only change needs a child template
+rebuild and service redeployment. Shared SDK changes require a rebuilt base and
+child templates. Deploy matching backend/runner/frontend support before publishing
+new descriptors. Review `runtime.py plan`, apply r5 and wait for a ready base, then
+apply/build the children. Stay Current can upgrade eligible services after child
+builds become ready; updating files alone does not change an existing cell.
+
+`runtime.py apply` retains remote records absent from the local catalog. Removing
+an old base directory is not a request to delete deployed runtime records or
+snapshots. Keep credentials out of the repository.
