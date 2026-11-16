@@ -46,6 +46,19 @@ python3 runtime.py apply catalog/php-8-apache --write
 python3 runtime.py pull /tmp/angelcloud-runtime-refresh
 ```
 
+Repoint every non-base runtime in a local catalog to an enabled local base:
+
+```sh
+python3 runtime.py rebase catalog base-15-1-r6 --dry-run
+python3 runtime.py rebase catalog base-15-1-r6
+```
+
+`rebase` updates only `runtime.parent` in non-base manifests, including disabled
+runtimes. Base manifests and referenced assets stay unchanged. It validates the
+target and all child pool memberships before writing; already-current runtimes
+are skipped. This is offline and edits local files immediately unless --dry-run
+is supplied. Review the diff, then use the existing plan/apply commands to sync.
+
 `validate`, `plan`, and `apply` accept either the whole catalog or one runtime
 directory containing `runtime.json`. When selecting one runtime, its parent must
 already exist on the target.

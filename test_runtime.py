@@ -173,6 +173,60 @@ class RuntimeTest(unittest.TestCase):
         error = urllib.error.HTTPError('https://example.com', 403, 'Forbidden', {}, io.BytesIO(b'<html>secret_canary</html>'))
         self.assertEqual(runtime.validation_details(error), '')
 
+    def test_rebase_updates_all_children_and_preserves_bases_and_assets(self):
+        old = self.export(record())
+        target = self.export(record('next-base', id='newbaseid'))
+        first = self.export(record('first', base=False, parent='runtimeid', freebsd_release=''))
+        disabled = self.export(record('disabled', base=False, enabled=False, parent='', freebsd_release=''))
+        current = self.export(record('current', base=False, parent='runtimeid', freebsd_release=''))
+        path = current / 'runtime.json'
+        manifest = runtime.read_json(path); manifest['runtime']['parent'] = 'next-base'
+        path.write_text(runtime.dump(manifest))
+        untouched = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file() and p not in [first/'runtime.json', disabled/'runtime.json']}
+        before = runtime.read_json(first/'runtime.json')
+        with patch('sys.stdout', new=io.StringIO()):
+            self.assertEqual(runtime.rebase(self.root, 'next-base'), 2)
+            self.assertEqual(runtime.rebase(self.root, 'next-base'), 0)
+        for tree in [first, disabled, current]:
+            self.assertEqual(runtime.read_json(tree/'runtime.json')['runtime']['parent'], 'next-base')
+        after = runtime.read_json(first/'runtime.json')
+        before['runtime']['parent'] = 'next-base'
+        self.assertEqual(after, before)
+        for p, contents in untouched.items():
+            self.assertEqual(p.read_bytes(), contents, str(p))
+
+    def test_rebase_preflights_entire_batch_and_target(self):
+        self.export(record())
+        self.export(record('child', base=False, parent='runtimeid', freebsd_release=''))
+        bad = self.export(record('last-child', base=False, parent='runtimeid', freebsd_release=''))
+        path = bad/'runtime.json'; manifest = runtime.read_json(path)
+        manifest['runtime']['pools'] = ['elsewhere']; path.write_text(runtime.dump(manifest))
+        original = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
+        for target in ['missing', 'child', 'base']:
+            with self.assertRaises(runtime.ConfigError):
+                runtime.rebase(self.root, target)
+            for p, contents in original.items():
+                self.assertEqual(p.read_bytes(), contents)
+        path = bad/'runtime.json'; manifest = runtime.read_json(path)
+        manifest['runtime']['pools'] = ['pool']; path.write_text(runtime.dump(manifest))
+        base = self.root/'base/runtime.json'; manifest = runtime.read_json(base)
+        manifest['runtime']['enabled'] = False; base.write_text(runtime.dump(manifest))
+        with self.assertRaises(runtime.ConfigError):
+            runtime.rebase(self.root, 'base')
+
+    def test_rebase_cli_dry_run_never_authenticates_or_writes(self):
+        self.export(record())
+        child = self.export(record('child', base=False, parent='', freebsd_release=''))
+        path = child/'runtime.json'; original = path.read_bytes()
+        output = io.StringIO()
+        with patch('sys.argv', ['runtime.py', 'rebase', str(self.root), 'base', '--dry-run']), patch('runtime.API', side_effect=AssertionError('must stay offline')), patch('sys.stdout', new=output):
+            self.assertEqual(runtime.main(), 0)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertIn('1 runtime(s) would be updated', output.getvalue())
+        with patch('sys.argv', ['runtime.py', 'rebase', str(self.root), 'base']), patch('runtime.API', side_effect=AssertionError('must stay offline')), patch('sys.stdout', new=io.StringIO()):
+            self.assertEqual(runtime.main(), 0)
+        self.assertEqual(runtime.read_json(path)['runtime']['parent'], 'base')
+
     def test_pull_refuses_overwrite(self):
         with self.assertRaises(runtime.ConfigError):
             runtime.pull(FakeAPI([]), self.root)

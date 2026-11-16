@@ -2,6 +2,7 @@
 """Version complete PocketBase runtime definitions as editable local files.
 
 pull exports to a NEW directory. plan is read-only. apply requires --write.
+rebase CATALOG BASE updates all local non-base parents; --dry-run previews it.
 Credentials: ANGELCLOUD_TOKEN or --password-file (or a hidden password prompt).
 Default superuser email: syahrial@lemniskett.moe; override with --email.
 """
@@ -377,17 +378,66 @@ def apply(api, changes, existing, pools):
         print(f'Applied {record["name"]}', flush=True)
 
 
+def rebase(directory, base_name, dry_run=False):
+    """Change local parents only, validating the complete batch before writing."""
+    if (directory / 'runtime.json').is_file():
+        raise ConfigError('rebase requires a catalog directory, not a single runtime')
+    configs = load_catalog(directory)
+    records = index([record for record, _ in configs])
+    base = records.get(base_name)
+    if not base or base['base'] is not True or base['enabled'] is not True:
+        raise ConfigError(f'{base_name}: target must be an enabled base in this catalog')
+    changes = []
+    for record, _ in configs:
+        if not isinstance(record['base'], bool):
+            raise ConfigError(f'{record["name"]}: base must be a boolean')
+        if record['base']:
+            continue
+        if not set(record['pools']) <= set(base['pools']):
+            raise ConfigError(f'{record["name"]}: pools are not all available on {base_name}; no files changed')
+        if record['freebsd_release']:
+            raise ConfigError(f'{record["name"]}: a child must not set freebsd_release; no files changed')
+        if record['parent'] != base_name:
+            path = directory / record['name'] / 'runtime.json'
+            manifest = read_json(path)
+            manifest['runtime']['parent'] = base_name
+            changes.append((path, record, dump(manifest)))
+    for path, record, contents in changes:
+        print(f'{record["name"]}: {record["parent"] or "<none>"} -> {base_name}')
+        if not dry_run:
+            fd, temporary = tempfile.mkstemp(prefix='.runtime-rebase-', dir=path.parent)
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as output:
+                    output.write(contents)
+                os.chmod(temporary, path.stat().st_mode & 0o7777)
+                os.replace(temporary, path)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+    print(f'{len(changes)} runtime(s) {"would be updated" if dry_run else "updated"}; base definitions unchanged; local files only')
+    return len(changes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['pull', 'validate', 'plan', 'apply'])
+    parser.add_argument('command', choices=['pull', 'validate', 'plan', 'apply', 'rebase'])
     parser.add_argument('directory', type=Path, help='catalog or single runtime directory; pull uses a new export destination')
+    parser.add_argument('base', nargs='?', help='target base name, required for rebase')
+    parser.add_argument('--dry-run', action='store_true', help='preview local rebase changes without writing')
     parser.add_argument('--url', default='https://angelcloud.lemniskett.moe')
     parser.add_argument('--email', default='syahrial@lemniskett.moe',
                         help='superuser email (default: %(default)s)')
     parser.add_argument('--password-file', help='private file containing the password; never checked in')
     parser.add_argument('--write', action='store_true', help='required to apply changes')
     args = parser.parse_args()
+    if args.command == 'rebase' and not args.base:
+        parser.error('rebase requires a target base name')
+    if args.command != 'rebase' and (args.base or args.dry_run):
+        parser.error('the base argument and --dry-run are only valid with rebase')
     try:
+        if args.command == 'rebase':
+            rebase(args.directory, args.base, args.dry_run)
+            return 0
         if args.command == 'validate':
             print(f'Validated {len(load_catalog(args.directory))} runtime definitions')
             return 0
