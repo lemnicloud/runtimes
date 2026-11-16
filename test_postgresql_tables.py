@@ -35,8 +35,8 @@ class PostgreSQLTablesTest(unittest.TestCase):
         subprocess.run(cls.command('sh', '-c', code, root=root), check=True, capture_output=True, text=True, timeout=60)
 
     @classmethod
-    def sql(cls, sql):
-        return subprocess.check_output(cls.command('/usr/local/bin/psql', '-X', '-w', '-h', '/tmp/postgres', '-U', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1', '-c', sql), text=True, timeout=15).strip()
+    def sql(cls, sql, database='postgres'):
+        return subprocess.check_output(cls.command('/usr/local/bin/psql', '-X', '-w', '-h', '/tmp/postgres', '-U', 'postgres', '-d', database, '-At', '-v', 'ON_ERROR_STOP=1', '-c', sql), text=True, timeout=15).strip()
 
     @classmethod
     def lua_command(cls, method, prefix=''):
@@ -190,3 +190,118 @@ class PostgreSQLTablesTest(unittest.TestCase):
             self.assertIn('tuple concurrently updated', diagnostic)
             self.sql('ALTER ROLE race_target RENAME TO race_renamed; CREATE ROLE race_target LOGIN;')
         self.assertEqual(self.invoke('race_target', 'password.change', {'password': PASSWORD}, context)['code'], 'stale_row')
+
+    def db_create(self, name, owner=None, prefix=''):
+        values={'database':name}
+        if owner is not None: values['owner']=owner
+        return self.rpc('invoke',{'protocol':1,'operation':'database.create','context':{'table':'databases','action':'database.create'},'values':values},prefix)
+
+    def db_rows(self, query=None):
+        return self.rpc('read',{'protocol':1,'table':'databases','query':query or {}})
+
+    def db_context(self, name):
+        oid=self.sql('SELECT oid FROM pg_database WHERE datname='+self.literal(name))
+        row=self.db_rows({'row_key':oid})['rows'][0]
+        return {'table':'databases','action':'database.delete','row_key':row['id'],'row_revision':row['revision']}
+
+    def db_delete(self, name, confirm=True, context=None, prefix=''):
+        return self.rpc('invoke',{'protocol':1,'operation':'database.delete','context':context or self.db_context(name),'values':{'confirm':confirm}},prefix)
+
+    def test_database_list_create_delete_and_protected_targets(self):
+        self.assertTrue(self.create('database_owner')['success'])
+        name='database " slash\\ 雪'
+        self.assertTrue(self.db_create(name,'database_owner')['success'])
+        context=self.db_context(name)
+        row=self.db_rows({'row_key':context['row_key']})['rows'][0]
+        self.assertEqual(row['values'],{'database':name,'owner':'database_owner'})
+        self.assertEqual(self.db_delete(name,False)['code'],'confirmation_required')
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_database WHERE datname='+self.literal(name)),'1')
+        self.assertTrue(self.db_delete(name)['success'])
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_roles WHERE rolname=\'database_owner\''),'1')
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_database WHERE datname='+self.literal(name)),'0')
+        for system in ['postgres','template0','template1']:
+            self.assertEqual(self.db_delete(system)['code'],'operation_unavailable')
+        self.assertTrue(self.db_create('default_owner')['success'])
+        self.assertEqual(self.db_rows({'row_key':self.db_context('default_owner')['row_key']})['rows'][0]['values']['owner'],'postgres')
+        self.assertEqual(self.db_create('default_owner')['code'],'database_exists')
+        self.assertEqual(self.db_create('no_owner','missing-role')['code'],'owner_not_found')
+        self.assertEqual(self.db_create('é'*32)['code'],'validation_failed')
+        self.assertEqual(self.db_create('angelcloud_drop_reserved')['code'],'validation_failed')
+
+    def test_database_stale_identity_and_active_connections(self):
+        self.assertTrue(self.db_create('db_rename_target')['success'])
+        context=self.db_context('db_rename_target')
+        self.sql('ALTER DATABASE db_rename_target RENAME TO db_renamed_target')
+        self.assertTrue(self.db_create('db_rename_target')['success'])
+        self.assertEqual(self.db_delete('db_rename_target',context=context)['code'],'stale_row')
+        self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname IN ('db_rename_target','db_renamed_target')"),'2')
+        session=subprocess.Popen(self.command('/usr/local/bin/psql','-h','/tmp/postgres','-U','postgres','-d','db_rename_target','-c','SELECT pg_sleep(30)'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                if self.sql("SELECT count(*) FROM pg_stat_activity WHERE datname='db_rename_target'")!='0':break
+                time.sleep(.02)
+            self.assertEqual(self.db_delete('db_rename_target')['code'],'active_connections')
+            self.assertIsNone(session.poll(),'Deletion terminated an active database session')
+            self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname='db_rename_target'"),'1')
+        finally:
+            self.sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='db_rename_target'")
+            session.wait(timeout=10)
+        self.assertTrue(self.db_delete('db_rename_target')['success'])
+
+    def test_database_drop_failure_restores_name_and_preserves_replacements(self):
+        self.assertTrue(self.db_create('db_drop_failure')['success'])
+        self.sql('CREATE TABLE db_data_marker(value integer); INSERT INTO db_data_marker VALUES (42);','db_drop_failure')
+        # Fail only top-level DROP; guarded rename and restoration execute in PG.
+        prefix="local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then return '55006\\n' end end return original(a,...) end;"
+        self.assertEqual(self.db_delete('db_drop_failure',prefix=prefix)['code'],'active_connections')
+        self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname='db_drop_failure'"),'1')
+        self.assertEqual(self.sql('SELECT value FROM db_data_marker','db_drop_failure'),'42')
+        # A same-named database appearing after staging is never the drop target.
+        prefix="local p=require('angelcloud.process');local original=p.capture;local utility='/usr/local/bin/psql';p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then assert(original({utility,'-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_drop_failure;'},'',1024)) end end return original(a,...) end;"
+        original_oid=self.db_context('db_drop_failure')['row_key']
+        self.assertTrue(self.db_delete('db_drop_failure',prefix=prefix)['success'])
+        new_oid=self.db_context('db_drop_failure')['row_key']
+        self.assertNotEqual(original_oid,new_oid)
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_database WHERE oid='+original_oid),'0')
+
+    def test_database_pagination_and_direct_lookup(self):
+        for i in range(5):self.assertTrue(self.db_create('db_page_%02d'%i)['success'])
+        ids=set();query={'limit':2}
+        while True:
+            page=self.db_rows(query);self.assertLessEqual(len(page['rows']),2)
+            for row in page['rows']:
+                self.assertNotIn(row['id'],ids);ids.add(row['id'])
+                self.assertEqual(set(row['values']),{'database','owner'})
+            if not page.get('next_cursor'):break
+            query={'limit':2,'cursor':page['next_cursor']}
+        self.assertGreaterEqual(len(ids),8)
+        context=self.db_context('db_page_04')
+        self.assertEqual(self.db_rows({'row_key':context['row_key']})['rows'][0]['values']['database'],'db_page_04')
+
+    def test_database_guard_rechecks_after_sdk_read(self):
+        self.assertTrue(self.db_create('db_guard_race')['success'])
+        context=self.db_context('db_guard_race')
+        prefix="local p=require('angelcloud.process');local original=p.capture;local raced=false;p.capture=function(a,...) for _,s in ipairs(a) do if not raced and s:match('^DO ') then raced=true;assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','ALTER DATABASE db_guard_race RENAME TO db_guard_renamed;'},'',1024));assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_guard_race;'},'',1024)) end end return original(a,...) end;"
+        self.assertEqual(self.db_delete('db_guard_race',context=context,prefix=prefix)['code'],'stale_row')
+        self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname IN ('db_guard_race','db_guard_renamed')"),'2')
+
+    def test_database_unknown_restoration_preserves_both_databases(self):
+        self.assertTrue(self.db_create('db_restore_conflict')['success'])
+        original_oid=self.db_context('db_restore_conflict')['row_key']
+        prefix="local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_restore_conflict;'},'',1024));return '55006\\n' end end return original(a,...) end;"
+        self.assertEqual(self.db_delete('db_restore_conflict',prefix=prefix)['code'],'execution_unknown')
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_database WHERE oid='+original_oid),'1')
+        self.assertNotEqual(self.db_context('db_restore_conflict')['row_key'],original_oid)
+        row=self.db_rows({'row_key':original_oid})['rows'][0]
+        self.assertTrue(row['values']['database'].startswith('angelcloud_drop_'))
+        self.assertFalse(row['actions']['database.delete']['available'])
+
+    def test_database_deletion_unblocks_owner_user_deletion(self):
+        name='managed_database_owner'
+        self.assertTrue(self.create(name,True)['success'])
+        self.sql("CREATE TABLE app_data(value text); INSERT INTO app_data VALUES ('keep until confirmed');",name)
+        self.assertEqual(self.invoke(name,'user.delete')['code'],'role_owns_database')
+        self.assertTrue(self.db_delete(name)['success'])
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_database WHERE datname='+self.literal(name)),'0')
+        self.assertEqual(self.sql('SELECT count(*) FROM pg_roles WHERE rolname='+self.literal(name)),'1')
+        self.assertTrue(self.invoke(name,'user.delete')['success'])

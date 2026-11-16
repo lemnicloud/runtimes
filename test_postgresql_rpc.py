@@ -35,13 +35,21 @@ class PostgreSQLManifestTest(unittest.TestCase):
         self.assertEqual(op['title'], 'Set admin password')
         self.assertEqual(op['fields']['password']['type'], 'password_random')
         self.assertEqual(op['fields']['password']['random_length'], 20)
+        descriptor=json.loads(DESC.read_text())
+        self.assertEqual(descriptor['tables']['databases']['column_order'], ['database','owner'])
+        self.assertTrue(descriptor['operations']['database.create']['hidden'])
+        self.assertTrue(descriptor['operations']['database.delete']['hidden'])
+        self.assertTrue(descriptor['operations']['database.delete']['destructive'])
+        self.assertFalse(descriptor['operations']['database.delete']['fields']['confirm']['default'])
+        self.assertIn('/usr/local/share/angelcloud/postgresql/databases.lua',files)
+
 
     @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
     def test_password_action_works_before_and_after_initialization(self):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/databases.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/databases.lua')).replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
             setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
             setup += "package.preload['angelcloud.process']=function() return {run=function(argv,input) if argv[1]=='/usr/local/bin/pg_isready' then assert(input=='');return true end; assert(argv[1]=='/usr/bin/lockf'); assert(#argv==6); assert(argv[#argv]=='/usr/local/libexec/angelcloud-postgres-init'); assert(input==" + json.dumps('literal \'" $() password\n') + "); return true end} end; "
@@ -71,7 +79,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/databases.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/databases.lua')).replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             for phase, code in [('launching', 'initializer_unavailable'), ('initdb', 'initialization_failed'), ('waiting_for_server', 'server_start_timeout'), ('untrusted_diagnostic_canary', 'password_save_failed')]:
                 setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
                 setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "

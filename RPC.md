@@ -189,10 +189,17 @@ Use stable IDs such as PostgreSQL role OIDs, not display names, for row identity
 See the actual [PostgreSQL descriptor](catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/descriptor.json),
 [adapter](catalog/postgresql/rootfs/usr/local/libexec/angelcloud-svc-rpc) and
 [user helper](catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/users.lua).
-PostgreSQL displays Username and Administrator only. Creating a user optionally
+The PostgreSQL users table displays Username and Administrator only. Creating a user optionally
 creates a matching database (boolean default true). Deleting its owner fails until
-ownership is transferred; never silently delete owned databases, cascade object
-removal or terminate sessions.
+ownership is transferred or the database is explicitly deleted. The separate
+Databases table lists Database name and Owner, with hidden `database.create` and
+`database.delete` operations. Creation defaults to owner postgres; deletion requires
+an explicit data-loss checkbox, protects system/templates and preserves the owner
+role. Never silently drop a database as part of user deletion, cascade role
+dependencies or terminate active sessions. Database deletion uses a guarded OID/
+revision rename to a random reserved name before top-level DROP; restoration may
+fail safely with `execution_unknown`. See the
+[PostgreSQL runtime guide](catalog/postgresql/README.md#database-management).
 
 ## Output, errors and activity
 

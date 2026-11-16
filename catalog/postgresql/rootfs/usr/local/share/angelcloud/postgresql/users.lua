@@ -70,7 +70,7 @@ M.invoke['user.delete']=function(v,_,c)
         stale_row='This user changed. Refresh the table and reopen the action.',
         protected_role='This administrator role is protected and cannot be deleted.',
         active_sessions='This user has active database connections. Disconnect them before deleting the user.',
-        role_owns_database='This user owns a database, which may be the matching database created with the user. Transfer database ownership before deleting the user. No databases or data were removed.',
+        role_owns_database='This user owns a database. Transfer ownership or explicitly delete the owned database from Databases before deleting the user. User deletion does not remove databases or data.',
         role_dependencies='This user still owns database objects or has dependent grants. Reassign ownership and remove dependent grants before deleting the user. No objects or data were removed.',
         delete_failed='PostgreSQL could not delete this user. Check database state and permissions before retrying.',
     }

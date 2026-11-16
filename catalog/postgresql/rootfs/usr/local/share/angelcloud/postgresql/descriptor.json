@@ -97,6 +97,55 @@
       "submit_label": "Delete user",
       "destructive": true,
       "description": "Delete the selected database user. Users who own databases or other objects cannot be deleted."
+    },
+    "database.create": {
+      "title": "Create database",
+      "description": "Create a database owned by an existing user.",
+      "hidden": true,
+      "fields": {
+        "database": {
+          "type": "text",
+          "label": "Database name",
+          "required": true,
+          "max_length": 63
+        },
+        "owner": {
+          "type": "text",
+          "label": "Owner",
+          "default": "postgres",
+          "placeholder": "postgres",
+          "max_length": 63,
+          "description": "Name of an existing database user."
+        }
+      },
+      "field_order": [
+        "database",
+        "owner"
+      ],
+      "submit_label": "Create database"
+    },
+    "database.delete": {
+      "title": "Delete database",
+      "description": "Permanently delete this database and all its data. Close active connections first. The owner user will be kept.",
+      "hidden": true,
+      "destructive": true,
+      "fields": {
+        "database": {
+          "type": "text",
+          "label": "Database name",
+          "required": true
+        },
+        "confirm": {
+          "type": "boolean",
+          "label": "I understand that all data in this database will be permanently deleted.",
+          "default": false
+        }
+      },
+      "field_order": [
+        "database",
+        "confirm"
+      ],
+      "submit_label": "Delete database"
     }
   },
   "tables": {
@@ -136,9 +185,41 @@
           }
         }
       }
+    },
+    "databases": {
+      "title": "Databases",
+      "row_key": "id",
+      "columns": {
+        "database": {
+          "label": "Database name",
+          "type": "text"
+        },
+        "owner": {
+          "label": "Owner",
+          "type": "text"
+        }
+      },
+      "column_order": [
+        "database",
+        "owner"
+      ],
+      "actions": {
+        "database.create": {
+          "label": "Create database"
+        }
+      },
+      "row_actions": {
+        "database.delete": {
+          "label": "Delete database",
+          "bind": {
+            "database": "database"
+          }
+        }
+      }
     }
   },
   "table_order": [
-    "users"
+    "users",
+    "databases"
   ]
 }

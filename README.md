@@ -134,7 +134,11 @@ shows Database users in Actions, with Create user in the header and Change
 password/Delete user on eligible rows. User creation includes a **Create matching
 database** boolean, enabled by default; the database has the same name and is
 owned by the new role. Turn it off to create only a user. The postgres
-administrator remains protected and uses Set admin password.
+administrator remains protected and uses Set admin password. A separate
+**Databases** table displays Database name and Owner, with Create database and
+confirmed Delete database actions. Deletion preserves the owner role and refuses
+system/template databases and active connections. See the
+[database management guide](catalog/postgresql/README.md#database-management).
 
 Deploy the table-capable backend **and rebuilt runner**, then frontend. Apply
 `catalog/base-15-1-r5 --write`, wait for the base to build ready, apply

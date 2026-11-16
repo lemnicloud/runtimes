@@ -76,6 +76,11 @@
       "path": "/usr/local/share/angelcloud/postgresql/users.lua",
       "source": "rootfs/usr/local/share/angelcloud/postgresql/users.lua",
       "mode": "0644"
+    },
+    {
+      "mode": "0644",
+      "path": "/usr/local/share/angelcloud/postgresql/databases.lua",
+      "source": "rootfs/usr/local/share/angelcloud/postgresql/databases.lua"
     }
   ],
   "setup_commands": null,
