@@ -6,7 +6,7 @@
     "base_packages": null,
     "compiled_default": false,
     "default_port": 1411,
-    "description": "User-friendly OpenID Connect Certified\u2122 and OAuth 2.0 provider that lets users sign in to your applications with passkeys.",
+    "description": "User-friendly OpenID Connect Certified™ and OAuth 2.0 provider that lets users sign in to your applications with passkeys.",
     "display_name": "Pocket ID",
     "enabled": true,
     "entrypoint": "angelcloud-pocketid",
