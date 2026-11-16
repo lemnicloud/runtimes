@@ -66,7 +66,8 @@ Read [RPC authoring and jail constraints](RPC.md) before adding or changing an
 adapter. The full backend/frontend contract is in
 [Service operations](../docs/service-operations.md).
 
-- Every child uses `base-15-1-r5`. `runtime.rpc` points to its interpreted Lua
+- Existing children use `base-15-1-r5`; WordPress and new service-field adapters
+  use `base-15-1-r6`. Keep deployed base revisions intact. `runtime.rpc` points to its interpreted Lua
   executable, normally `/usr/local/libexec/angelcloud-svc-rpc`, mode `0755`.
   Register the executable, descriptor and helper modules in `runtime.json.files`.
 - Shared modules live under `/usr/local/share/angelcloud/lua`. The entrypoint
@@ -94,6 +95,15 @@ adapter. The full backend/frontend contract is in
 - Emit controlled progress/final errors on stdout, never raw child output or
   credentials. API invokes use the backend run/activity pipeline automatically;
   adapters have no activity credentials and emit no separate completion events.
+- A `service` field carries a private `hostname:port` string, with an optional
+  runtime-name filter. Backend checks enforce the same namespace/private network;
+  selection neither retrieves credentials nor calls another service. Required-env
+  metadata can use the same selector for permanent connection configuration.
+- WordPress copies the complete PHP/Apache package set and unchanged launcher;
+  extend it through the Apache include and a separate wrapper, never trim it.
+  Core/config are read-only; the wp-content volume intentionally holds interpreted
+  PHP plugins/themes plus uploads. Keep native executables and RPC helpers in
+  the image. Never install a MariaDB server in the WordPress image.
 - Environment variables remain configuration, not a substitute for account
   creation, password changes, installation or other management operations.
 

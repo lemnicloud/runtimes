@@ -1,0 +1,33 @@
+#!/usr/local/bin/lua54
+package.path='/usr/local/share/angelcloud/lua/?.lua;'..package.path
+local rpc=require('angelcloud.rpc')
+local process=require('angelcloud.process')
+local function call(method,request)
+    local out=process.capture({'/usr/local/bin/php','/usr/local/libexec/angelcloud-wordpress-rpc.php',method},assert(rpc.json.encode(request or {})),262144)
+    local value=out and rpc.decode(out)
+    assert(type(value)=='table','invalid application response')
+    return value
+end
+local function inspect()
+    local s=call('status');local ready=s.state=='current'
+    local result={protocol=1,status='ready',tables={users={available=ready,reason=ready and '' or s.reason}},operations={}}
+    for _,key in ipairs({'dashboard.open','site.settings','user.create','password.change','user.delete'}) do result.operations[key]={available=ready,reason=ready and '' or s.reason} end
+    result.operations['site.install']={available=s.state=='empty',reason=s.state=='current' and 'WordPress is already installed.' or s.reason}
+    result.operations['database.upgrade']={available=s.state=='upgrade',reason=s.state=='current' and 'The WordPress database is already current.' or s.reason}
+    return result
+end
+local handlers={}
+local labels={['site.install']='Installing WordPress',['site.settings']='Saving site settings',['database.upgrade']='Upgrading WordPress database',['user.create']='Creating WordPress user',['password.change']='Changing user password',['user.delete']='Deleting WordPress user'}
+for key,label in pairs(labels) do
+    handlers[key]=function(values,_,context)
+        rpc.progress(label)
+        local result=call(key,{values=values,context=context})
+        if not result.ok then return rpc.failure(result.code or 'operation_failed',result.message or 'The WordPress operation could not complete.') end
+        return rpc.success(result.message or 'Operation completed.')
+    end
+end
+rpc.main({
+    descriptor='/usr/local/share/angelcloud/wordpress/descriptor.json',inspect=inspect,
+    read={['site.settings']=function() return call('settings.read') end},
+    tables={users=function(query) return call('users',query) end},invoke=handlers
+})

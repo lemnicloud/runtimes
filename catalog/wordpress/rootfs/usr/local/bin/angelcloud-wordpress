@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+umask 077
+PHP=/usr/local/bin/php
+HELPER=/usr/local/libexec/angelcloud-wordpress-rpc.php
+"$PHP" "$HELPER" prepare
+printf '%s\n' 'WordPress uses the configured MariaDB service and the wp-content volume.'
+waiting=0
+while :; do
+    state=$("$PHP" "$HELPER" status)
+    case "$state" in
+        *'"state":"empty"'*|*'"state":"configuration"'*|*'"state":"unreachable"'*)
+            if [ "$waiting" -eq 0 ]; then
+                printf '%s\n' 'Waiting for WordPress setup. Open Actions to install, or check database configuration.'
+                waiting=1
+            fi
+            sleep 2
+            ;;
+        *) break ;;
+    esac
+done
+export ANGEL_APACHE_INCLUDE=/usr/local/share/angelcloud/wordpress/apache.conf
+export ANGEL_PHP_WORKDIR=/tmp/wordpress/php-apache
+exec /usr/local/bin/angelcloud-php-apache /usr/local/share/wordpress

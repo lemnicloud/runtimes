@@ -8,7 +8,8 @@ standalone setup action.
 
 ## Files and execution
 
-Every child runtime uses `base-15-1-r5`. Set `runtime.rpc` to
+Existing child runtimes use `base-15-1-r5`; `base-15-1-r6` adds service-field
+validation and is used by WordPress. Set `runtime.rpc` to
 `/usr/local/libexec/angelcloud-svc-rpc` and install that Lua script with mode `0755`.
 Its first lines are:
 
@@ -29,7 +30,7 @@ checks the effective UID too. Resolve account identity from the jail; a database
 package's account name does not imply that the application runs as that account.
 Do not require interactive login, a terminal, sudo or service-manager privileges.
 
-The r5 SDK entrypoint is `rpc.main(options)`:
+The shared SDK entrypoint is `rpc.main(options)`:
 
 | Option | Adapter responsibility |
 | --- | --- |
@@ -67,8 +68,8 @@ or operation-prefill `read` in this version. This is the current name of the fla
 do not author `table_only`. `destructive: true` selects destructive confirmation
 styling; the runtime must still enforce its own protection rules.
 
-The eleven input types are `text`, `textarea`, `password`, `password_random`,
-`email`, `url`, `integer`, `number`, `boolean`, `select`, `multiselect`.
+The twelve input types are `text`, `textarea`, `password`, `password_random`,
+`email`, `url`, `integer`, `number`, `boolean`, `select`, `multiselect`, `service`.
 Use `default` for an actual non-secret default and `placeholder` for a hint.
 The frontend applies defaults to omitted/empty-string submissions, preserving
 explicit false, zero and null. Direct CLI handlers must implement any fallback
@@ -86,6 +87,45 @@ changes and installation are RPC operations, not required credential variables.
 The first-install action can be available while the cell is still starting and
 before its TCP port opens. In `inspect`, distinguish RPC/setup availability from
 listener health and table availability so setup is not blocked by its own wait loop.
+
+## Service selectors and no-field actions
+
+A `service` field is a dynamic selector with optional `runtime` filtering by
+runtime name. Its value remains a private endpoint string, for example
+`mariadb.default.internal:3306`, on the frontend, API and Lua handler. Declare it
+with `{ "type": "service", "label": "Database", "runtime": "mariadb", "required": true }`.
+Omit runtime to list all eligible listeners. Static options and nonempty defaults
+are invalid; read/prefill can return a current endpoint. Use no object-valued
+service reference, platform credentials or child RPC calls.
+
+The choices endpoint is GET /api/namespaces/{id}/service-options, with network,
+optional runtime/search/exclude/selected and page query parameters. Each page has
+up to 50 items plus has_more; selected is independently resolved so a prefilled
+choice remains visible outside the search/page. The API returns only safe choice
+metadata. Both discovery and eligibility checks are read-only activity exclusions.
+
+The backend checks namespace writer access, network ownership, the same private
+network, runtime restriction and current primary listener endpoint. Workers and
+the source service are excluded; stopped listeners remain selectable. Recheck
+before invoke and near dispatch. Old request-key retries return their original
+run. Missing/deleted/renamed/port-changed selections require reselection; no
+persistent binding or automatic configuration rewrite is created. The Lua SDK
+validates scalar shape; direct shell calls do not have platform inventory checks.
+
+Required environment metadata can also declare type service and runtime. The
+same control stores the chosen endpoint as ordinary run-stage configuration;
+username/database/password are supplied separately. Typed service values must
+be plain/non-secret. Validate environment saves, branches and deploys on the
+backend, allowing network edits before reselection. Existing required metadata
+without type retains its current behavior. See [the implemented field design](../docs/service-field-plan.md).
+
+Service fields need the updated backend, **rebuilt and restarted runner** with
+CAPABILITY_SERVICE_RPC_SERVICES, frontend and r6 SDK. Existing r5 adapters can
+continue using their existing fields.
+
+An operation can have `fields: {}` and only a submit_label. It renders a normal
+operation card with its submit button; there is no button field type. WordPress
+uses this for the manual database.upgrade action, outside post-install.
 
 ## Message operations and application setup links
 

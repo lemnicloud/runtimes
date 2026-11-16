@@ -80,7 +80,7 @@ and timestamps) stays in the database. See
 ## Lua management operations and r5
 
 `catalog/base-15-1-r5` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-All runtime definitions use r5. PocketBase, Pocket ID, PostgreSQL and MariaDB declare
+Existing runtime definitions use r5; WordPress uses the service-aware r6 base. PocketBase, Pocket ID, PostgreSQL and MariaDB declare
 `runtime.rpc`; other applications can opt in as needed. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
@@ -160,8 +160,8 @@ protected roles, dependencies/active sessions, the matching-database option,
 failure cleanup and bounded capture. Statement logs must not contain plaintext
 passwords. FreeBSD package/jail checks still need the actual target runner.
 
-r5 is the only base in the local catalog. Build it ready before applying/building
-child runtimes. Older local base definitions have been removed; apply retains
+r5 remains available for existing children; r6 adds service-field SDK validation
+for WordPress. Build the selected base ready before applying/building its children. Older local base definitions have been removed; apply retains
 remote runtimes absent locally, so existing deployed records/snapshots remain untouched.
 
 ## MariaDB Actions tables
@@ -177,3 +177,21 @@ Only apply/build `catalog/mariadb --write` and redeploy to install this addition
 the table-capable backend, runner, frontend and r5 need no changes. See the
 [MariaDB guide](catalog/mariadb/README.md#users-and-databases) for identity markers,
 partial-failure behavior and native MariaDB 11.8 table tests.
+
+## WordPress and service selectors
+
+[WordPress](catalog/wordpress/README.md) copies the complete PHP/Apache runtime
+and unchanged launcher, adding pinned read-only core, persistent wp-content,
+WP-CLI and Lua Actions. MariaDB stays in a separate private service; the user
+creates their own database credentials. A shared service selector chooses the
+MariaDB private endpoint in configuration, with namespace/network/runtime checks.
+The same field is available to ordinary RPC forms.
+
+WordPress provides post-install installation and dashboard steps, site settings,
+a users table and a manual no-field database-upgrade action. Plugin/theme updates
+and deployment rollback retain their existing behavior. Full native PHP 8.5/FPM,
+Apache, WordPress and MariaDB checks are documented in the runtime guide.
+
+Deploy backend, **rebuild/restart runner**, then frontend. Apply/build r6 ready,
+then apply/build WordPress and deploy. Existing PHP/MariaDB/r5 definitions remain
+unchanged. No production sync is performed by local implementation/tests.

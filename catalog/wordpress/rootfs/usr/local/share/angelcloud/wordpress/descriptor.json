@@ -1,0 +1,235 @@
+{
+  "protocol": 1,
+  "operations": {
+    "site.install": {
+      "title": "Install WordPress",
+      "description": "Create your site and its first administrator using the configured MariaDB database. Save the administrator password before continuing.",
+      "post_install": true,
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Site title",
+          "required": true,
+          "max_length": 160
+        },
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 60
+        },
+        "email": {
+          "type": "email",
+          "label": "Email",
+          "required": true,
+          "max_length": 100
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?",
+          "description": "Use 8\u20131024 characters, without leading/trailing whitespace or line breaks."
+        }
+      },
+      "field_order": [
+        "title",
+        "username",
+        "email",
+        "password"
+      ],
+      "submit_label": "Install WordPress"
+    },
+    "dashboard.open": {
+      "type": "message",
+      "title": "Your WordPress dashboard",
+      "description": "Open the dashboard to manage your site, themes, plugins and media.",
+      "post_install": true,
+      "link": {
+        "label": "Open dashboard",
+        "path": "/wp-admin/"
+      }
+    },
+    "site.settings": {
+      "title": "Site settings",
+      "description": "Update your site title and tagline. The public address is managed through configuration.",
+      "read": true,
+      "fields": {
+        "title": {
+          "type": "text",
+          "label": "Site title",
+          "required": true,
+          "max_length": 160
+        },
+        "tagline": {
+          "type": "text",
+          "label": "Tagline",
+          "max_length": 500,
+          "default": ""
+        }
+      },
+      "field_order": [
+        "title",
+        "tagline"
+      ],
+      "submit_label": "Save settings"
+    },
+    "database.upgrade": {
+      "title": "Upgrade database",
+      "description": "Upgrade the database for this WordPress release. Save a matching database backup and content snapshot first.",
+      "fields": {},
+      "submit_label": "Upgrade database"
+    },
+    "user.create": {
+      "title": "Create user",
+      "description": "Create a WordPress account. Save the password before continuing.",
+      "hidden": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 60
+        },
+        "email": {
+          "type": "email",
+          "label": "Email",
+          "required": true,
+          "max_length": 100
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?",
+          "description": "Use 8\u20131024 characters, without leading/trailing whitespace or line breaks."
+        },
+        "role": {
+          "type": "select",
+          "label": "Role",
+          "required": true,
+          "default": "subscriber",
+          "options": {
+            "subscriber": "Subscriber",
+            "contributor": "Contributor",
+            "author": "Author",
+            "editor": "Editor",
+            "administrator": "Administrator"
+          }
+        }
+      },
+      "field_order": [
+        "username",
+        "email",
+        "password",
+        "role"
+      ],
+      "submit_label": "Create user"
+    },
+    "password.change": {
+      "title": "Change password",
+      "description": "Choose a new password for the selected WordPress user.",
+      "hidden": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 60
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?",
+          "description": "Use 8\u20131024 characters, without leading/trailing whitespace or line breaks."
+        }
+      },
+      "field_order": [
+        "username",
+        "password"
+      ],
+      "submit_label": "Change password"
+    },
+    "user.delete": {
+      "title": "Delete user",
+      "description": "Delete this WordPress user. Accounts that own content and the last administrator are protected.",
+      "hidden": true,
+      "destructive": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 60
+        }
+      },
+      "submit_label": "Delete user"
+    }
+  },
+  "operation_order": [
+    "site.install",
+    "dashboard.open",
+    "site.settings",
+    "database.upgrade",
+    "user.create",
+    "password.change",
+    "user.delete"
+  ],
+  "tables": {
+    "users": {
+      "title": "WordPress users",
+      "row_key": "id",
+      "columns": {
+        "username": {
+          "type": "text",
+          "label": "Username"
+        },
+        "email": {
+          "type": "text",
+          "label": "Email"
+        },
+        "role": {
+          "type": "text",
+          "label": "Role"
+        }
+      },
+      "column_order": [
+        "username",
+        "email",
+        "role"
+      ],
+      "actions": {
+        "user.create": {
+          "label": "Create user"
+        }
+      },
+      "row_actions": {
+        "password.change": {
+          "label": "Change password",
+          "bind": {
+            "username": "username"
+          }
+        },
+        "user.delete": {
+          "label": "Delete user",
+          "bind": {
+            "username": "username"
+          }
+        }
+      }
+    }
+  },
+  "table_order": [
+    "users"
+  ]
+}
