@@ -156,6 +156,12 @@ invalidation and plaintext absence from database query logs. Test-only fixture
 bridges and MariaDB containers are not installed in the application image.
 Linux integration does not replace FreeBSD nullfs/mount and deployment acceptance.
 
+Login checks use a verified test TLS endpoint and a real cookie jar: the browser
+must receive WordPress's Secure test cookie on GET and return it on POST. Tests
+never synthesize that cookie. If login reports blocked cookies while the public
+origin and cookie path are correct, verify the edge coalesces split request
+Cookie headers before forwarding to PHP. See [kproxy's protocol contract](../../../docs/kproxy.md#routing-and-protocols).
+
 Template smoke tests run in a plain chroot without the cell's device mounts.
 Apache's `httpd -v` initializes APR randomness and fails there when `/dev/random`
 is absent. The build checks that `httpd` is executable; the runner's shared-library

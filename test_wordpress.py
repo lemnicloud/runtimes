@@ -286,8 +286,21 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertEqual(code,'200',self.exec_cmd(['cat','/tmp/wordpress.log']).stdout)
         self.exec_cmd(['sh','-c','printf "<?php echo 123;" > /srv/wp-content/uploads/denied.php; mkdir -p /srv/wp-content/upgrade /srv/wp-content/upgrade-temp-backup; printf secret > /srv/wp-content/upgrade/private.txt; printf secret > /srv/wp-content/upgrade-temp-backup/private.txt'])
         for path in ['/wp-content/uploads/denied.php','/wp-content/uploads/denied.php/extra','/wp-content/upgrade/private.txt','/wp-content/upgrade-temp-backup/private.txt','/wp-config.php','/wp-content/.angelcloud.lock','/wp-content/.angelcloud-wordpress.json']:self.assertEqual(http(path),'403',path)
-        self.exec_cmd(['curl','-sS','-c','/tmp/login-cookies','-o','/dev/null','-H','Host: wordpress.example.test','-H','X-Forwarded-Proto: https','http://127.0.0.1:8080/wp-login.php'])
-        login=self.exec_cmd(['curl','-sS','-b','/tmp/login-cookies','-c','/tmp/login-cookies','-o','/tmp/login-body','-D','/tmp/login-headers','-H','Cookie: wordpress_test_cookie=WP%20Cookie%20check','-H','Host: wordpress.example.test','-H','X-Forwarded-Proto: https','--data-binary','@-','http://127.0.0.1:8080/wp-login.php'],body=urllib.parse.urlencode({'log':'owner','pwd':PASSWORD,'wp-submit':'Log In','testcookie':'1'}))
+        # Real TLS + a browser-style cookie jar: do not forge TEST_COOKIE.
+        # socat is fixture-only TLS termination; PHP sees the same forwarded
+        # HTTPS header as it receives from kproxy in production.
+        self.exec_cmd(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=wordpress.example.test','-addext','subjectAltName=DNS:wordpress.example.test','-keyout','/tmp/wordpress-test.key','-out','/tmp/wordpress-test.crt'])
+        subprocess.run(['docker','exec','-d','-u','1000',self.container,'socat','OPENSSL-LISTEN:8443,reuseaddr,fork,cert=/tmp/wordpress-test.crt,key=/tmp/wordpress-test.key,verify=0','TCP:127.0.0.1:8080'],check=True,capture_output=True)
+        tls=['curl','-sS','--noproxy','*','--cacert','/tmp/wordpress-test.crt','--connect-to','wordpress.example.test:443:127.0.0.1:8443','-H','X-Forwarded-Proto: https']
+        for _ in range(100):
+            check=self.exec_cmd(tls+['-o','/dev/null','https://wordpress.example.test/wp-login.php'],check=False)
+            if check.returncode==0:break
+            time.sleep(.1)
+        self.assertEqual(check.returncode,0,check.stderr)
+        self.exec_cmd(tls+['-c','/tmp/login-cookies','-o','/dev/null','https://wordpress.example.test/wp-login.php'])
+        cookies=self.exec_cmd(['cat','/tmp/login-cookies']).stdout
+        self.assertIn('wordpress_test_cookie',cookies)
+        login=self.exec_cmd(tls+['-b','/tmp/login-cookies','-c','/tmp/login-cookies','-o','/tmp/login-body','-D','/tmp/login-headers','--data-binary','@-','https://wordpress.example.test/wp-login.php'],body=urllib.parse.urlencode({'log':'owner','pwd':PASSWORD,'wp-submit':'Log In','testcookie':'1'}))
         headers=self.exec_cmd(['cat','/tmp/login-headers']).stdout
         if 'wordpress_logged_in_' not in headers:
             auth=self.exec_cmd(['php','-r',"require '/usr/local/share/wordpress/wp-load.php'; $u=wp_authenticate('owner',wp_slash(stream_get_contents(STDIN))); echo json_encode(is_wp_error($u)?$u->get_error_codes():['authenticated']);"],body=PASSWORD).stdout
@@ -297,7 +310,8 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
             detail=re.sub('<[^>]+>',' ',error.group(1)) if error else 'No login_error element'
             self.fail('Administrator login did not set a session cookie: '+auth+' '+detail.replace(PASSWORD,'[redacted]'))
         def browser_login(username,password):
-            self.exec_cmd(['curl','-sS','-o','/dev/null','-D','/tmp/check-login','-H','Cookie: wordpress_test_cookie=WP%20Cookie%20check','-H','Host: wordpress.example.test','-H','X-Forwarded-Proto: https','--data-binary','@-','http://127.0.0.1:8080/wp-login.php'],body=urllib.parse.urlencode({'log':username,'pwd':password,'testcookie':'1'}))
+            self.exec_cmd(tls+['-c','/tmp/user-login-cookies','-o','/dev/null','https://wordpress.example.test/wp-login.php'])
+            self.exec_cmd(tls+['-b','/tmp/user-login-cookies','-c','/tmp/user-login-cookies','-o','/tmp/user-login-body','-D','/tmp/check-login','--data-binary','@-','https://wordpress.example.test/wp-login.php'],body=urllib.parse.urlencode({'log':username,'pwd':password,'testcookie':'1'}))
             return 'wordpress_logged_in_' in self.exec_cmd(['cat','/tmp/check-login']).stdout
         self.assertTrue(browser_login('browser-user',PASSWORD))
         self.assertTrue(self.invoke('password.change',{'password':PASSWORD+' changed'},self.find('browser-user')).get('success'))
