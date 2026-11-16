@@ -20,6 +20,195 @@
         "password"
       ],
       "submit_label": "Save password"
+    },
+    "user.create": {
+      "title": "Create user",
+      "hidden": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 128
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?"
+        },
+        "create_database": {
+          "type": "boolean",
+          "label": "Create matching database",
+          "description": "Create a same-named database and grant this account access to it.",
+          "default": true
+        }
+      },
+      "field_order": [
+        "username",
+        "password",
+        "create_database"
+      ],
+      "submit_label": "Create user",
+      "description": "Create a user that can connect from any host. A matching database is optional; access is limited to that database."
+    },
+    "password.change": {
+      "title": "Change password",
+      "hidden": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 128
+        },
+        "password": {
+          "type": "password_random",
+          "label": "Password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?"
+        }
+      },
+      "field_order": [
+        "username",
+        "password"
+      ],
+      "submit_label": "Change password",
+      "description": "Choose a new password for the selected database user."
+    },
+    "user.delete": {
+      "title": "Delete user",
+      "hidden": true,
+      "fields": {
+        "username": {
+          "type": "text",
+          "label": "Username",
+          "required": true,
+          "max_length": 128
+        }
+      },
+      "field_order": [
+        "username"
+      ],
+      "submit_label": "Delete user",
+      "destructive": true,
+      "description": "Delete this wildcard-host user and its grants. Databases and their data are retained."
+    },
+    "database.delete": {
+      "title": "Delete database",
+      "description": "Permanently delete this database and all its data. User accounts are retained.",
+      "hidden": true,
+      "destructive": true,
+      "fields": {
+        "database": {
+          "type": "text",
+          "label": "Database name",
+          "required": true
+        },
+        "confirm": {
+          "type": "boolean",
+          "label": "I understand that all data in this database will be permanently deleted.",
+          "default": false
+        }
+      },
+      "field_order": [
+        "database",
+        "confirm"
+      ],
+      "submit_label": "Delete database"
+    },
+    "database.create": {
+      "title": "Create database",
+      "description": "Create a database and optionally grant an existing account access.",
+      "hidden": true,
+      "fields": {
+        "database": {
+          "type": "text",
+          "label": "Database name",
+          "required": true,
+          "max_length": 64
+        },
+        "username": {
+          "type": "text",
+          "label": "Grant access to username (optional)",
+          "max_length": 128
+        }
+      },
+      "field_order": [
+        "database",
+        "username"
+      ],
+      "submit_label": "Create database"
     }
-  }
+  },
+  "tables": {
+    "users": {
+      "title": "Database users",
+      "row_key": "id",
+      "columns": {
+        "username": {
+          "label": "Username",
+          "type": "text"
+        }
+      },
+      "column_order": [
+        "username"
+      ],
+      "actions": {
+        "user.create": {
+          "label": "Create user"
+        }
+      },
+      "row_actions": {
+        "password.change": {
+          "label": "Change password",
+          "bind": {
+            "username": "username"
+          }
+        },
+        "user.delete": {
+          "label": "Delete user",
+          "bind": {
+            "username": "username"
+          }
+        }
+      }
+    },
+    "databases": {
+      "title": "Databases",
+      "row_key": "id",
+      "columns": {
+        "database": {
+          "label": "Database name",
+          "type": "text"
+        }
+      },
+      "column_order": [
+        "database"
+      ],
+      "actions": {
+        "database.create": {
+          "label": "Create database"
+        }
+      },
+      "row_actions": {
+        "database.delete": {
+          "label": "Delete database",
+          "bind": {
+            "database": "database"
+          }
+        }
+      }
+    }
+  },
+  "table_order": [
+    "users",
+    "databases"
+  ]
 }

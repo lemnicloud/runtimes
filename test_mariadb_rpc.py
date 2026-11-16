@@ -41,12 +41,27 @@ class MariaDBManifestTest(unittest.TestCase):
         self.assertNotIn('PASSWORD', profile)
         self.assertNotIn('MYSQL_HOME', profile)
 
+    def test_table_contract_and_fixed_wildcard_host(self):
+        descriptor = json.loads(DESC.read_text())
+        self.assertEqual(descriptor['table_order'], ['users', 'databases'])
+        self.assertEqual(set(descriptor['tables']['users']['columns']), {'username'})
+        self.assertEqual(set(descriptor['tables']['databases']['columns']), {'database'})
+        for key, operation in descriptor['operations'].items():
+            self.assertNotIn('host', operation.get('fields', {}))
+            if key != 'admin.password':
+                self.assertTrue(operation['hidden'])
+                self.assertNotIn('post_install', operation)
+        self.assertTrue(descriptor['operations']['user.create']['fields']['create_database']['default'])
+        self.assertFalse(descriptor['operations']['database.delete']['fields']['confirm']['default'])
+        manifest = json.loads((TREE / 'runtime.json').read_text())
+        self.assertIn('/usr/local/share/angelcloud/mariadb/management.lua', [f['path'] for f in manifest['files']])
+
     @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
     def test_same_action_before_and_after_setup_and_safe_diagnostics(self):
         with tempfile.TemporaryDirectory(prefix='acmdb-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().split('\n', 1)[1].replace('/tmp/mariadb', str(root)).replace("descriptor='/usr/local/share/angelcloud/mariadb/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/mariadb/management.lua', str(TREE/'rootfs/usr/local/share/angelcloud/mariadb/management.lua')).split('\n', 1)[1].replace('/tmp/mariadb', str(root)).replace("descriptor='/usr/local/share/angelcloud/mariadb/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             for initial, phase, expected in [(True, None, None), (False, None, None), (False, 'local_auth', 'local_admin_unavailable'), (False, 'untrusted_diagnostic_canary', 'password_save_failed')]:
                 if not initial:
                     (root / 'awaiting-setup').unlink(missing_ok=True)

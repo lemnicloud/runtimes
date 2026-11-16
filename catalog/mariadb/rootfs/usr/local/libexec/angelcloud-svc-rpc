@@ -24,11 +24,15 @@ local failures={
     publish={'initialization_publish_failed','The completed database could not be published. Check for existing or incomplete files in the data directory.'},
     waiting_for_server={'server_start_timeout','The database was configured, but MariaDB did not become ready. Check service startup logs before retrying.'},
 }
-rpc.main({
+local management=dofile('/usr/local/share/angelcloud/mariadb/management.lua')
+local options={
+    tables={users=management.users,databases=management.databases},
     descriptor='/usr/local/share/angelcloud/mariadb/descriptor.json',
     inspect=function()
         local ready=available()
-        return {protocol=1,status=ready and 'ready' or 'starting',operations={
+        local dbready=not exists('/tmp/mariadb/awaiting-setup') and available()
+        return {protocol=1,tables={users={available=dbready},databases={available=dbready}},status=ready and 'ready' or 'starting',operations={
+            ['user.create']={available=dbready},['password.change']={available=dbready},['user.delete']={available=dbready},['database.create']={available=dbready},['database.delete']={available=dbready},
             ['admin.password']={available=ready,reason=ready and '' or 'Waiting for the service to accept administrator password changes.'}
         }}
     end,
@@ -51,4 +55,6 @@ rpc.main({
             return rpc.success('The root administrator password has been saved.')
         end
     }
-})
+}
+for key,handler in pairs(management.invoke) do options.invoke[key]=handler end
+rpc.main(options)

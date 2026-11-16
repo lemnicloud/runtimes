@@ -3,7 +3,8 @@
 Use this guide with [CLAUDE.md](CLAUDE.md) when changing a runtime adapter.
 The complete transport, validation and UI contract lives in
 [Service operations](../docs/service-operations.md). PostgreSQL is the reference
-for tables; PocketBase and MariaDB show standalone setup/password actions.
+for tables; MariaDB also provides user/database tables, and PocketBase shows a
+standalone setup action.
 
 ## Files and execution
 
@@ -200,6 +201,16 @@ dependencies or terminate active sessions. Database deletion uses a guarded OID/
 revision rename to a random reserved name before top-level DROP; restoration may
 fail safely with `execution_unknown`. See the
 [PostgreSQL runtime guide](catalog/postgresql/README.md#database-management).
+
+MariaDB uses the same hidden table actions with a fixed wildcard host `%` (the
+MariaDB equivalent of `*`); do not offer host customization. Users and databases
+created through Actions receive native generation markers: privilege-free private
+roles for accounts and comments for schemas. Unmarked legacy objects are read-only.
+MariaDB has no transactional account/database DDL: the adapter uses an advisory
+lock and rechecks markers, but independent superuser DDL must not race it. Preserve
+partially created data and report an unknown outcome when cleanup is unsafe.
+See the [MariaDB runtime guide](catalog/mariadb/README.md#users-and-databases) and
+[management helper](catalog/mariadb/rootfs/usr/local/share/angelcloud/mariadb/management.lua).
 
 ## Output, errors and activity
 

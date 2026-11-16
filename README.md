@@ -144,7 +144,8 @@ Deploy the table-capable backend **and rebuilt runner**, then frontend. Apply
 `catalog/base-15-1-r5 --write`, wait for the base to build ready, apply
 `catalog/postgresql --write`, wait for the child build, and redeploy services.
 The `hidden` operation flag requires r5; applying files alone does not update existing cells.
-No table changes are made to PocketBase or MariaDB in this pass.
+PocketBase keeps its standalone setup action. MariaDB also uses the existing
+table contract; see below.
 
 Local contract tests run with `python3 -m unittest test_lua_rpc_tables test_postgresql_rpc`. For native PostgreSQL 18 and Lua-posix tests:
 
@@ -162,3 +163,17 @@ passwords. FreeBSD package/jail checks still need the actual target runner.
 r5 is the only base in the local catalog. Build it ready before applying/building
 child runtimes. Older local base definitions have been removed; apply retains
 remote runtimes absent locally, so existing deployed records/snapshots remain untouched.
+
+## MariaDB Actions tables
+
+MariaDB now provides Database users (create, change password, delete) and
+Databases (create, confirmed delete), alongside Set admin password. User creation
+can create a matching database, enabled by default. Accounts always use wildcard
+host `%` (MariaDB's equivalent of `*`), without a host field. Grants apply only to
+the requested literal database. User deletion retains database data; database
+deletion retains accounts. Existing unmarked objects are listed read-only.
+
+Only apply/build `catalog/mariadb --write` and redeploy to install this addition;
+the table-capable backend, runner, frontend and r5 need no changes. See the
+[MariaDB guide](catalog/mariadb/README.md#users-and-databases) for identity markers,
+partial-failure behavior and native MariaDB 11.8 table tests.
