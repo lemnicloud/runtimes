@@ -58,6 +58,12 @@ function ac_prefix() {
     return $p;
 }
 function ac_url() { $url=ac_value('site_url'); return is_string($url) ? rtrim($url, '/') : ''; }
+function ac_database_endpoint() {
+    $value=ac_value('database');
+    if (!is_string($value) || !preg_match('/^(?:\[([^\]]+)\]|([a-zA-Z0-9.-]+)):([1-9][0-9]{0,4})$/D', $value, $m) || (int)$m[3]>65535) { throw new RuntimeException('configuration'); }
+    if ($m[1]!=='' && !filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) { throw new RuntimeException('configuration'); }
+    return [$m[1]!=='' ? $m[1] : $m[2], (int)$m[3]];
+}
 function ac_config($require_url=true) {
     foreach (['database','database_name','database_user','database_password'] as $key) {
         $v=ac_value($key);
@@ -70,7 +76,7 @@ function ac_config($require_url=true) {
         if (!is_string($v) || strlen($v)<32 || strlen($v)>256 || preg_match('/[\x00\r\n]/',$v)) { throw new RuntimeException('configuration'); }
     }
     if ($require_url && !ac_valid_url(ac_url())) { throw new RuntimeException('configuration'); }
-    if (!preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_value('database'), $m) || (int)$m[2]>65535) { throw new RuntimeException('configuration'); }
+    ac_database_endpoint();
     ac_prefix();
 }
 function ac_parse_salts($body) {
@@ -94,10 +100,10 @@ function ac_new_salts($fetch=null) {
 }
 function ac_db() {
     ac_config(false);
-    preg_match('/^([a-zA-Z0-9.-]+):([1-9][0-9]{0,4})$/D', ac_value('database'), $m);
+    [$host,$port]=ac_database_endpoint();
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     $db=mysqli_init(); $db->options(MYSQLI_OPT_CONNECT_TIMEOUT,2);
-    $db->real_connect($m[1],ac_value('database_user'),ac_value('database_password'),ac_value('database_name'),(int)$m[2]);
+    $db->real_connect($host,ac_value('database_user'),ac_value('database_password'),ac_value('database_name'),$port);
     $db->set_charset('utf8mb4');
     return $db;
 }

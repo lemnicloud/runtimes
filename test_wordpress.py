@@ -62,6 +62,17 @@ class WordPressSettingsTest(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             return json.loads(result.stdout)
 
+    def test_custom_database_endpoints(self):
+        result=self.php(r"""
+$out=[];
+foreach (['db.example.com:3306','192.0.2.1:3306','[2001:db8::1]:3306','[::1]:5432'] as $endpoint) {
+    $GLOBALS['ac_settings_override']=['database'=>$endpoint];
+    $out[]=ac_database_endpoint();
+}
+echo json_encode($out);
+""")
+        self.assertEqual(result,[['db.example.com',3306],['192.0.2.1',3306],['2001:db8::1',3306],['::1',5432]])
+
     def test_official_salts_are_parsed_as_data_and_offline_fallback_is_unique(self):
         result=self.php(r"""
 $fixture='';$expected=[];

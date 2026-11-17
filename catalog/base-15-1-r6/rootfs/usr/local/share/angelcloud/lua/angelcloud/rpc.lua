@@ -41,9 +41,41 @@ function M.load(path)
 end
 local types={text=true,textarea=true,password=true,password_random=true,email=true,url=true,integer=true,number=true,boolean=true,select=true,multiselect=true,service=true}
 local function service_endpoint(v)
-    local a,b,port=v:match('^([a-z0-9%-]+)%.([a-z0-9%-]+)%.internal:([1-9][0-9]*)$')
-    local function label(s) return s and #s<=63 and s:match('^[a-z0-9]') and s:match('[a-z0-9]$') end
-    return label(a) and label(b) and #port<=5 and tonumber(port)<=65535
+    local host,port=v:match('^([^:]+):([1-9][0-9]*)$')
+    if v:sub(1,1)=='[' then
+        host,port=v:match('^%[([%x:%.]+)%]:([1-9][0-9]*)$')
+        if not host then return false end
+        -- Convert an IPv4 tail to two hextets before counting IPv6 groups.
+        if host:find('%.') then
+            local prefix,tail=host:match('^(.*:)([^:]+)$')
+            if not tail then return false end
+            local count=0
+            for part in tail:gmatch('[^.]+') do
+                if not part:match('^%d+$') or #part>3 or tonumber(part)>255 or (#part>1 and part:sub(1,1)=='0') then return false end
+                count=count+1
+            end
+            if count~=4 or tail:find('%.%.') or tail:sub(-1)=='.' then return false end
+            host=prefix..'0:0'
+        end
+        local _, compressed=host:gsub('::','')
+        if compressed>1 or host:find(':::') or (host:sub(1,1)==':' and host:sub(1,2)~='::') or (host:sub(-1)==':' and host:sub(-2)~='::') then return false end
+        local count=0
+        for group in host:gmatch('[^:]+') do
+            if #group>4 or not group:match('^%x+$') then return false end
+            count=count+1
+        end
+        if compressed==1 then
+            if count>=8 then return false end
+        elseif count~=8 or host:sub(1,1)==':' or host:sub(-1)==':' then return false end
+    else
+        if not host or #host>253 then return false end
+        host=host:gsub('%.$','')
+        if host=='' or host:find('%.%.') or host:sub(1,1)=='.' then return false end
+        for label in host:gmatch('[^.]+') do
+            if #label>63 or not label:match('^[a-zA-Z0-9]') or not label:match('[a-zA-Z0-9]$') or label:find('[^a-zA-Z0-9%-]') then return false end
+        end
+    end
+    return port and #port<=5 and tonumber(port)<=65535
 end
 local function validate(fields,values)
     if type(values)~='table' then return false end
