@@ -57,7 +57,16 @@ function ac_prefix() {
     if (!is_string($p) || !preg_match('/^[a-zA-Z0-9_]{1,32}$/D', $p)) { throw new RuntimeException('configuration'); }
     return $p;
 }
-function ac_url() { $url=ac_value('site_url'); return is_string($url) ? rtrim($url, '/') : ''; }
+function ac_sub_path() {
+    $path=getenv('WORDPRESS_SUB_PATH');
+    if ($path===false || $path==='' || $path==='/') { return ''; }
+    if (strlen($path)>128 || !preg_match('~^(?:/[a-zA-Z0-9_-]+)+/?$~D', $path)) {
+        throw new RuntimeException('Invalid WORDPRESS_SUB_PATH. Use / or a path such as /blog.');
+    }
+    return rtrim($path, '/');
+}
+function ac_origin() { $url=ac_value('site_url'); return is_string($url) ? rtrim($url, '/') : ''; }
+function ac_url() { $origin=ac_origin(); return $origin==='' ? '' : $origin.ac_sub_path(); }
 function ac_database_endpoint() {
     $value=ac_value('database');
     if (!is_string($value) || !preg_match('/^(?:\[([^\]]+)\]|([a-zA-Z0-9.-]+)):([1-9][0-9]{0,4})$/D', $value, $m) || (int)$m[3]>65535) { throw new RuntimeException('configuration'); }
@@ -75,7 +84,7 @@ function ac_config($require_url=true) {
         $v=$salts[$name]??null;
         if (!is_string($v) || strlen($v)<32 || strlen($v)>256 || preg_match('/[\x00\r\n]/',$v)) { throw new RuntimeException('configuration'); }
     }
-    if ($require_url && !ac_valid_url(ac_url())) { throw new RuntimeException('configuration'); }
+    if ($require_url && !ac_valid_url(ac_origin())) { throw new RuntimeException('configuration'); }
     ac_database_endpoint();
     ac_prefix();
 }
@@ -131,8 +140,8 @@ function ac_status() {
         // origin without silently rewriting stored content or database settings.
         $state = (int)$schema === $version['expected'] ? 'current' : ((int)$schema < $version['expected'] ? 'upgrade' : 'newer');
         $reason = ['current'=>'WordPress is ready.','upgrade'=>'This WordPress release needs a database upgrade. Open Actions to upgrade it.','newer'=>'The database belongs to newer WordPress core. Deploy a compatible image; schema downgrades are not supported.'][$state];
-        if ($state==='current' && !ac_valid_url(ac_url())) { $reason='Open Site settings in Actions to set the public site address.'; }
-        return $version+['state'=>$state,'reason'=>$reason,'site_configured'=>ac_valid_url(ac_url())];
+        if ($state==='current' && !ac_valid_url(ac_origin())) { $reason='Open Site settings in Actions to set the public site address.'; }
+        return $version+['state'=>$state,'reason'=>$reason,'site_configured'=>ac_valid_url(ac_origin())];
     } catch (Throwable $e) {
         return ['state'=>$e->getMessage()==='configuration'?'configuration':'unreachable','reason'=>$e->getMessage()==='configuration'?'Open Connect database in Actions to choose MariaDB and configure the connection.':'Could not connect to MariaDB. Check the service and update the connection in Actions.'];
     }
@@ -153,7 +162,7 @@ function ac_atomic_write($path, $contents, $mode = 0600) {
 }
 function ac_gate($status) {
     ac_work();
-    if ($status['state'] === 'current' && ac_valid_url(ac_url())) {
+    if ($status['state'] === 'current' && ac_valid_url(ac_origin())) {
         ac_atomic_write(AC_WORK.'/ready', "ready\n");
     } else { if (file_exists(AC_WORK.'/ready') && !unlink(AC_WORK.'/ready')) { throw new RuntimeException('storage'); } }
 }

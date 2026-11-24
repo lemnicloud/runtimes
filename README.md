@@ -197,9 +197,9 @@ partial-failure behavior and native MariaDB 11.8 table tests.
 
 ## WordPress and service selectors
 
-[WordPress](catalog/wordpress/README.md) copies the complete PHP/Apache runtime
-and unchanged launcher, adding pinned read-only core, persistent wp-content,
-WP-CLI and Lua Actions. MariaDB stays in a separate private service; the user
+[WordPress](catalog/wordpress/README.md) uses Nginx and PHP-FPM with pinned
+read-only core, persistent wp-content, WP-CLI and Lua Actions. MariaDB stays
+in a separate private service; the user
 creates their own database credentials. A shared service selector chooses the
 MariaDB private endpoint in configuration, with namespace/network/runtime checks.
 The same field is available to ordinary RPC forms.
@@ -207,7 +207,7 @@ The same field is available to ordinary RPC forms.
 WordPress provides post-install installation and dashboard steps, site settings,
 a users table and a manual no-field database-upgrade action. Plugin/theme updates
 and deployment rollback retain their existing behavior. Full native PHP 8.5/FPM,
-Apache, WordPress and MariaDB checks are documented in the runtime guide.
+Nginx, WordPress and MariaDB checks are documented in the runtime guide.
 
 Deploy backend, **rebuild/restart runner**, then frontend. Apply/build r6 ready,
 then apply/build WordPress and deploy. Existing PHP/MariaDB/r5 definitions remain

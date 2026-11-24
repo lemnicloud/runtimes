@@ -2,8 +2,19 @@
 package.path='/usr/local/share/angelcloud/lua/?.lua;'..package.path
 local rpc=require('angelcloud.rpc')
 local process=require('angelcloud.process')
+local php='/usr/local/bin/php'
+local helper='/usr/local/libexec/angelcloud-wordpress-rpc.php'
+local descriptor='/usr/local/share/angelcloud/wordpress/descriptor.json'
+if arg[1]=='describe' then
+    -- The helper validates the service's prefix and enforces UID 1000.
+    local prefix=assert(process.capture({php,helper,'subpath'},'',128))
+    local data=rpc.load(descriptor)
+    data.operations['dashboard.open'].link.path=prefix..'/wp-admin/'
+    print(assert(rpc.json.encode(data)))
+    return
+end
 local function call(method,request)
-    local out=process.capture({'/usr/local/bin/php','/usr/local/libexec/angelcloud-wordpress-rpc.php',method},assert(rpc.json.encode(request or {})),262144)
+    local out=process.capture({php,helper,method},assert(rpc.json.encode(request or {})),262144)
     local value=out and rpc.decode(out)
     assert(type(value)=='table','invalid application response')
     return value
@@ -29,7 +40,7 @@ for key,label in pairs(labels) do
     end
 end
 rpc.main({
-    descriptor='/usr/local/share/angelcloud/wordpress/descriptor.json',inspect=inspect,
+    descriptor=descriptor,inspect=inspect,
     read={['site.install']=function() return call('installation.read') end,['site.configure']=function() return call('connection.read') end,['site.settings']=function() return call('settings.read') end},
     tables={users=function(query) return call('users',query) end},invoke=handlers
 })

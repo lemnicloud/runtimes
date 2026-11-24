@@ -6,12 +6,13 @@
     "base_packages": null,
     "compiled_default": false,
     "default_port": 8080,
-    "description": "WordPress on Apache and PHP, with persistent plugins, themes and uploads. Connect a separate MariaDB service.",
+    "description": "WordPress on Nginx and PHP, with persistent plugins, themes and uploads. Connect a separate MariaDB service.",
     "display_name": "WordPress",
     "enabled": true,
     "entrypoint": "/usr/local/bin/angelcloud-wordpress",
     "env_reference": "https://wordpress.org/documentation/article/editing-wp-config-php/",
     "envs": {
+      "WORDPRESS_SUB_PATH": "/",
       "WORDPRESS_TABLE_PREFIX": "wp_"
     },
     "example_build_script_prefill": false,
@@ -23,7 +24,7 @@
     "min_memory_mb": 0,
     "name": "wordpress",
     "packages": [
-      "apache24",
+      "nginx",
       "php85",
       "php85-extensions",
       "php85-bcmath",
@@ -68,7 +69,8 @@
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
       "/usr/local/sbin/php-fpm -v",
-      "test -x /usr/local/sbin/httpd",
+      "/usr/local/sbin/nginx -v",
+      "test -r /usr/local/etc/nginx/mime.types && test -r /usr/local/etc/nginx/fastcgi_params",
       "/usr/local/bin/php -r 'assert(extension_loaded(\"mysqli\")); assert(extension_loaded(\"posix\"));'",
       "/usr/local/bin/wp --info",
       "test -L /usr/local/share/wordpress/wp-content",
@@ -82,11 +84,6 @@
     "example_build_script": ""
   },
   "files": [
-    {
-      "mode": "0755",
-      "path": "/usr/local/bin/angelcloud-php-apache",
-      "source": "rootfs/usr/local/bin/angelcloud-php-apache"
-    },
     {
       "source": "rootfs/usr/local/bin/angelcloud-wordpress",
       "path": "/usr/local/bin/angelcloud-wordpress",
@@ -118,8 +115,8 @@
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/apache.conf",
-      "path": "/usr/local/share/angelcloud/wordpress/apache.conf",
+      "source": "rootfs/usr/local/share/angelcloud/wordpress/nginx.conf",
+      "path": "/usr/local/share/angelcloud/wordpress/nginx.conf",
       "mode": "0644"
     },
     {
@@ -137,5 +134,5 @@
     "setup/000.sh"
   ],
   "text": {},
-  "icon": "icon.png"
+  "icon": "icon.webp"
 }

@@ -1,11 +1,10 @@
 # WordPress
 
-WordPress 7.1.4 on the complete PHP 8.5/Apache runtime, with WP-CLI 2.12.0 and r6.
-The package list and `angelcloud-php-apache` launcher are copied from
-[php-8-apache](../php-8-apache/README.md); the launcher is byte-for-byte unchanged.
-All PHP/FPM, logging, environment and OPcache settings continue to apply, including
-the default 120-second OPcache timestamp-check interval. WordPress adds its own
-launcher, Apache include, core files/configuration and management RPC.
+WordPress 7.1.5 on Nginx and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
+Nginx serves static files and passes PHP requests to a private PHP-FPM socket.
+The runtime uses the same PHP extensions, PHP-FPM environment settings and
+120-second default OPcache timestamp-check interval as
+[php-8-apache](../php-8-apache/README.md).
 
 **There is no MariaDB/MySQL server in this image.** Connect a separate private
 MariaDB service. Both applications and their RPCs run as UID 1000 in separate jails.
@@ -42,13 +41,13 @@ initial credentials.
 
 | Path | Purpose |
 | --- | --- |
-| `/usr/local/share/wordpress` | Pinned, read-only core and wp-config.php; Apache DocumentRoot |
+| `/usr/local/share/wordpress` | Pinned, read-only core and wp-config.php; Nginx document root |
 | `/usr/local/share/wordpress/wp-content` | Absolute symlink to `/srv/wp-content` |
 | `/usr/local/share/wordpress-seed/wp-content/themes` | Read-only bundled default themes, outside DocumentRoot |
 | `/srv/wp-content` | Persistent plugins, themes, media, languages and native extension update staging |
 | `/srv/wp-content/.angelcloud-wordpress.json` | Private mode-0600 connection, canonical URL and stable keys/salts, written by the setup Action |
 | `/tmp/wordpress` | Disposable, private runtime workspace and database-upgrade gate |
-| `/tmp/wordpress/php-apache` | Original PHP/Apache supervisor workspace |
+| `/tmp/wordpress/web` | Nginx and PHP-FPM configuration, socket, and temporary files |
 
 The runner verifies the backing dataset before mounting it. The launcher also
 requires a writable, separate mounted content filesystem, refusing a plain absent
@@ -62,10 +61,13 @@ Normal WordPress plugin/theme installs and updates stay under administrator
 control. Core's own file updater is disabled; the built-in editors are disabled.
 The complete content directory remains at WordPress's standard path.
 
-Apache uses fixed permalink rules and AllowOverride None for both core and the
-real content target. Plugin/theme PHP works; script requests under uploads,
-private dotfiles, wp-config.php and native upgrade/rollback staging directories
-are denied. Uploaded .htaccess files do not change server behavior.
+Nginx implements [WordPress permalink routing and hardening](https://developer.wordpress.org/advanced-administration/server/web-server/nginx/)
+in the image configuration. Pretty permalinks and REST routes go through the
+WordPress front controller, with the original query string. Direct requests for
+`wp-config.php`, dotfiles, include-only core paths, PHP-like files under uploads,
+and upgrade staging directories are blocked. Plugins and themes can still serve
+PHP from their own directories. Nginx ignores `.htaccess` files, so a plugin that
+depends on Apache directives needs equivalent Nginx configuration.
 
 ## Configuration through Actions
 
@@ -83,7 +85,13 @@ The action validates connectivity and database state before atomically saving
 mode-0600 JSON to `.angelcloud-wordpress.json` on the content volume. Failed
 connection checks preserve the previous working configuration. Non-secret inputs
 are prefilled on later visits. No environment release or redeploy is needed.
-The runtime keeps only its `WORDPRESS_TABLE_PREFIX=wp_` default environment setting.
+The runtime defaults to `WORDPRESS_TABLE_PREFIX=wp_` and `WORDPRESS_SUB_PATH=/`.
+
+Use `WORDPRESS_SUB_PATH=/blog` to serve the site, WordPress dashboard, and
+assets under `/blog/`. Nginx redirects the host root to the configured path.
+The public address fields still store the HTTPS origin. The runtime appends the
+validated subpath to both WordPress URLs and includes it in the dashboard link.
+Changing the subpath may require updating absolute URLs stored in site content.
 
 The public site address belongs to **Site settings**, alongside the title and
 tagline. The install form collects it initially with a `{url}` default; later
@@ -103,7 +111,7 @@ Complete legacy environment-based configuration is imported on first preparation
 without rotating its existing salts; the saved file takes precedence afterward.
 
 The read-only image's `wp-config.php` reads this JSON as data; no PHP configuration
-is executed from the volume. Apache blocks direct requests for this hidden file
+is executed from the volume. Nginx blocks direct requests for this hidden file
 and the temporary hidden files used for atomic writes. Include it in the content
 backup set alongside the matching database backup; it contains private secrets.
 
@@ -130,7 +138,7 @@ are respected; confirm custom domains and loopback/WP-Cron on the deployed ingre
   a current database report success. A newer schema never gets downgraded.
 
 Core files change through pinned runtime builds/deployments. When an installed
-site needs a database upgrade, Apache serves a static HTTP 503 page until the
+site needs a database upgrade, Nginx serves a static HTTP 503 page until the
 manual action succeeds. Its TCP listener lets the new release become current so
 Actions can reach its new core version. Failed/unknown upgrades preserve data and
 keep normal traffic gated. Fresh installation uses the existing starting-cell
@@ -149,10 +157,10 @@ recovery points with the core version and configuration.
 ```sh
 python3 runtime.py validate catalog
 python3 -m unittest -v test_service_field test_wordpress
-# Opt-in real PHP 8.5/FPM, Apache, WordPress and separate MariaDB:
-docker build -t angelcloud-wordpress-test:8.5 tests/wordpress
+# Opt-in real PHP 8.5/FPM, Nginx, WordPress and separate MariaDB:
+docker build -t angelcloud-wordpress-test:nginx tests/wordpress
 # Place the exact pinned archives from setup/000.sh in /tmp/angelcloud-wordpress-artifacts.
-ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:8.5 python3 -m unittest -v test_wordpress
+ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:nginx python3 -m unittest -v test_wordpress
 ```
 
 Native tests cover setup without required environment variables, manual credentials,
@@ -170,11 +178,9 @@ never synthesize that cookie. If login reports blocked cookies while the public
 origin and cookie path are correct, verify the edge coalesces split request
 Cookie headers before forwarding to PHP. See [kproxy's protocol contract](../../../docs/kproxy.md#routing-and-protocols).
 
-Template smoke tests run in a plain chroot without the cell's device mounts.
-Apache's `httpd -v` initializes APR randomness and fails there when `/dev/random`
-is absent. The build checks that `httpd` is executable; the runner's shared-library
-scan checks its dependencies. Validate Apache configuration and HTTP behavior in
-the running jail, where entropy devices are available.
+Template smoke tests check the Nginx binary and package configuration files.
+The launcher runs `nginx -t` against its generated configuration before starting
+PHP-FPM and Nginx as UID 1000 in the jail.
 
 The service-field foundation requires base-15-1-r6 built and ready. Automatic
 `{url}` prefill additionally requires the updated backend, a rebuilt/restarted

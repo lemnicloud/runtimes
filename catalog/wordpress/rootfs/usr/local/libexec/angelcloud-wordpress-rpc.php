@@ -44,7 +44,7 @@ function ac_users($q) {
 }
 function ac_wp_load() {
     $_SERVER['HTTP_HOST']=parse_url(ac_url(), PHP_URL_HOST);
-    $_SERVER['REQUEST_URI']='/'; $_SERVER['HTTPS']='on'; $_SERVER['SERVER_PORT']='443';
+    $_SERVER['REQUEST_URI']=ac_sub_path().'/'; $_SERVER['HTTPS']='on'; $_SERVER['SERVER_PORT']='443';
     if (!defined('WP_USE_THEMES')) { define('WP_USE_THEMES', false); }
     require_once AC_CORE.'/wp-load.php';
     require_once AC_CORE.'/wp-admin/includes/user.php';
@@ -78,7 +78,12 @@ function ac_connect($v) {
 function ac_bridge($method, $request) {
     if ($method==='status') { return ac_status(); }
     if ($method==='prepare') { return ac_prepare(); }
-    if ($method==='gate') { ac_gate(ac_status()); return ['ok'=>true]; }
+    if ($method==='gate') {
+        $lock=ac_lock();
+        $status=ac_status();
+        ac_gate($status);
+        return ['ok'=>true]+$status;
+    }
     if ($method==='users') { return ac_users($request); }
     if ($method==='connection.read') { return ac_connection_read(); }
     if ($method==='installation.read') { return ac_address_read(); }
@@ -89,7 +94,7 @@ function ac_bridge($method, $request) {
         if (!is_string($v['title']??null) || trim($v['title'])==='' || !is_string($v['username']??null) || !preg_match('/^[a-zA-Z0-9_.@-]{1,60}$/D',$v['username']) || !filter_var($v['email']??'',FILTER_VALIDATE_EMAIL) || !ac_password($v['password']??null) || !ac_valid_url($v['site_url']??null)) {return ac_failure('validation_failed','Check the site title, public HTTPS address, administrator username, email and password.');}
         if ($status['state']==='current') {
             $db=ac_db();$q=$db->prepare('SELECT ID FROM `'.ac_prefix().'users` WHERE user_login=? AND user_email=?');$q->bind_param('ss',$v['username'],$v['email']);$q->execute();
-            if($q->get_result()->num_rows===1 && ac_option($db,'blogname')===$v['title'] && rtrim((string)ac_option($db,'siteurl'),'/')===rtrim($v['site_url'],'/') && ac_url()===rtrim($v['site_url'],'/')){return ['ok'=>true,'message'=>'WordPress is already installed.'];}
+            if($q->get_result()->num_rows===1 && ac_option($db,'blogname')===$v['title'] && rtrim((string)ac_option($db,'siteurl'),'/')===ac_url() && ac_origin()===rtrim($v['site_url'],'/')){return ['ok'=>true,'message'=>'WordPress is already installed.'];}
         }
         if ($status['state']!=='empty') {return ac_failure('installation_blocked',$status['reason']);}
         $settings=ac_settings(); $settings['site_url']=rtrim($v['site_url'],'/');
@@ -154,6 +159,11 @@ function ac_bridge($method, $request) {
     } catch(Throwable $e){$wpdb->query('ROLLBACK');throw $e;}
 }
 if (PHP_SAPI!=='cli' || !function_exists('posix_geteuid') || posix_geteuid()!==1000) {exit(1);}
+if (($argv[1]??'')==='subpath') {
+    try { echo ac_sub_path(); }
+    catch (RuntimeException $e) { fwrite(STDERR, $e->getMessage()."\n"); exit(1); }
+    exit(0);
+}
 $initial=ob_get_level(); ob_start();
 try {
     $body=stream_get_contents(STDIN,262145);if(strlen($body)>262144){throw new RuntimeException('invalid_request');}
