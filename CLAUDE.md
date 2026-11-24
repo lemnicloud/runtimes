@@ -100,8 +100,8 @@ adapter. The full backend/frontend contract is in
   runtime-name filter. Backend checks enforce the same namespace/private network;
   selection neither retrieves credentials nor calls another service. Required-env
   metadata can use the same selector for permanent connection configuration.
-- WordPress uses Nginx with the PHP extensions from php-8-apache. Keep
-  permalink routing, HTTP hardening and the database gate in its Nginx config.
+- WordPress uses lighttpd with the PHP extensions from php-8-apache. Keep
+  permalink routing, HTTP hardening and the database gate in its Lua request handler.
   Core/config are read-only; the wp-content volume intentionally holds interpreted
   PHP plugins/themes plus uploads. Keep native executables and RPC helpers in
   the image. Never install a MariaDB server in the WordPress image.

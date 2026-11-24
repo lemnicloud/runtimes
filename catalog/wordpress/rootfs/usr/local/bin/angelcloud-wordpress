@@ -25,8 +25,8 @@ done
 
 WORKDIR=/tmp/wordpress/web
 PHP_FPM_BIN=${ANGEL_PHP_FPM:-/usr/local/sbin/php-fpm}
-NGINX_BIN=${ANGEL_NGINX:-/usr/local/sbin/nginx}
-NGINX_CONFDIR=${ANGEL_NGINX_CONFDIR:-/usr/local/etc/nginx}
+LIGHTTPD_BIN=${ANGEL_LIGHTTPD:-/usr/local/sbin/lighttpd}
+LIGHTTPD_MIME=${ANGEL_LIGHTTPD_MIME:-/usr/local/etc/lighttpd/conf.d/mime.conf.sample}
 PROG=angelcloud-wordpress
 
 die() {
@@ -47,16 +47,15 @@ running() {
 
 stop() {
 	trap '' TERM INT HUP
-	for pid in "$nginx_pid" "$fpm_pid"; do
-		[ -z "$pid" ] || kill -QUIT "$pid" 2>/dev/null || true
-	done
+	[ -z "$lighttpd_pid" ] || kill -INT "$lighttpd_pid" 2>/dev/null || true
+	[ -z "$fpm_pid" ] || kill -QUIT "$fpm_pid" 2>/dev/null || true
 	i=0
-	while running "$nginx_pid" || running "$fpm_pid"; do
+	while running "$lighttpd_pid" || running "$fpm_pid"; do
 		[ "$i" -lt 20 ] || break
 		i=$((i + 1))
 		sleep 0.5
 	done
-	for pid in "$nginx_pid" "$fpm_pid" "$log_pid"; do
+	for pid in "$lighttpd_pid" "$fpm_pid" "$log_pid"; do
 		[ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
 		[ -z "$pid" ] || wait "$pid" 2>/dev/null || true
 	done
@@ -65,7 +64,7 @@ stop() {
 }
 
 [ -x "$PHP_FPM_BIN" ] || die "PHP-FPM is not installed: $PHP_FPM_BIN"
-[ -x "$NGINX_BIN" ] || die "Nginx is not installed: $NGINX_BIN"
+[ -x "$LIGHTTPD_BIN" ] || die "lighttpd is not installed: $LIGHTTPD_BIN"
 port=$(number PORT "${PORT:-8080}")
 [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "PORT must be between 1024 and 65535"
 
@@ -144,7 +143,7 @@ mkdir -p "$session_path" "$upload_path" || die "cannot create the PHP session an
 	echo "php_admin_value[upload_tmp_dir] = $upload_path"
 } >"$WORKDIR/php-fpm.conf"
 
-nginx_pid=""
+lighttpd_pid=""
 fpm_pid=""
 log_pid=""
 site_root=""
@@ -153,26 +152,20 @@ trap 'exit 0' TERM INT HUP
 
 # Map the public prefix to read-only core without rewriting the URI seen by PHP.
 docroot=/usr/local/share/wordpress
-: >"$WORKDIR/subpath.conf"
 if [ -n "$prefix" ]; then
 	site_root=$(mktemp -d "$WORKDIR/site.XXXXXX")
 	mkdir -p "$site_root${prefix%/*}"
 	ln -s "$docroot" "$site_root$prefix"
 	docroot=$site_root
-	{
-		printf 'location = / { return 302 %s/$is_args$args; }\n' "$prefix"
-		printf 'location = %s { return 302 %s/$is_args$args; }\n' "$prefix" "$prefix"
-		printf 'location / { return 404; }\n'
-	} >"$WORKDIR/subpath.conf"
 fi
 
+assets=/usr/local/share/angelcloud/wordpress
+sed -e "s|@WP_ROOT@|$docroot|g" -e "s|@WP_PORT@|$port|g" \
+	"$assets/lighttpd.conf" >"$WORKDIR/lighttpd.conf"
 # The helper restricts the prefix to slash-separated letters, digits, _ and -.
-sed -e "s|@WP_PREFIX@|$prefix|g" -e "s|@WP_ROOT@|$docroot|g" \
-	/usr/local/share/angelcloud/wordpress/nginx.conf >"$WORKDIR/nginx.conf"
-ln -sf "$NGINX_CONFDIR/mime.types" "$WORKDIR/mime.types"
-ln -sf "$NGINX_CONFDIR/fastcgi_params" "$WORKDIR/fastcgi_params"
-printf 'listen %s;\n' "$port" >"$WORKDIR/listen.conf"
-"$NGINX_BIN" -p "$WORKDIR/" -c nginx.conf -e stderr -t -q
+sed "s|@WP_PREFIX@|$prefix|g" "$assets/routes.lua" >"$WORKDIR/routes.lua"
+ln -sf "$LIGHTTPD_MIME" "$WORKDIR/mime.conf"
+"$LIGHTTPD_BIN" -tt -f "$WORKDIR/lighttpd.conf"
 
 echo "$PROG: serving WordPress on port $port" >&2
 dd if="$WORKDIR/php-fpm.log" bs=4096 2>/dev/null &
@@ -196,14 +189,14 @@ while [ ! -S "$WORKDIR/php-fpm.sock" ]; do
 	sleep 0.5
 done
 
-"$NGINX_BIN" -p "$WORKDIR/" -c nginx.conf -e stderr &
-nginx_pid=$!
+"$LIGHTTPD_BIN" -D -f "$WORKDIR/lighttpd.conf" &
+lighttpd_pid=$!
 
-while running "$fpm_pid" && running "$nginx_pid"; do
+while running "$fpm_pid" && running "$lighttpd_pid"; do
 	sleep 1
 done
 
 if running "$fpm_pid"; then
-	die "Nginx stopped. Its log is above."
+	die "lighttpd stopped. Its log is above."
 fi
 die "PHP-FPM stopped. Its log is above."

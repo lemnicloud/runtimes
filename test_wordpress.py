@@ -1,4 +1,4 @@
-"""WordPress catalog contracts and opt-in real PHP/Nginx/MariaDB lifecycle."""
+"""WordPress catalog contracts and opt-in real PHP/lighttpd/MariaDB lifecycle."""
 import json
 import os
 from pathlib import Path
@@ -22,10 +22,10 @@ PASSWORD="test-only '\" \\ $() admin12!"
 DB_PASSWORD='test-only database12!'
 
 class WordPressManifestTest(unittest.TestCase):
-    def test_nginx_php_packages_and_isolated_database(self):
+    def test_lighttpd_php_packages_and_isolated_database(self):
         php=json.loads((ROOT/'catalog/php-8-apache/runtime.json').read_text())
         wp=json.loads((TREE/'runtime.json').read_text())
-        self.assertEqual(set(wp['runtime']['packages']), (set(php['runtime']['packages']) - {'apache24'}) | {'nginx'})
+        self.assertEqual(set(wp['runtime']['packages']), (set(php['runtime']['packages']) - {'apache24'}) | {'lighttpd'})
         self.assertFalse(any('server' in package and ('mariadb' in package or 'mysql' in package) for package in wp['runtime']['packages']))
         self.assertEqual(wp['runtime']['parent'],'base-15-1-r6')
         self.assertEqual(wp['runtime']['required_mount_path'],'wp-content')
@@ -130,7 +130,7 @@ class WordPressLifecycleTest(unittest.TestCase):
             if cls.sql('SELECT 1',check=False).returncode==0:break
             time.sleep(.2)
         else:raise AssertionError('MariaDB fixture did not start')
-        env={'PORT':'8080','ANGEL_NGINX':'/usr/sbin/nginx','ANGEL_NGINX_CONFDIR':'/etc/nginx'}
+        env={'PORT':'8080','ANGEL_LIGHTTPD':'/usr/sbin/lighttpd','ANGEL_LIGHTTPD_MIME':'/etc/lighttpd/mime.conf'}
         if cls.subpath:
             env['WORDPRESS_SUB_PATH']=cls.subpath
         args=['docker','run','-d','--rm','--network',cls.network,'--entrypoint','sleep','--tmpfs','/srv/wp-content:uid=1000,gid=1000,mode=0755','--tmpfs','/tmp:mode=1777','-v',f'{ROOT}:/angel-src:ro','-v',f'{ARTIFACTS}:/angel-artifacts:ro']
@@ -302,7 +302,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertTrue(self.invoke('user.create',{'username':'browser-user','email':'browser@example.test','password':PASSWORD,'role':'subscriber'}).get('success'))
         # Configure and publish a post with a native pretty permalink.
         self.exec_cmd(['php','/usr/local/libexec/wp-cli.phar','--path=/usr/local/share/wordpress','rewrite','structure','/%postname%/'])
-        self.exec_cmd(['php','/usr/local/libexec/wp-cli.phar','--path=/usr/local/share/wordpress','post','create','--post_name=runtime-permalink','--post_title=Runtime permalink check','--post_content=Published through Nginx','--post_status=publish'])
+        self.exec_cmd(['php','/usr/local/libexec/wp-cli.phar','--path=/usr/local/share/wordpress','post','create','--post_name=runtime-permalink','--post_title=Runtime permalink check','--post_content=Published permalink content','--post_status=publish'])
         # Connection changes reuse salts, validate before replacing, and apply
         # immediately without environment releases or destructive reinstallation.
         alternate={**settings,'site_url':'https://changed.example.test'}
@@ -356,7 +356,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
             self.assertEqual(external('/index.php'),'404')
             self.assertEqual(external(self.subpath+'-other/index.php'),'404')
         self.assertEqual(http('/runtime-permalink/'),'200')
-        self.assertIn('Published through Nginx',self.exec_cmd(['cat','/tmp/response']).stdout)
+        self.assertIn('Published permalink content',self.exec_cmd(['cat','/tmp/response']).stdout)
         self.assertEqual(http('/wp-json/wp/v2/posts?slug=runtime-permalink'),'200')
         posts=json.loads(self.exec_cmd(['cat','/tmp/response']).stdout)
         self.assertEqual([post['slug'] for post in posts],['runtime-permalink'])

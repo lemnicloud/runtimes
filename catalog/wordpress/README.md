@@ -1,7 +1,7 @@
 # WordPress
 
-WordPress 7.1.5 on Nginx and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
-Nginx serves static files and passes PHP requests to a private PHP-FPM socket.
+WordPress 7.1.5 on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
+lighttpd serves static files and passes PHP requests to a private PHP-FPM socket.
 The runtime uses the same PHP extensions, PHP-FPM environment settings and
 120-second default OPcache timestamp-check interval as
 [php-8-apache](../php-8-apache/README.md).
@@ -41,13 +41,13 @@ initial credentials.
 
 | Path | Purpose |
 | --- | --- |
-| `/usr/local/share/wordpress` | Pinned, read-only core and wp-config.php; Nginx document root |
+| `/usr/local/share/wordpress` | Pinned, read-only core and wp-config.php; lighttpd document root |
 | `/usr/local/share/wordpress/wp-content` | Absolute symlink to `/srv/wp-content` |
 | `/usr/local/share/wordpress-seed/wp-content/themes` | Read-only bundled default themes, outside DocumentRoot |
 | `/srv/wp-content` | Persistent plugins, themes, media, languages and native extension update staging |
 | `/srv/wp-content/.angelcloud-wordpress.json` | Private mode-0600 connection, canonical URL and stable keys/salts, written by the setup Action |
 | `/tmp/wordpress` | Disposable, private runtime workspace and database-upgrade gate |
-| `/tmp/wordpress/web` | Nginx and PHP-FPM configuration, socket, and temporary files |
+| `/tmp/wordpress/web` | lighttpd and PHP-FPM configuration, socket, and temporary files |
 
 The runner verifies the backing dataset before mounting it. The launcher also
 requires a writable, separate mounted content filesystem, refusing a plain absent
@@ -61,13 +61,13 @@ Normal WordPress plugin/theme installs and updates stay under administrator
 control. Core's own file updater is disabled; the built-in editors are disabled.
 The complete content directory remains at WordPress's standard path.
 
-Nginx implements [WordPress permalink routing and hardening](https://developer.wordpress.org/advanced-administration/server/web-server/nginx/)
-in the image configuration. Pretty permalinks and REST routes go through the
-WordPress front controller, with the original query string. Direct requests for
+The image implements WordPress permalink routing and [hardening](https://developer.wordpress.org/advanced-administration/security/hardening/)
+using lighttpd and its Lua request handler. Pretty permalinks and REST routes go
+through the WordPress front controller with the original query string. Direct requests for
 `wp-config.php`, dotfiles, include-only core paths, PHP-like files under uploads,
 and upgrade staging directories are blocked. Plugins and themes can still serve
-PHP from their own directories. Nginx ignores `.htaccess` files, so a plugin that
-depends on Apache directives needs equivalent Nginx configuration.
+PHP from their own directories. lighttpd ignores `.htaccess` files, so a plugin that
+depends on Apache directives needs equivalent lighttpd configuration.
 
 ## Configuration through Actions
 
@@ -88,7 +88,7 @@ are prefilled on later visits. No environment release or redeploy is needed.
 The runtime defaults to `WORDPRESS_TABLE_PREFIX=wp_` and `WORDPRESS_SUB_PATH=/`.
 
 Use `WORDPRESS_SUB_PATH=/blog` to serve the site, WordPress dashboard, and
-assets under `/blog/`. Nginx redirects the host root to the configured path.
+assets under `/blog/`. lighttpd redirects the host root to the configured path.
 The public address fields still store the HTTPS origin. The runtime appends the
 validated subpath to both WordPress URLs and includes it in the dashboard link.
 Changing the subpath may require updating absolute URLs stored in site content.
@@ -111,7 +111,7 @@ Complete legacy environment-based configuration is imported on first preparation
 without rotating its existing salts; the saved file takes precedence afterward.
 
 The read-only image's `wp-config.php` reads this JSON as data; no PHP configuration
-is executed from the volume. Nginx blocks direct requests for this hidden file
+is executed from the volume. lighttpd blocks direct requests for this hidden file
 and the temporary hidden files used for atomic writes. Include it in the content
 backup set alongside the matching database backup; it contains private secrets.
 
@@ -138,7 +138,7 @@ are respected; confirm custom domains and loopback/WP-Cron on the deployed ingre
   a current database report success. A newer schema never gets downgraded.
 
 Core files change through pinned runtime builds/deployments. When an installed
-site needs a database upgrade, Nginx serves a static HTTP 503 page until the
+site needs a database upgrade, lighttpd serves a static HTTP 503 page until the
 manual action succeeds. Its TCP listener lets the new release become current so
 Actions can reach its new core version. Failed/unknown upgrades preserve data and
 keep normal traffic gated. Fresh installation uses the existing starting-cell
@@ -157,10 +157,10 @@ recovery points with the core version and configuration.
 ```sh
 python3 runtime.py validate catalog
 python3 -m unittest -v test_service_field test_wordpress
-# Opt-in real PHP 8.5/FPM, Nginx, WordPress and separate MariaDB:
-docker build -t angelcloud-wordpress-test:nginx tests/wordpress
+# Opt-in real PHP 8.5/FPM, lighttpd, WordPress and separate MariaDB:
+docker build -t angelcloud-wordpress-test:lighttpd tests/wordpress
 # Place the exact pinned archives from setup/000.sh in /tmp/angelcloud-wordpress-artifacts.
-ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:nginx python3 -m unittest -v test_wordpress
+ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:lighttpd python3 -m unittest -v test_wordpress
 ```
 
 Native tests cover setup without required environment variables, manual credentials,
@@ -178,14 +178,13 @@ never synthesize that cookie. If login reports blocked cookies while the public
 origin and cookie path are correct, verify the edge coalesces split request
 Cookie headers before forwarding to PHP. See [kproxy's protocol contract](../../../docs/kproxy.md#routing-and-protocols).
 
-Template smoke tests check the Nginx binary and package configuration files.
-The launcher runs `nginx -t` against its generated configuration before starting
-PHP-FPM and Nginx as UID 1000 in the jail.
+Template smoke tests check the lighttpd binary and package configuration files.
+The launcher runs `lighttpd -tt` against its generated configuration before starting
+PHP-FPM and lighttpd as UID 1000 in the jail.
 
 The service-field foundation requires base-15-1-r6 built and ready. Automatic
 `{url}` prefill additionally requires the updated backend, a rebuilt/restarted
 runner and the updated frontend before applying/building the WordPress runtime
 and redeploying it. The r6 base is unchanged; no new base revision is needed.
-This change has not been synced to production.
 
 Password integration reference: [upstream WP-CLI core installer escaping fix](https://github.com/wp-cli/core-command/pull/311).

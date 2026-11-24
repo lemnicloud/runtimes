@@ -6,11 +6,11 @@
     "base_packages": null,
     "compiled_default": false,
     "default_port": 8080,
-    "description": "WordPress on Nginx and PHP, with persistent plugins, themes and uploads. Connect a separate MariaDB service.",
+    "description": "WordPress on lighttpd and PHP, with persistent plugins, themes and uploads. Connect a separate MariaDB service.",
     "display_name": "WordPress",
     "enabled": true,
     "entrypoint": "/usr/local/bin/angelcloud-wordpress",
-    "env_reference": "https://wordpress.org/documentation/article/editing-wp-config-php/",
+    "env_reference": "https://angelcloud.lemniskett.moe/docs/applications/wordpress/#advanced-settings",
     "envs": {
       "WORDPRESS_SUB_PATH": "/",
       "WORDPRESS_TABLE_PREFIX": "wp_"
@@ -24,7 +24,7 @@
     "min_memory_mb": 0,
     "name": "wordpress",
     "packages": [
-      "nginx",
+      "lighttpd",
       "php85",
       "php85-extensions",
       "php85-bcmath",
@@ -69,8 +69,8 @@
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
       "/usr/local/sbin/php-fpm -v",
-      "/usr/local/sbin/nginx -v",
-      "test -r /usr/local/etc/nginx/mime.types && test -r /usr/local/etc/nginx/fastcgi_params",
+      "/usr/local/sbin/lighttpd -v",
+      "test -r /usr/local/etc/lighttpd/conf.d/mime.conf.sample && test -r /usr/local/lib/lighttpd/mod_magnet.so",
       "/usr/local/bin/php -r 'assert(extension_loaded(\"mysqli\")); assert(extension_loaded(\"posix\"));'",
       "/usr/local/bin/wp --info",
       "test -L /usr/local/share/wordpress/wp-content",
@@ -115,8 +115,13 @@
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/nginx.conf",
-      "path": "/usr/local/share/angelcloud/wordpress/nginx.conf",
+      "source": "rootfs/usr/local/share/angelcloud/wordpress/lighttpd.conf",
+      "path": "/usr/local/share/angelcloud/wordpress/lighttpd.conf",
+      "mode": "0644"
+    },
+    {
+      "source": "rootfs/usr/local/share/angelcloud/wordpress/routes.lua",
+      "path": "/usr/local/share/angelcloud/wordpress/routes.lua",
       "mode": "0644"
     },
     {
