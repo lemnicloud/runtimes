@@ -8,6 +8,8 @@ import tempfile
 import time
 import unittest
 
+from runtime_test_support import lua_sdk_path
+
 ROOT=Path(__file__).resolve().parent
 IMAGE=os.environ.get('ANGELCLOUD_MARIADB_TABLES_IMAGE')
 PASSWORD="test-only '\" \\ $() unicode界12!"
@@ -23,7 +25,14 @@ class MariaDBTablesTest(unittest.TestCase):
             (root/name).write_text(data)
         cls.container=subprocess.check_output(['docker','run','-d','--rm','--entrypoint','sleep','--tmpfs','/srv/data:uid=1000,gid=1000,mode=0700','--tmpfs','/tmp:mode=1777','-v',f'{ROOT}:/angel-src:ro','-v',f'{root}:/angel-tests:ro',IMAGE,'infinity'],text=True).strip()
         cls.addClassCleanup(subprocess.run,['docker','rm','-f',cls.container],capture_output=True)
-        cls.run_cmd(['sh','-c','mkdir -p /usr/local/share/angelcloud /usr/local/libexec; ln -sfn /angel-src/catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua /usr/local/share/angelcloud/lua; ln -sfn /angel-src/catalog/mariadb/rootfs/usr/local/share/angelcloud/mariadb /usr/local/share/angelcloud/mariadb; ln -sfn /usr/bin/mariadb /usr/local/bin/mariadb; ln -sfn /usr/bin/openssl /usr/local/bin/openssl'],root=True)
+        sdk = f"/angel-src/{lua_sdk_path('mariadb').relative_to(ROOT)}"
+        cls.run_cmd(['sh', '-ec', '''
+mkdir -p /usr/local/share/angelcloud /usr/local/libexec
+ln -sfn "$1" /usr/local/share/angelcloud/lua
+ln -sfn /angel-src/catalog/mariadb/rootfs/usr/local/share/angelcloud/mariadb /usr/local/share/angelcloud/mariadb
+ln -sfn /usr/bin/mariadb /usr/local/bin/mariadb
+ln -sfn /usr/bin/openssl /usr/local/bin/openssl
+''', 'setup', sdk], root=True)
         cls.run_cmd(['lua5.4','-e','require("posix.unistd")'])
         subprocess.run(['docker','exec','-d','-u','1000',cls.container,'sh','-c','exec sh /angel-tests/start.sh >/tmp/service.log 2>&1'],check=True,capture_output=True)
         for _ in range(100):

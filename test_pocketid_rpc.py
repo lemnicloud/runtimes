@@ -6,15 +6,16 @@ import shutil
 import subprocess
 import unittest
 
+from runtime_test_support import lua_sdk_path
+
 ROOT=Path(__file__).parent
 TREE=ROOT/'catalog/pocketid'
 DESC=TREE/'rootfs/usr/local/share/angelcloud/pocketid/descriptor.json'
 SCRIPT=TREE/'rootfs/usr/local/libexec/angelcloud-svc-rpc'
-LIB=ROOT/'catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua'
+LIB = lua_sdk_path('pocketid')
 class PocketIDMessageTest(unittest.TestCase):
     def test_manifest(self):
         manifest=json.loads((TREE/'runtime.json').read_text())
-        self.assertEqual(manifest['runtime']['parent'],'base-15-1-r5')
         self.assertEqual(manifest['runtime']['rpc'],'/usr/local/libexec/angelcloud-svc-rpc')
         files={f['path']:f for f in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'],'0755')

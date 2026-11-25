@@ -1,12 +1,14 @@
-"""r6 service scalar contract; custom and discovered endpoints share a scalar contract."""
+"""Validate the service field with discovered and custom database endpoints."""
 import json
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
-ROOT=Path(__file__).parent
-LIB=ROOT/'catalog/base-15-1-r6/rootfs/usr/local/share/angelcloud/lua'
+
+from runtime_test_support import lua_sdk_path
+
+LIB = lua_sdk_path('wordpress')
 
 @unittest.skipUnless(shutil.which('lua'),'Lua unavailable')
 class ServiceFieldTest(unittest.TestCase):

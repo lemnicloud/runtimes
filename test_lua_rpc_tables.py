@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 import unittest
 
+from runtime_test_support import lua_sdk_path
+
 ROOT = Path(__file__).parent
-LIB = ROOT / 'catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua'
+LIB = lua_sdk_path('postgresql')
 DESC = ROOT / 'catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
 
 @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')

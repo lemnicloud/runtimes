@@ -10,9 +10,11 @@ import tempfile
 import time
 import unittest
 
+from runtime_test_support import lua_sdk_path
+
 ROOT = Path(__file__).parent
 TREE = ROOT / 'catalog/postgresql'
-LIB = ROOT / 'catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua'
+LIB = lua_sdk_path('postgresql')
 SCRIPT = TREE / 'rootfs/usr/local/libexec/angelcloud-svc-rpc'
 DESC = TREE / 'rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
 
@@ -20,7 +22,6 @@ DESC = TREE / 'rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
 class PostgreSQLManifestTest(unittest.TestCase):
     def test_setup_descriptor_and_manifest(self):
         manifest = json.loads((TREE / 'runtime.json').read_text())
-        self.assertEqual(manifest['runtime']['parent'], 'base-15-1-r5')
         self.assertIsNone(manifest['runtime']['required_envs'])
         self.assertTrue(any('rpc.read_table' in test and '.capture' in test for test in manifest['runtime']['smoke_tests']))
         create = json.loads(DESC.read_text())['operations']['user.create']

@@ -14,8 +14,11 @@ import io
 import zipfile
 import urllib.parse
 
+from runtime_test_support import lua_sdk_path
+
 ROOT=Path(__file__).resolve().parent
 TREE=ROOT/'catalog/wordpress'
+LUA_SDK = lua_sdk_path('wordpress')
 IMAGE=os.environ.get('ANGELCLOUD_WORDPRESS_IMAGE')
 ARTIFACTS=Path(os.environ.get('ANGELCLOUD_WORDPRESS_ARTIFACTS','/tmp/angelcloud-wordpress-artifacts'))
 PASSWORD="test-only '\" \\ $() admin12!"
@@ -29,7 +32,6 @@ class WordPressManifestTest(unittest.TestCase):
         self.assertEqual(lighttpd['runtime']['packages'], wp['runtime']['packages'])
         self.assertEqual(set(wp['runtime']['packages']), (set(php['runtime']['packages']) - {'apache24'}) | {'lighttpd'})
         self.assertFalse(any('server' in package and ('mariadb' in package or 'mysql' in package) for package in wp['runtime']['packages']))
-        self.assertEqual(wp['runtime']['parent'],'base-15-1-r6')
         self.assertEqual(wp['runtime']['required_mount_path'],'wp-content')
         self.assertIsNone(wp['runtime']['required_envs'])
         self.assertEqual(wp['runtime']['envs']['WORDPRESS_SUB_PATH'],'/')
@@ -139,7 +141,19 @@ class WordPressLifecycleTest(unittest.TestCase):
         for key,value in env.items():args+=['-e',key+'='+value]
         cls.container=subprocess.check_output(args+[IMAGE,'infinity'],text=True).strip()
         cls.addClassCleanup(subprocess.run,['docker','rm','-f',cls.container],capture_output=True)
-        cls.exec_cmd(['sh','-c',"mkdir -p /usr/local/share/angelcloud /usr/local/share/wordpress-seed /usr/local/libexec; ln -s /angel-src/catalog/base-15-1-r6/rootfs/usr/local/share/angelcloud/lua /usr/local/share/angelcloud/lua; ln -s /angel-src/catalog/wordpress/rootfs/usr/local/share/angelcloud/wordpress /usr/local/share/angelcloud/wordpress; tar -xzf /angel-artifacts/wordpress-7.1.5.tar.gz -C /usr/local/share; mv /usr/local/share/wordpress/wp-content /usr/local/share/wordpress-seed/; ln -s /srv/wp-content /usr/local/share/wordpress/wp-content; cp /angel-src/catalog/wordpress/rootfs/usr/local/share/angelcloud/wordpress/wp-config.php /usr/local/share/wordpress/wp-config.php; ln -s /angel-artifacts/wp-cli-2.12.0.phar /usr/local/libexec/wp-cli.phar; ln -s /angel-src/catalog/wordpress/rootfs/usr/local/libexec/angelcloud-wordpress-rpc.php /usr/local/libexec/angelcloud-wordpress-rpc.php; chmod 755 /usr/local/share/wordpress"],root=True,timeout=40)
+        sdk = f"/angel-src/{LUA_SDK.relative_to(ROOT)}"
+        cls.exec_cmd(['sh', '-ec', '''
+mkdir -p /usr/local/share/angelcloud /usr/local/share/wordpress-seed /usr/local/libexec
+ln -s "$1" /usr/local/share/angelcloud/lua
+ln -s /angel-src/catalog/wordpress/rootfs/usr/local/share/angelcloud/wordpress /usr/local/share/angelcloud/wordpress
+tar -xzf /angel-artifacts/wordpress-7.1.5.tar.gz -C /usr/local/share
+mv /usr/local/share/wordpress/wp-content /usr/local/share/wordpress-seed/
+ln -s /srv/wp-content /usr/local/share/wordpress/wp-content
+cp /angel-src/catalog/wordpress/rootfs/usr/local/share/angelcloud/wordpress/wp-config.php /usr/local/share/wordpress/wp-config.php
+ln -s /angel-artifacts/wp-cli-2.12.0.phar /usr/local/libexec/wp-cli.phar
+ln -s /angel-src/catalog/wordpress/rootfs/usr/local/libexec/angelcloud-wordpress-rpc.php /usr/local/libexec/angelcloud-wordpress-rpc.php
+chmod 755 /usr/local/share/wordpress
+''', 'setup', sdk], root=True, timeout=40)
         cls.exec_cmd(['lua5.4','-e','require("posix.unistd")'])
         cls.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','prepare'])
 

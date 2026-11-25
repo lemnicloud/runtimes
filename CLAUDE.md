@@ -67,8 +67,8 @@ Read [RPC authoring and jail constraints](RPC.md) before adding or changing an
 adapter. The full backend/frontend contract is in
 [Service operations](../docs/service-operations.md).
 
-- Existing children use `base-15-1-r5`; WordPress and new service-field adapters
-  use `base-15-1-r6`. Keep deployed base revisions intact. `runtime.rpc` points to its interpreted Lua
+- Runtime tests load the Lua SDK from the parent declared in the runtime manifest.
+  Keep deployed base revisions intact. `runtime.rpc` points to its interpreted Lua
   executable, normally `/usr/local/libexec/angelcloud-svc-rpc`, mode `0755`.
   Register the executable, descriptor and helper modules in `runtime.json.files`.
 - Shared modules live under `/usr/local/share/angelcloud/lua`. The entrypoint
@@ -100,8 +100,8 @@ adapter. The full backend/frontend contract is in
   runtime-name filter. Backend checks enforce the same namespace/private network;
   selection neither retrieves credentials nor calls another service. Required-env
   metadata can use the same selector for permanent connection configuration.
-- WordPress uses lighttpd with the PHP extensions from php-8-apache. Keep
-  permalink routing, HTTP hardening and the database gate in its Lua request handler.
+- WordPress uses lighttpd and shares the PHP extension list with both standalone
+  PHP runtimes. Keep permalink routing, HTTP hardening and the database gate in its Lua request handler.
   Core/config are read-only; the wp-content volume intentionally holds interpreted
   PHP plugins/themes plus uploads. Keep native executables and RPC helpers in
   the image. Never install a MariaDB server in the WordPress image.

@@ -10,9 +10,11 @@ import tempfile
 import time
 import unittest
 
+from runtime_test_support import lua_sdk_path
+
 ROOT = Path(__file__).parent
 TREE = ROOT / 'catalog/mariadb'
-LIB = ROOT / 'catalog/base-15-1-r5/rootfs/usr/local/share/angelcloud/lua'
+LIB = lua_sdk_path('mariadb')
 SCRIPT = TREE / 'rootfs/usr/local/libexec/angelcloud-svc-rpc'
 HELPER = TREE / 'rootfs/usr/local/libexec/angelcloud-mariadb-password'
 DESC = TREE / 'rootfs/usr/local/share/angelcloud/mariadb/descriptor.json'
@@ -25,7 +27,6 @@ def native_hash(password):
 class MariaDBManifestTest(unittest.TestCase):
     def test_password_only_descriptor_and_runtime(self):
         manifest = json.loads((TREE / 'runtime.json').read_text())
-        self.assertEqual(manifest['runtime']['parent'], 'base-15-1-r5')
         self.assertIsNone(manifest['runtime']['required_envs'])
         self.assertIn('openssl', manifest['runtime']['packages'])
         self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
