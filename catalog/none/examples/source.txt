@@ -1,6 +1,6 @@
 #!/bin/sh
 
 while true; do
-    echo "Hello from angelcloud!"
+    echo "Hello from angelbase!"
     sleep 600
 done

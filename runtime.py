@@ -428,7 +428,7 @@ def main():
     parser.add_argument('directory', type=Path, help='catalog or single runtime directory; pull uses a new export destination')
     parser.add_argument('base', nargs='?', help='target base name, required for rebase')
     parser.add_argument('--dry-run', action='store_true', help='preview local rebase changes without writing')
-    parser.add_argument('--url', default='https://angelcloud.lemniskett.moe')
+    parser.add_argument('--url', default='https://angelbase.lemniskett.moe')
     parser.add_argument('--email', default='syahrial@lemniskett.moe',
                         help='superuser email (default: %(default)s)')
     parser.add_argument('--password-file', help='password file (default: ../passwd relative to the working directory, if present; otherwise prompt)')
