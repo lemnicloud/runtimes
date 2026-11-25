@@ -6,12 +6,13 @@
     "base_packages": null,
     "compiled_default": false,
     "default_port": 0,
-    "description": "A popular general-purpose scripting language that powers everything from your blog to the most popular websites in the world.",
+    "description": "PHP runtime with Apache2 webserver for dynamic configuration support via htaccess.",
     "display_name": "PHP (Apache)",
     "enabled": true,
     "entrypoint": "",
-    "env_reference": "",
+    "env_reference": "https://angelcloud.lemniskett.moe/docs/runtimes/php-8/#port-and-environment",
     "envs": null,
+    "example_build_script": "",
     "example_build_script_prefill": false,
     "example_entrypoint": "angelcloud-php-apache /srv",
     "example_entrypoint_editor": "angelcloud-php-apache /srv",
@@ -77,8 +78,7 @@
   ],
   "setup_commands": null,
   "text": {
-    "example_source_code": "examples/source.txt",
-    "example_build_script": "examples/build.sh"
+    "example_source_code": "examples/source.txt"
   },
   "icon": "icon.webp"
 }
