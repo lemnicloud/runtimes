@@ -51,7 +51,7 @@ The script writes only there:
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | required | the port Apache listens on |
-| `PHP_FPM_PM_CONTROL` | `dynamic` | `static`, `ondemand`, or `dynamic` |
+| `PHP_FPM_PM_CONTROL` | `ondemand` | `static`, `ondemand`, or `dynamic` |
 | `PHP_FPM_PM_MAX_CHILDREN` | `5` | `pm.max_children` |
 | `PHP_FPM_PM_START_SERVERS` | `2` | `pm.start_servers` (dynamic only) |
 | `PHP_FPM_PM_MIN_SPARE_SERVERS` | `2` | `pm.min_spare_servers` (dynamic only) |

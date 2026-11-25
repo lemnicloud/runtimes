@@ -75,7 +75,7 @@ mkfifo "$WORKDIR/php-fpm.log"
 run_user=$(id -un)
 run_group=$(id -gn)
 
-pm=${PHP_FPM_PM_CONTROL:-dynamic}
+pm=${PHP_FPM_PM_CONTROL:-ondemand}
 case $pm in
 static | ondemand | dynamic) ;;
 *) die "PHP_FPM_PM_CONTROL must be static, ondemand or dynamic: $pm" ;;

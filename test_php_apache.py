@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 LAUNCHER = Path(__file__).parent / 'catalog/php-8-apache/rootfs/usr/local/bin/angelcloud-php-apache'
+LIGHTTPD_LAUNCHER = Path(__file__).parent / 'catalog/php-8/rootfs/usr/local/bin/angelcloud-php-lighttpd'
 
 
 class PHPApacheTest(unittest.TestCase):
@@ -27,26 +28,37 @@ class PHPApacheTest(unittest.TestCase):
                        ANGEL_PHP_WORKDIR=str(root / 'work'), ANGEL_APACHE_MODDIR=str(modules),
                        TEST_FPM_ARGS=str(args))
             env.update(overrides)
-            result = subprocess.run(['/bin/sh', str(LAUNCHER), str(root)], env=env,
+            result = subprocess.run(['/bin/sh', str(self.launcher), str(root)], env=env,
                                     capture_output=True, text=True, timeout=10)
-            return result, args.read_text().splitlines() if args.exists() else []
+            config = root / 'work/php-fpm.conf'
+            return result, args.read_text().splitlines() if args.exists() else [], (
+                config.read_text().splitlines() if config.exists() else [])
+
+    launcher = LAUNCHER
 
     def test_enabled_with_120_seconds_by_default(self):
-        result, args = self.launch({})
+        result, args, config = self.launch({})
         self.assertIn('opcache.enable=1', args)
         self.assertIn('opcache.validate_timestamps=1', args)
         self.assertIn('opcache.revalidate_freq=120', args)
+        self.assertIn('pm = ondemand', config)
+        self.assertIn('pm.process_idle_timeout = 10s', config)
+        self.assertNotIn('pm.start_servers = 2', config)
         # The stub intentionally stops before serving requests.
         self.assertIn('PHP-FPM stopped', result.stderr)
 
     def test_environment_overrides_and_zero_interval(self):
-        _, args = self.launch({'PHP_OPCACHE_ENABLE': '0',
-                               'PHP_OPCACHE_VALIDATE_TIMESTAMPS': '0',
-                               'PHP_OPCACHE_REVALIDATE_FREQ': '0'})
+        _, args, config = self.launch({'PHP_OPCACHE_ENABLE': '0',
+                                       'PHP_OPCACHE_VALIDATE_TIMESTAMPS': '0',
+                                       'PHP_OPCACHE_REVALIDATE_FREQ': '0',
+                                       'PHP_FPM_PM_CONTROL': 'dynamic'})
         self.assertIn('opcache.enable=0', args)
         self.assertIn('opcache.validate_timestamps=0', args)
         self.assertIn('opcache.revalidate_freq=0', args)
-        _, args = self.launch({'PHP_OPCACHE_REVALIDATE_FREQ': '45'})
+        self.assertIn('pm = dynamic', config)
+        self.assertIn('pm.start_servers = 2', config)
+        self.assertNotIn('pm.process_idle_timeout = 10s', config)
+        _, args, _ = self.launch({'PHP_OPCACHE_REVALIDATE_FREQ': '45'})
         self.assertIn('opcache.revalidate_freq=45', args)
 
     def test_bad_settings_fail_before_fpm_starts(self):
@@ -56,10 +68,17 @@ class PHPApacheTest(unittest.TestCase):
                            ('PHP_OPCACHE_REVALIDATE_FREQ', '1.5'),
                            ('PHP_OPCACHE_REVALIDATE_FREQ', '120\nopcache.enable=0')]:
             with self.subTest(key=key, value=value):
-                result, args = self.launch({key: value})
+                result, args, _ = self.launch({key: value})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(key, result.stderr)
                 self.assertEqual(args, [])
+
+
+class PHPLighttpdTest(PHPApacheTest):
+    launcher = LIGHTTPD_LAUNCHER
+
+    def launch(self, overrides):
+        return super().launch({'ANGEL_LIGHTTPD': '/usr/bin/true', **overrides})
 
 
 if __name__ == '__main__':

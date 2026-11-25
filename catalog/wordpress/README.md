@@ -2,9 +2,9 @@
 
 WordPress 7.1.5 on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
 lighttpd serves static files and passes PHP requests to a private PHP-FPM socket.
-The runtime uses the same PHP extensions, PHP-FPM environment settings and
-120-second default OPcache timestamp-check interval as
-[php-8-apache](../php-8-apache/README.md).
+The runtime uses the same PHP extensions, PHP-FPM environment settings,
+default `ondemand` worker mode, and 120-second OPcache timestamp-check interval as
+[PHP (lighttpd)](../php-8/README.md) and [PHP (Apache)](../php-8-apache/README.md).
 
 **There is no MariaDB/MySQL server in this image.** Connect a separate private
 MariaDB service. Both applications and their RPCs run as UID 1000 in separate jails.

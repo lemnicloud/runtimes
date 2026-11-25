@@ -24,7 +24,9 @@ DB_PASSWORD='test-only database12!'
 class WordPressManifestTest(unittest.TestCase):
     def test_lighttpd_php_packages_and_isolated_database(self):
         php=json.loads((ROOT/'catalog/php-8-apache/runtime.json').read_text())
+        lighttpd=json.loads((ROOT/'catalog/php-8/runtime.json').read_text())
         wp=json.loads((TREE/'runtime.json').read_text())
+        self.assertEqual(lighttpd['runtime']['packages'], wp['runtime']['packages'])
         self.assertEqual(set(wp['runtime']['packages']), (set(php['runtime']['packages']) - {'apache24'}) | {'lighttpd'})
         self.assertFalse(any('server' in package and ('mariadb' in package or 'mysql' in package) for package in wp['runtime']['packages']))
         self.assertEqual(wp['runtime']['parent'],'base-15-1-r6')

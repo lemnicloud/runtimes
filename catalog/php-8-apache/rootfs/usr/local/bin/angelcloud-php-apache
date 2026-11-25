@@ -97,7 +97,7 @@ rm -f "$WORKDIR/php-fpm.log" "$WORKDIR/apache-error.log"
 mkfifo "$WORKDIR/php-fpm.log" || die "cannot create the PHP-FPM log fifo"
 mkfifo "$WORKDIR/apache-error.log" || die "cannot create the Apache log fifo"
 
-pm=${PHP_FPM_PM_CONTROL:-dynamic}
+pm=${PHP_FPM_PM_CONTROL:-ondemand}
 case $pm in
 static | ondemand | dynamic) ;;
 *) die "PHP_FPM_PM_CONTROL must be static, ondemand or dynamic: $pm" ;;

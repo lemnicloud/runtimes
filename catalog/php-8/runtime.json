@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": false,
+    "base_packages": null,
+    "compiled_default": false,
+    "default_port": 0,
+    "description": "PHP 8.5 with PHP-FPM and the lighttpd web server.",
+    "display_name": "PHP (lighttpd)",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "https://angelcloud.lemniskett.moe/docs/runtimes/php-8/#port-and-environment",
+    "envs": null,
+    "example_build_script_prefill": false,
+    "example_entrypoint": "angelcloud-php-lighttpd /srv",
+    "example_entrypoint_editor": "angelcloud-php-lighttpd /srv",
+    "example_source_filename": "index.php",
+    "freebsd_release": "",
+    "min_cpu": 0,
+    "min_memory_mb": 0,
+    "name": "php-8",
+    "packages": [
+      "lighttpd",
+      "php85",
+      "php85-extensions",
+      "php85-bcmath",
+      "php85-curl",
+      "php85-exif",
+      "php85-fileinfo",
+      "php85-ftp",
+      "php85-gd",
+      "php85-gmp",
+      "php85-intl",
+      "php85-mbstring",
+      "php85-mysqli",
+      "php85-pcntl",
+      "php85-pdo_mysql",
+      "php85-pdo_pgsql",
+      "php85-pecl-APCu",
+      "php85-pecl-imagick",
+      "php85-pgsql",
+      "php85-redis",
+      "php85-soap",
+      "php85-sockets",
+      "php85-sodium",
+      "php85-zip",
+      "php85-zlib",
+      "php85-bz2",
+      "php85-posix"
+    ],
+    "parent": "base-15-1-r6",
+    "pools": [
+      "x"
+    ],
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": "",
+    "requirements": null,
+    "service_user": "www-data",
+    "shell": "/usr/local/bin/angelcloud-shell",
+    "smoke_tests": [
+      "/usr/local/sbin/php-fpm -v",
+      "/usr/local/sbin/lighttpd -v",
+      "test -r /usr/local/etc/lighttpd/conf.d/mime.conf.sample",
+      "/usr/local/bin/php -r 'exit(extension_loaded(\"posix\") ? 0 : 1);'"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": ""
+  },
+  "files": [
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelcloud-php-lighttpd",
+      "source": "rootfs/usr/local/bin/angelcloud-php-lighttpd"
+    }
+  ],
+  "setup_commands": null,
+  "text": {
+    "example_source_code": "examples/source.txt"
+  },
+  "icon": "icon.webp"
+}

@@ -7,7 +7,7 @@
     "compiled_default": false,
     "default_port": 0,
     "description": "A popular general-purpose scripting language that powers everything from your blog to the most popular websites in the world.",
-    "display_name": "PHP",
+    "display_name": "PHP (Apache)",
     "enabled": true,
     "entrypoint": "",
     "env_reference": "",
@@ -17,8 +17,8 @@
     "example_entrypoint_editor": "angelcloud-php-apache /srv",
     "example_source_filename": "index.php",
     "freebsd_release": "",
-    "min_cpu": 0,
-    "min_memory_mb": 0,
+    "min_cpu": 0.5,
+    "min_memory_mb": 512,
     "name": "php-8-apache",
     "packages": [
       "apache24",
@@ -60,7 +60,8 @@
     "service_user": "www-data",
     "shell": "/usr/local/bin/angelcloud-shell",
     "smoke_tests": [
-      "php-fpm -v"
+      "/usr/local/sbin/php-fpm -v",
+      "/usr/local/bin/php -r 'exit(extension_loaded(\"posix\") ? 0 : 1);'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
