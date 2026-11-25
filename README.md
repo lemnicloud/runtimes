@@ -177,8 +177,8 @@ protected roles, dependencies/active sessions, the matching-database option,
 failure cleanup and bounded capture. Statement logs must not contain plaintext
 passwords. FreeBSD package/jail checks still need the actual target runner.
 
-r7 copies r6 and makes `process.run` ignore SIGPIPE while it writes stdin. r6 added
-service-field SDK validation. Build the selected base ready before applying/building its children. Older local base definitions have been removed; apply retains
+r7 is the only local base. It includes service-field SDK validation, and `process.run`
+ignores SIGPIPE while it writes stdin. Build the selected base ready before applying/building its children. Older local base definitions have been removed; apply retains
 remote runtimes absent locally, so existing deployed records/snapshots remain untouched.
 
 ## MariaDB Actions tables
