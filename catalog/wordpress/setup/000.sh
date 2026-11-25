@@ -7,7 +7,8 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 # origin, so it only catches corruption.
 fetch -q -o "$work/wordpress.tar.gz" https://wordpress.org/latest.tar.gz
 fetch -q -o "$work/wordpress.tar.gz.sha1" https://wordpress.org/latest.tar.gz.sha1
-read -r expected _ < "$work/wordpress.tar.gz.sha1" || expected=
+# The file has no trailing newline, so read would fail; take the first field.
+expected=$(awk '{print $1; exit}' "$work/wordpress.tar.gz.sha1")
 case $expected in
 *[!0-9a-f]*|'') echo "wordpress: unexpected checksum: ${expected:-empty}" >&2; exit 1 ;;
 esac
