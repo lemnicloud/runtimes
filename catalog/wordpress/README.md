@@ -1,6 +1,6 @@
 # WordPress
 
-WordPress 7.1.5 on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
+The latest WordPress release on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
 lighttpd serves static files and passes PHP requests to a private PHP-FPM socket.
 The runtime uses the same PHP extensions, PHP-FPM environment settings,
 default `ondemand` worker mode, and 120-second OPcache timestamp-check interval as
@@ -159,7 +159,7 @@ python3 runtime.py validate catalog
 python3 -m unittest -v test_service_field test_wordpress
 # Opt-in real PHP 8.5/FPM, lighttpd, WordPress and separate MariaDB:
 docker build -t angelcloud-wordpress-test:lighttpd tests/wordpress
-# Place the exact pinned archives from setup/000.sh in /tmp/angelcloud-wordpress-artifacts.
+# Place wordpress-7.1.5.tar.gz and wp-cli-2.12.0.phar (the test fixtures) in /tmp/angelcloud-wordpress-artifacts.
 ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:lighttpd python3 -m unittest -v test_wordpress
 ```
 
