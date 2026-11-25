@@ -101,6 +101,19 @@ case $opcache_validate_timestamps in
 *) die "PHP_OPCACHE_VALIDATE_TIMESTAMPS must be 0 or 1" ;;
 esac
 opcache_revalidate_freq=$(number PHP_OPCACHE_REVALIDATE_FREQ "${PHP_OPCACHE_REVALIDATE_FREQ:-120}")
+# One limit for the request body, PHP uploads and PHP POST data. M or G suffix;
+# a bare number is megabytes.
+upload_size=${WORDPRESS_MAX_UPLOAD_SIZE:-64M}
+upload_mb=${upload_size%[MmGg]}
+case $upload_mb in
+'' | 0* | *[!0-9]*) die "WORDPRESS_MAX_UPLOAD_SIZE must look like 64M or 1G: $upload_size" ;;
+esac
+[ "${#upload_mb}" -le 5 ] || die "WORDPRESS_MAX_UPLOAD_SIZE must be at most 4G: $upload_size"
+case ${upload_size#"$upload_mb"} in
+'' | M | m) ;;
+G | g) upload_mb=$((upload_mb * 1024)) ;;
+esac
+[ "$upload_mb" -le 4096 ] || die "WORDPRESS_MAX_UPLOAD_SIZE must be at most 4G: $upload_size"
 session_path=${PHP_SESSION_SAVE_PATH:-$WORKDIR/sessions}
 upload_path=${PHP_UPLOAD_TMP_DIR:-$WORKDIR/uploads}
 mkdir -p "$session_path" "$upload_path" || die "cannot create the PHP session and upload directories"
@@ -141,6 +154,8 @@ mkdir -p "$session_path" "$upload_path" || die "cannot create the PHP session an
 	echo "php_admin_value[error_log] = php://stdout"
 	echo "php_admin_value[session.save_path] = $session_path"
 	echo "php_admin_value[upload_tmp_dir] = $upload_path"
+	echo "php_admin_value[upload_max_filesize] = ${upload_mb}M"
+	echo "php_admin_value[post_max_size] = ${upload_mb}M"
 } >"$WORKDIR/php-fpm.conf"
 
 lighttpd_pid=""
@@ -161,6 +176,7 @@ fi
 
 assets=/usr/local/share/angelcloud/wordpress
 sed -e "s|@WP_ROOT@|$docroot|g" -e "s|@WP_PORT@|$port|g" \
+	-e "s|@WP_MAX_REQUEST_KB@|$((upload_mb * 1024))|g" \
 	"$assets/lighttpd.conf" >"$WORKDIR/lighttpd.conf"
 # The helper restricts the prefix to slash-separated letters, digits, _ and -.
 sed "s|@WP_PREFIX@|$prefix|g" "$assets/routes.lua" >"$WORKDIR/routes.lua"

@@ -1,6 +1,6 @@
 # WordPress
 
-The latest WordPress release on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r6.
+The latest WordPress release on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r7.
 lighttpd serves static files and passes PHP requests to a private PHP-FPM socket.
 The runtime uses the same PHP extensions, PHP-FPM environment settings,
 default `ondemand` worker mode, and 120-second OPcache timestamp-check interval as
@@ -93,6 +93,11 @@ The public address fields still store the HTTPS origin. The runtime appends the
 validated subpath to both WordPress URLs and includes it in the dashboard link.
 Changing the subpath may require updating absolute URLs stored in site content.
 
+`WORDPRESS_MAX_UPLOAD_SIZE` (default `64M`, `M` or `G` suffix, at most `4G`) sets
+lighttpd `server.max-request-size` and PHP `upload_max_filesize` and
+`post_max_size` together. lighttpd streams request bodies to PHP-FPM
+(`server.stream-request-body = 2`) instead of buffering them first.
+
 The public site address belongs to **Site settings**, alongside the title and
 tagline. The install form collects it initially with a `{url}` default; later
 Site settings reads and updates the saved address without asking for MariaDB
@@ -182,9 +187,9 @@ Template smoke tests check the lighttpd binary and package configuration files.
 The launcher runs `lighttpd -tt` against its generated configuration before starting
 PHP-FPM and lighttpd as UID 1000 in the jail.
 
-The service-field foundation requires base-15-1-r6 built and ready. Automatic
+The service-field foundation requires base-15-1-r7 built and ready. Automatic
 `{url}` prefill additionally requires the updated backend, a rebuilt/restarted
 runner and the updated frontend before applying/building the WordPress runtime
-and redeploying it. The r6 base is unchanged; no new base revision is needed.
+and redeploying it. No other base change is needed.
 
 Password integration reference: [upstream WP-CLI core installer escaping fix](https://github.com/wp-cli/core-command/pull/311).

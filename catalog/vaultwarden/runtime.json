@@ -26,10 +26,8 @@
     "min_cpu": 0,
     "min_memory_mb": 0,
     "name": "vaultwarden",
-    "packages": [
-      "postgresql18-client"
-    ],
-    "parent": "base-15-1-r6",
+    "packages": null,
+    "parent": "base-15-1-r7",
     "pools": [
       "x"
     ],

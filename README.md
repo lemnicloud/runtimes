@@ -49,8 +49,8 @@ python3 runtime.py pull /tmp/angelcloud-runtime-refresh
 Repoint every non-base runtime in a local catalog to an enabled local base:
 
 ```sh
-python3 runtime.py rebase catalog base-15-1-r6 --dry-run
-python3 runtime.py rebase catalog base-15-1-r6
+python3 runtime.py rebase catalog base-15-1-r7 --dry-run
+python3 runtime.py rebase catalog base-15-1-r7
 ```
 
 `rebase` updates only `runtime.parent` in non-base manifests, including disabled
@@ -94,14 +94,14 @@ Operational state (`runtime_versions`, hashes, build status, snapshots, record I
 and timestamps) stays in the database. See
 [the design notes](../docs/runtime-versioning.md) for the boundary and verification.
 
-## Lua management operations and r5
+## Lua management operations and the base
 
-`catalog/base-15-1-r5` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-Existing runtime definitions use r5; WordPress uses the service-aware r6 base. PocketBase, Pocket ID, PostgreSQL and MariaDB declare
+`catalog/base-15-1-r7` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
+Every child runtime uses r7. PocketBase, Pocket ID, PostgreSQL and MariaDB declare
 `runtime.rpc`; other applications can opt in as needed. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
-changes. Apply r5 first, wait for it to build, then apply the child application and deploy a
+changes. Apply r7 first, wait for it to build, then apply the child application and deploy a
 new service release. The detailed [rollout and authoring guide](../docs/service-operations.md)
 covers UID 1000 execution, the protocol, UI behavior and activity logging.
 For adapter development in this repository, read [RPC authoring and jail
@@ -140,12 +140,12 @@ setup timeline; it does not assert that account setup completed in Pocket ID.
 This message has no fields or invoke handler and creates no RPC execution record.
 
 Deploy the message-capable backend, rebuilt runner and frontend first, then
-apply/build `catalog/pocketid` and redeploy. The existing r5 base is sufficient.
+apply/build `catalog/pocketid` and redeploy. The existing r7 base is sufficient.
 See [RPC.md](RPC.md#message-operations-and-application-setup-links) for authoring.
 
-## PostgreSQL Actions tables and r5
+## PostgreSQL Actions tables
 
-`base-15-1-r5` provides read-only table reads, contextual row
+`base-15-1-r7` provides read-only table reads, contextual row
 operations, strict duplicate-key checks and bounded process capture. PostgreSQL
 shows Database users in Actions, with Create user in the header and Change
 password/Delete user on eligible rows. User creation includes a **Create matching
@@ -158,9 +158,9 @@ system/template databases and active connections. See the
 [database management guide](catalog/postgresql/README.md#database-management).
 
 Deploy the table-capable backend **and rebuilt runner**, then frontend. Apply
-`catalog/base-15-1-r5 --write`, wait for the base to build ready, apply
+`catalog/base-15-1-r7 --write`, wait for the base to build ready, apply
 `catalog/postgresql --write`, wait for the child build, and redeploy services.
-The `hidden` operation flag requires r5; applying files alone does not update existing cells.
+The `hidden` operation flag requires the base SDK; applying files alone does not update existing cells.
 PocketBase keeps its standalone setup action. MariaDB also uses the existing
 table contract; see below.
 
@@ -177,8 +177,8 @@ protected roles, dependencies/active sessions, the matching-database option,
 failure cleanup and bounded capture. Statement logs must not contain plaintext
 passwords. FreeBSD package/jail checks still need the actual target runner.
 
-r5 remains available for existing children; r6 adds service-field SDK validation
-for WordPress. Build the selected base ready before applying/building its children. Older local base definitions have been removed; apply retains
+r7 copies r6 and makes `process.run` ignore SIGPIPE while it writes stdin. r6 added
+service-field SDK validation. Build the selected base ready before applying/building its children. Older local base definitions have been removed; apply retains
 remote runtimes absent locally, so existing deployed records/snapshots remain untouched.
 
 ## MariaDB Actions tables
@@ -191,7 +191,7 @@ the requested literal database. User deletion retains database data; database
 deletion retains accounts. Existing unmarked objects are listed read-only.
 
 Only apply/build `catalog/mariadb --write` and redeploy to install this addition;
-the table-capable backend, runner, frontend and r5 need no changes. See the
+the table-capable backend, runner, frontend and r7 need no changes. See the
 [MariaDB guide](catalog/mariadb/README.md#users-and-databases) for identity markers,
 partial-failure behavior and native MariaDB 11.8 table tests.
 
@@ -209,6 +209,5 @@ a users table and a manual no-field database-upgrade action. Plugin/theme update
 and deployment rollback retain their existing behavior. Full native PHP 8.5/FPM,
 lighttpd, WordPress and MariaDB checks are documented in the runtime guide.
 
-Deploy backend, **rebuild/restart runner**, then frontend. Apply/build r6 ready,
-then apply/build WordPress and deploy. Existing PHP/MariaDB/r5 definitions remain
-unchanged. No production sync is performed by local implementation/tests.
+Deploy backend, **rebuild/restart runner**, then frontend. Apply/build r7 ready,
+then apply/build WordPress and deploy. No production sync is performed by local implementation/tests.

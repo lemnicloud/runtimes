@@ -1,6 +1,6 @@
 # mariadb
 
-MariaDB 11.8 uses `base-15-1-r5` and runs as the service account (UID 1000).
+MariaDB 11.8 uses `base-15-1-r7` and runs as the service account (UID 1000).
 Mount a volume at `/srv/data`. `MARIADB_DATADIR` defaults to `/srv/data/mysql`
 and must stay under `/srv/data`, without `..` in the path.
 
@@ -120,8 +120,8 @@ remain separate from submitted credentials:
 | `MARIADB_DATADIR` | `/srv/data/mysql` | Persistent data directory under `/srv/data` |
 | `PORT` | `3306` | TCP listen port |
 
-Apply/build r5 first if necessary, then apply/build this runtime and redeploy the
-service. The existing table-capable backend, runner, frontend and r5 support this descriptor;
+Apply/build r7 first if necessary, then apply/build this runtime and redeploy the
+service. The existing table-capable backend, runner, frontend and r7 support this descriptor;
 this change only needs a new MariaDB runtime build and service redeployment.
 
 ## Validation

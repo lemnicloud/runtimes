@@ -12,6 +12,7 @@
     "entrypoint": "/usr/local/bin/angelcloud-wordpress",
     "env_reference": "https://angelbase.lemniskett.moe/docs/applications/wordpress/#advanced-settings",
     "envs": {
+      "WORDPRESS_MAX_UPLOAD_SIZE": "64M",
       "WORDPRESS_SUB_PATH": "/",
       "WORDPRESS_TABLE_PREFIX": "wp_"
     },
@@ -52,7 +53,7 @@
       "php85-bz2",
       "php85-posix"
     ],
-    "parent": "base-15-1-r6",
+    "parent": "base-15-1-r7",
     "pools": [
       "x"
     ],

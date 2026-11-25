@@ -100,8 +100,6 @@ function ac_bridge($method, $request) {
         $settings=ac_settings(); $settings['site_url']=rtrim($v['site_url'],'/');
         ac_atomic_write(AC_SETTINGS,json_encode($settings,JSON_THROW_ON_ERROR));
         $GLOBALS['ac_settings_loaded']=$settings;
-        $intent=['url'=>ac_url(),'title'=>$v['title'],'username'=>$v['username'],'email'=>$v['email']];
-        ac_atomic_write(AC_CONTENT.'/.angelcloud-install.json',json_encode($intent));
         // WordPress browser authentication consumes slashed password input. The
         // pinned WP-CLI 2.12 core installer predates upstream core-command #311.
         // Apply the same escaping on stdin only; never place a password in argv.

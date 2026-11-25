@@ -25,6 +25,6 @@ the instructions acknowledged; it is not proof of application configuration.
 Messages and link clicks are not RPC runs and create no activity request.
 
 Deploy the updated message-capable backend, runner and frontend, then apply/build
-this runtime and redeploy the service. The shared r5 SDK already supports the
+this runtime and redeploy the service. The shared r7 SDK already supports the
 adapter; no base change is required. `test_pocketid_rpc.py` covers discovery,
 HTTP readiness and rejection of direct read/invoke requests.

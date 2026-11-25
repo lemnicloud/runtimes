@@ -22,7 +22,7 @@
     "min_memory_mb": 0,
     "name": "none",
     "packages": null,
-    "parent": "base-15-1-r6",
+    "parent": "base-15-1-r7",
     "pools": [
       "x"
     ],

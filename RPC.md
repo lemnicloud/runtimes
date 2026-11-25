@@ -8,8 +8,7 @@ standalone setup action.
 
 ## Files and execution
 
-Existing child runtimes use `base-15-1-r5`; `base-15-1-r6` adds service-field
-validation and is used by WordPress. Set `runtime.rpc` to
+Child runtimes use `base-15-1-r7`, which includes service-field validation. Set `runtime.rpc` to
 `/usr/local/libexec/angelcloud-svc-rpc` and install that Lua script with mode `0755`.
 Its first lines are:
 
@@ -138,8 +137,7 @@ backend, allowing network edits before reselection. Existing required metadata
 without type retains its current behavior. See [the implemented field design](../docs/service-field-plan.md).
 
 Service fields need the updated backend, **rebuilt and restarted runner** with
-CAPABILITY_SERVICE_RPC_SERVICES, frontend and r6 SDK. Existing r5 adapters can
-continue using their existing fields.
+CAPABILITY_SERVICE_RPC_SERVICES, frontend and the r7 SDK.
 
 An operation can have `fields: {}` and only a submit_label. It renders a normal
 operation card with its submit button; there is no button field type. WordPress
@@ -193,7 +191,7 @@ See the [Pocket ID descriptor](catalog/pocketid/rootfs/usr/local/share/angelclou
 and [adapter](catalog/pocketid/rootfs/usr/local/libexec/angelcloud-svc-rpc).
 The adapter checks local HTTP readiness before enabling the setup link and exposes
 no read/invoke handler. This feature adds typed backend/runner metadata and a
-frontend renderer; it needs no shared r5 SDK change. Deploy those binaries before
+frontend renderer; it needs no shared SDK change. Deploy those binaries before
 applying/building Pocket ID and redeploying the service.
 
 ## Tables, reads and bindings
@@ -367,7 +365,7 @@ frontend rendering, SDK, adapters, docs and relevant tests together. A UI-only
 change needs only the frontend; an adapter-only change needs a child template
 rebuild and service redeployment. Shared SDK changes require a rebuilt base and
 child templates. Deploy matching backend/runner/frontend support before publishing
-new descriptors. Review `runtime.py plan`, apply r5 and wait for a ready base, then
+new descriptors. Review `runtime.py plan`, apply the base and wait for it to be ready, then
 apply/build the children. Stay Current can upgrade eligible services after child
 builds become ready; updating files alone does not change an existing cell.
 
