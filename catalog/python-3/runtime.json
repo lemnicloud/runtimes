@@ -20,8 +20,8 @@
     "example_entrypoint_editor": "python3 main.py",
     "example_source_filename": "main.py",
     "freebsd_release": "",
-    "min_cpu": 0,
-    "min_memory_mb": 0,
+    "min_cpu": 0.5,
+    "min_memory_mb": 512,
     "name": "python-3",
     "packages": [
       "python314"

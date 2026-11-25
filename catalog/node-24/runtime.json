@@ -19,8 +19,8 @@
     "example_entrypoint_editor": "node index.js",
     "example_source_filename": "index.js",
     "freebsd_release": "",
-    "min_cpu": 0,
-    "min_memory_mb": 0,
+    "min_cpu": 0.5,
+    "min_memory_mb": 512,
     "name": "node-24",
     "packages": [
       "node24",
