@@ -226,6 +226,13 @@ httpd_conf=$WORKDIR/httpd.conf
 		echo "    SetHandler \"proxy:unix:$WORKDIR/php-fpm.sock|fcgi://localhost\""
 		echo "  </FilesMatch>"
 	fi
+	# Match the lighttpd runtime: refuse dotfile paths and PHP source variants.
+	# /.well-known/ stays readable for domain verification.
+	if [ -n "$(modpath authz_core)" ]; then
+		echo "  <LocationMatch \"/[.](?!well-known(?:/|\$))|[.](?!php(?:/|\$))(?i:php[0-9]*|phtml|phar|phps|inc)(?:/|\$)\">"
+		echo "    Require all denied"
+		echo "  </LocationMatch>"
+	fi
 	echo "  ErrorLog \"$WORKDIR/apache-error.log\""
 	if [ -n "${ANGEL_APACHE_INCLUDE:-}" ] && [ -f "$ANGEL_APACHE_INCLUDE" ]; then
 		echo "  Include \"$ANGEL_APACHE_INCLUDE\""

@@ -1,5 +1,6 @@
 """Exercise the launcher through its PHP-FPM process boundary."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -79,6 +80,39 @@ class PHPLighttpdTest(PHPApacheTest):
 
     def launch(self, overrides):
         return super().launch({'ANGEL_LIGHTTPD': '/usr/bin/true', **overrides})
+
+
+class ApacheAccessRuleTest(unittest.TestCase):
+    """The generated deny rule mirrors lighttpd and keeps /.well-known/ open."""
+
+    def test_dotfiles_and_source_variants_are_denied(self):
+        with tempfile.TemporaryDirectory(prefix='angel-php-') as temporary:
+            root = Path(temporary)
+            modules = root / 'modules'
+            modules.mkdir()
+            for name in ('mpm_event', 'authz_core'):
+                (modules / f'mod_{name}.so').touch()
+            fpm = root / 'php-fpm'
+            fpm.write_text('#!/bin/sh\nexit 0\n')
+            fpm.chmod(0o755)
+            env = {key: value for key, value in os.environ.items()
+                   if not key.startswith(('PHP_', 'ANGEL_'))}
+            env.update(PORT='8080', ANGEL_PHP_FPM=str(fpm), ANGEL_HTTPD='/usr/bin/true',
+                       ANGEL_PHP_WORKDIR=str(root / 'work'), ANGEL_APACHE_MODDIR=str(modules))
+            subprocess.run(['/bin/sh', str(LAUNCHER), str(root)], env=env,
+                           capture_output=True, text=True, timeout=10)
+            conf = (root / 'work/httpd.conf').read_text()
+        match = re.search(r'<LocationMatch "([^"]+)">\s*Require all denied', conf)
+        self.assertIsNotNone(match)
+        rule = re.compile(match.group(1))
+        for path in ('/.env', '/.htpasswd', '/.git/config', '/config.inc', '/A.INC',
+                     '/x.phtml', '/x.php5', '/x.phps', '/x.phar', '/.well-known/.hidden'):
+            with self.subTest(path=path):
+                self.assertIsNotNone(rule.search(path))
+        for path in ('/', '/index.php', '/x.php/extra', '/style.css', '/phpinfo.txt',
+                     '/.well-known/acme-challenge/token', '/.well-known'):
+            with self.subTest(path=path):
+                self.assertIsNone(rule.search(path))
 
 
 if __name__ == '__main__':
