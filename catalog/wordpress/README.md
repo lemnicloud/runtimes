@@ -1,6 +1,6 @@
 # WordPress
 
-The latest WordPress release on lighttpd and PHP 8.5/FPM, with WP-CLI 2.12.0 and r7.
+The latest WordPress release on lighttpd and PHP 8.5/FPM, with the latest stable WP-CLI and r7.
 lighttpd serves static files and passes PHP requests to a private PHP-FPM socket.
 The runtime uses the same PHP extensions, PHP-FPM environment settings,
 default `ondemand` worker mode, and 120-second OPcache timestamp-check interval as

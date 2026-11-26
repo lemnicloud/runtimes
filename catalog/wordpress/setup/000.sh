@@ -14,8 +14,17 @@ case $expected in
 esac
 [ "${#expected}" -eq 40 ] || { echo "wordpress: unexpected checksum length" >&2; exit 1; }
 [ "$(sha1 -q "$work/wordpress.tar.gz")" = "$expected" ] || { echo "wordpress: checksum mismatch" >&2; exit 1; }
-fetch -q -o "$work/wp-cli.phar" https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
-[ "$(sha256 -q "$work/wp-cli.phar")" = ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c ]
+# WP-CLI's builds repository holds the latest stable phar. Its sha512 comes from the
+# same origin, so like WordPress's it only catches corruption.
+wpcli=https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar
+fetch -q -o "$work/wp-cli.phar" "$wpcli/wp-cli.phar"
+fetch -q -o "$work/wp-cli.phar.sha512" "$wpcli/wp-cli.phar.sha512"
+expected=$(awk '{print $1; exit}' "$work/wp-cli.phar.sha512")
+case $expected in
+*[!0-9a-f]*|'') echo "wp-cli: unexpected checksum: ${expected:-empty}" >&2; exit 1 ;;
+esac
+[ "${#expected}" -eq 128 ] || { echo "wp-cli: unexpected checksum length" >&2; exit 1; }
+[ "$(sha512 -q "$work/wp-cli.phar")" = "$expected" ] || { echo "wp-cli: checksum mismatch" >&2; exit 1; }
 mkdir -p /usr/local/share/wordpress-seed /usr/local/libexec
 tar -xzf "$work/wordpress.tar.gz" -C /usr/local/share
 mv /usr/local/share/wordpress/wp-content /usr/local/share/wordpress-seed/wp-content
