@@ -1,6 +1,6 @@
 # pocketbase
 
-`setup/000.sh` downloads the latest FreeBSD amd64 build from `lemnicloud/pocketbase-freebsd-build`, checks the sha256, and installs `/usr/local/bin/pocketbase`.
+`setup/000.sh` downloads the pinned FreeBSD amd64 build from `lemnicloud/pocketbase-freebsd-build`, verifies the manifest's SHA-256 digest, and installs `/usr/local/bin/pocketbase`.
 
 `angelcloud-pocketbase` requires `PORT`. It creates `/srv/data/pb_data`, `/srv/data/pb_hooks`, and `/srv/data/pb_public`, then serves on `0.0.0.0:$PORT`.
 

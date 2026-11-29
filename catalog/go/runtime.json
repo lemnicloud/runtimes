@@ -39,7 +39,8 @@
     "sort_order": 0,
     "target_binary_example": "./target",
     "target_binary_example_editor": "./target",
-    "rpc": ""
+    "rpc": "",
+    "version": "go1.27.4"
   },
   "files": null,
   "setup_commands": [
@@ -49,5 +50,6 @@
     "example_source_code": "examples/source.txt",
     "example_build_script": "examples/build.sh"
   },
-  "icon": "icon.webp"
+  "icon": "icon.webp",
+  "sha256": "063e079bf195da4bc2a1f424be26f20a57d64e0b7cc951cab943e6341a4ec0d3"
 }

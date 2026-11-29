@@ -60,6 +60,70 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(loaded, expected)
         self.assertIsNone(icon)
 
+    def test_resolved_setup_pin_roundtrip(self):
+        version = 'v0.41.1'
+        digest = 'a' * 64
+        script = 'printf "%s\\n" "$VERSION"\r\n'
+        command = (f"# angelcloud runtime pin\nexport VERSION='{version}'\n"
+                   f"export VERSION_SHA256='{digest}'\n" + script)
+        tree = self.export(record(version=version, setup_commands=[command, command]))
+        self.assertEqual((tree / 'setup/000.sh').read_bytes(), script.encode())
+        manifest = runtime.read_json(tree / 'runtime.json')
+        self.assertEqual(manifest['sha256'], digest)
+        self.assertEqual(runtime.load_record(tree)[0]['setup_commands'], [command, command])
+        self.assertEqual(runtime.plan(FakeAPI([record(version=version, setup_commands=[command, command])]), runtime.load_catalog(tree))[0], [])
+
+    def test_export_preserves_manually_provided_setup(self):
+        script = 'true\n'
+        tree = self.export(record(version='1.2.3', setup_commands=[script]))
+        self.assertEqual(runtime.load_record(tree)[0]['setup_commands'], [script])
+
+    def test_sync_recovers_base_ready_before_repointing_child(self):
+        base = record('base', definition_hash='base-hash')
+        child = record('child', id='childid', version='1.2.3', base=False,
+                       parent='runtimeid', base_packages=None, definition_hash='old-child-hash')
+        api = FakeAPI([base, child])
+        desired_child = child | {'version': '1.2.4'}
+        runtime.write_record(self.root, desired_child, {'runtimeid': 'base'}, {'poolid': 'pool'}, None)
+        self.export(base)
+        configs = runtime.load_catalog(self.root)
+        changes, existing, pools = runtime.plan(api, configs)
+        original_records = api.records
+        events = []
+
+        def records(collection, sort='name'):
+            if collection != 'runtime_versions':
+                return original_records(collection)
+            events.append('read')
+            result = [{'runtime': 'runtimeid', 'pool': 'poolid', 'definition_hash': 'base-hash', 'version': 1, 'status': 'ready'}]
+            if api.writes:
+                result.append({'runtime': 'childid', 'pool': 'poolid', 'definition_hash': 'new-child-hash', 'version': 2, 'status': 'ready'})
+            return result
+
+        def request(method, path, payload, icon=None):
+            events.append('write')
+            api.writes.append((method, path, payload, icon))
+            return child | payload | {'definition_hash': 'new-child-hash'}
+
+        api.records, api.request = records, request
+        runtime.sync(api, configs, changes, existing, pools)
+        self.assertEqual(events, ['read', 'read', 'write', 'read'])
+        self.assertEqual(api.writes[0][2], {'version': '1.2.4'})
+
+    def test_sync_reports_failed_build_even_without_catalog_changes(self):
+        child = record('node24', version='24.0.0', base=False, definition_hash='node-hash')
+        api = FakeAPI([child])
+        configs = runtime.load_catalog(self.export(child))
+        changes, existing, pools = runtime.plan(api, configs)
+        self.assertEqual(changes, [])
+        with patch.object(api, 'records', return_value=[{
+            'runtime': child['id'], 'pool': 'poolid', 'definition_hash': 'node-hash',
+            'version': 1, 'status': 'failed',
+        }]):
+            with self.assertRaisesRegex(runtime.ConfigError, 'template v1 failed'):
+                runtime.sync(api, configs, changes, existing, pools)
+        self.assertEqual(api.writes, [])
+
     def test_single_runtime_selection_excludes_siblings(self):
         selected = self.export(record())
         self.export(record('other', id='otherid'))

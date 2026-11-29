@@ -57,7 +57,8 @@
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/libexec/angelcloud-svc-rpc"
+    "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
+    "version": "v2.19.3"
   },
   "files": [
     {
@@ -80,5 +81,6 @@
     "setup/000.sh"
   ],
   "text": {},
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "sha256": "c6128b1c9431d287f72af3b036da09ac90579d8ba45ce8895b43b44465a5e1f2"
 }

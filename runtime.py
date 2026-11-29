@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Version complete PocketBase runtime definitions as editable local files.
 
-pull exports to a NEW directory. plan is read-only. apply requires --write.
+pull exports to a NEW directory. plan is read-only. apply and sync require --write.
+sync applies in dependency order and waits for runtime template builds.
 rebase CATALOG BASE updates all local non-base parents; --dry-run previews it.
 Credentials: ANGELCLOUD_TOKEN, --password-file, ../passwd, or a hidden password prompt.
 Default superuser email: syahrial@lemniskett.moe; override with --email.
@@ -16,6 +17,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,12 +27,15 @@ FIELDS = set('''name base_packages packages envs smoke_tests pools audit_policy 
  default_port private required_envs min_cpu min_memory_mb shell required_mount_path requirements
  example_source_filename example_source_code example_build_script example_entrypoint_editor
  env_reference base parent freebsd_release service_user example_build_script_prefill'''.split())
-OPTIONAL = {'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor'}
+OPTIONAL = {'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version'}
 FIELDS |= OPTIONAL
 MANAGED = FIELDS | {'files', 'setup_commands', 'icon'}
 SYSTEM = {'id', 'created', 'updated', 'definition_hash'}
 TEXT = {'example_source_code': 'examples/source.txt', 'example_build_script': 'examples/build.sh'}
 NAME = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
+VERSION = r'[A-Za-z0-9][A-Za-z0-9._+,-]{0,127}'
+SHA256 = r'[0-9a-f]{64}'
+SETUP_PIN = re.compile(rf"\A# angelcloud runtime pin\nexport VERSION='({VERSION})'\n(?:export VERSION_SHA256='({SHA256})'\n)?")
 
 
 class ConfigError(Exception):
@@ -157,10 +162,10 @@ class API:
             details = validation_details(error)
             raise ConfigError(f'{method} {path}: HTTP {error.code}{details}; check authentication/schema/record validation') from None
 
-    def records(self, collection):
+    def records(self, collection, sort='name'):
         result, page = [], 1
         while True:
-            data = self.request('GET', f'/api/collections/{collection}/records?perPage=500&sort=name&page={page}')
+            data = self.request('GET', f'/api/collections/{collection}/records?perPage=500&sort={sort}&page={page}')
             result.extend(data['items'])
             if page >= data['totalPages']:
                 return result
@@ -219,7 +224,15 @@ def write_record(root, record, runtimes, pools, icon):
     # null and [] have different definition hashes; retain the original shape.
     if record.get('files') is None:
         manifest['files'] = None
-    for number, command in enumerate(record.get('setup_commands') or []):
+    commands = record.get('setup_commands')
+    pins = [SETUP_PIN.match(command) for command in commands or []]
+    if pins and all(pin and pin.groups() == pins[0].groups() for pin in pins) and pins[0][1] == runtime.get('version'):
+        if pins[0][2]:
+            manifest['sha256'] = pins[0][2]
+        commands = [command[pin.end():] for command, pin in zip(commands, pins)]
+    elif commands and runtime.get('version'):
+        manifest['render_version'] = False
+    for number, command in enumerate(commands or []):
         source = f'setup/{number:03d}.sh'
         write(source, command.encode('utf-8'))
         manifest['setup_commands'].append(source)
@@ -240,7 +253,7 @@ def write_record(root, record, runtimes, pools, icon):
 
 def load_record(tree):
     manifest = read_json(tree / 'runtime.json')
-    if set(manifest) != {'format', 'runtime', 'files', 'setup_commands', 'text', 'icon'} or manifest['format'] != 1:
+    if set(manifest) - {'sha256', 'render_version'} != {'format', 'runtime', 'files', 'setup_commands', 'text', 'icon'} or manifest['format'] != 1:
         raise ConfigError(f'{tree}: unsupported manifest shape/version')
     runtime = manifest['runtime'].copy()
     for field, source in manifest['text'].items():
@@ -272,7 +285,19 @@ def load_record(tree):
         files.append(entry)
     runtime['files'] = files
     commands = manifest['setup_commands']
-    runtime['setup_commands'] = None if commands is None else [local_path(tree, source).read_bytes().decode('utf-8') for source in commands]
+    version = runtime.get('version', '')
+    if not isinstance(version, str) or (version and not re.fullmatch(VERSION, version)):
+        raise ConfigError(f'{tree}: invalid runtime version')
+    sha256 = manifest.get('sha256')
+    render = manifest.get('render_version', True)
+    if not isinstance(render, bool):
+        raise ConfigError(f'{tree}: render_version must be a boolean')
+    if 'sha256' in manifest and (not render or not version or not commands or not isinstance(sha256, str) or not re.fullmatch(SHA256, sha256)):
+        raise ConfigError(f'{tree}: sha256 requires a version, a setup script and a lowercase SHA-256 digest')
+    preamble = f"# angelcloud runtime pin\nexport VERSION='{version}'\n" if version and render else ''
+    if sha256:
+        preamble += f"export VERSION_SHA256='{sha256}'\n"
+    runtime['setup_commands'] = None if commands is None else [preamble + local_path(tree, source).read_bytes().decode('utf-8') for source in commands]
     source = manifest['icon']
     icon = None
     if source is not None:
@@ -326,6 +351,10 @@ def plan(api, configs):
     schema = api.schema()
     fields = {f['name'] for f in schema['fields']} - SYSTEM - {'icon'}
     for record, _ in configs:
+        if 'version' in fields and 'version' not in record:
+            record['version'] = ''
+        if 'version' not in fields and record.get('version') == '':
+            record.pop('version', None)
         if set(record) != fields:
             raise ConfigError(f'{record["name"]}: manifest and target schema fields differ; export from this target first')
     existing = index(api.records('runtimes'))
@@ -382,6 +411,50 @@ def apply(api, changes, existing, pools):
         print(f'Applied {record["name"]}', flush=True)
 
 
+def sync(api, configs, changes, existing, pools):
+    changed = {record['name'] for record, *_ in changes}
+    parents = {record['parent'] for record, *_ in changes if record['enabled'] and record['parent']}
+    shrinking = {r['name'] for r, _, old, _ in changes if r['base'] and old and
+                 not set(old['pools']) <= {pools[name]['id'] for name in r['pools']}}
+    deadline = time.monotonic() + 45 * 60
+
+    def wait(records, *, before_write=False):
+        if not records:
+            return
+        while True:
+            rows = api.records('runtime_versions', sort='-version,id')
+            pending = []
+            for record in records:
+                for pool in record['pools']:
+                    builds = [v for v in rows if v['runtime'] == record['id'] and v['pool'] == pool]
+                    if before_write:
+                        if any(v['status'] in ('queued', 'building') for v in builds):
+                            pending.append(record['name'])
+                        continue
+                    build = next((v for v in builds if v['definition_hash'] == record['definition_hash'] and v['status'] != 'retired'), None)
+                    if build and build['status'] == 'failed':
+                        raise ConfigError(f'{record["name"]}: template v{build["version"]} failed in pool {pool}')
+                    if not build or build['status'] != 'ready':
+                        pending.append(record['name'])
+            if not pending:
+                return
+            if time.monotonic() >= deadline:
+                raise ConfigError(f'timed out waiting for template builds: {", ".join(sorted(set(pending)))}')
+            time.sleep(15)
+
+    phases = (
+        lambda r: r['base'] and r['enabled'] and r['name'] not in shrinking,
+        lambda r: not r['base'],
+        lambda r: r['base'] and (not r['enabled'] or r['name'] in shrinking),
+    )
+    for select in phases:
+        batch = [change for change in changes if select(change[0])]
+        wait([old for _, _, old, _ in batch if old], before_write=True)
+        apply(api, batch, existing, pools)
+        wait([existing[r['name']] for r, _ in configs if select(r) and r['enabled'] and
+              (r.get('version') or r['name'] in changed or r['name'] in parents)])
+
+
 def rebase(directory, base_name, dry_run=False):
     """Change local parents only, validating the complete batch before writing."""
     if (directory / 'runtime.json').is_file():
@@ -424,7 +497,7 @@ def rebase(directory, base_name, dry_run=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['pull', 'validate', 'plan', 'apply', 'rebase'])
+    parser.add_argument('command', choices=['pull', 'validate', 'plan', 'apply', 'sync', 'rebase'])
     parser.add_argument('directory', type=Path, help='catalog or single runtime directory; pull uses a new export destination')
     parser.add_argument('base', nargs='?', help='target base name, required for rebase')
     parser.add_argument('--dry-run', action='store_true', help='preview local rebase changes without writing')
@@ -454,10 +527,12 @@ def main():
             for record, _, old, fields in changes:
                 print(f'{"UPDATE" if old else "CREATE"} {record["name"]}: {", ".join(fields)}')
             print(f'{len(changes)} change(s); remote runtimes absent locally are retained')
+            if args.command in ('apply', 'sync') and not args.write:
+                raise ConfigError(f'{args.command} requires --write; no changes made')
             if args.command == 'apply':
-                if not args.write:
-                    raise ConfigError('apply requires --write; no changes made')
                 apply(api, changes, existing, pools)
+            elif args.command == 'sync':
+                sync(api, configs, changes, existing, pools)
         return 0
     except (ConfigError, OSError, ValueError, KeyError, TypeError, urllib.error.URLError) as error:
         print(f'error: {error}', file=sys.stderr)

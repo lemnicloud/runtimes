@@ -23,7 +23,7 @@
     "min_memory_mb": 0,
     "name": "postgresql",
     "packages": [
-      "postgresql18-server"
+      "postgresql18-server-18.7"
     ],
     "parent": "base-15-1-r7",
     "pools": [
@@ -44,7 +44,8 @@
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/libexec/angelcloud-svc-rpc"
+    "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
+    "version": "18.7"
   },
   "files": [
     {

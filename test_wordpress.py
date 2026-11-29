@@ -29,8 +29,13 @@ class WordPressManifestTest(unittest.TestCase):
         php=json.loads((ROOT/'catalog/php-8-apache/runtime.json').read_text())
         lighttpd=json.loads((ROOT/'catalog/php-8/runtime.json').read_text())
         wp=json.loads((TREE/'runtime.json').read_text())
-        self.assertEqual(lighttpd['runtime']['packages'], wp['runtime']['packages'])
-        self.assertEqual(set(wp['runtime']['packages']), (set(php['runtime']['packages']) - {'apache24'}) | {'lighttpd'})
+        def package_names(manifest):
+            definition = manifest['runtime']
+            pin = 'php85-' + definition.get('version', '')
+            return ['php85' if package == pin else package for package in definition['packages']]
+
+        self.assertEqual(package_names(lighttpd), package_names(wp))
+        self.assertEqual(set(package_names(wp)), (set(package_names(php)) - {'apache24'}) | {'lighttpd'})
         self.assertFalse(any('server' in package and ('mariadb' in package or 'mysql' in package) for package in wp['runtime']['packages']))
         self.assertEqual(wp['runtime']['required_mount_path'],'wp-content')
         self.assertIsNone(wp['runtime']['required_envs'])

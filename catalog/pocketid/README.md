@@ -1,6 +1,6 @@
 # pocket-id
 
-`setup/000.sh` downloads `pocket-id_freebsd_amd64` from the latest GitHub release, checks it against `checksums.txt`, and installs `/usr/local/bin/pocket-id`.
+`setup/000.sh` downloads `pocket-id_freebsd_amd64` from the pinned GitHub release, verifies the manifest's SHA-256 digest, and installs `/usr/local/bin/pocket-id`.
 
 `angelcloud-pocket-id` execs that binary.
 

@@ -94,14 +94,43 @@ Operational state (`runtime_versions`, hashes, build status, snapshots, record I
 and timestamps) stays in the database. See
 [the design notes](../docs/runtime-versioning.md) for the boundary and verification.
 
+## Automatic runtime updates
+
+The [`Update runtimes` workflow](.github/workflows/runtime-updates.yml) runs daily
+and can also be dispatched on the default branch. It checks the primary software
+version, validates and tests the catalog, commits changed manifests, and syncs
+the committed catalog through PocketBase. It checks the remote plan even if Git
+has no changes, so another run can finish an interrupted sync.
+
+Deploy the backend migration for `runtimes.version` before enabling the workflow.
+Set the repository variables `ANGELCLOUD_URL` and `FREEBSD_PORTS_BRANCH` (`latest`
+or `quarterly`, matching the FreeBSD 15.1 amd64 runners), and set the
+`ANGELCLOUD_TOKEN` secret to a PocketBase superuser token for that backend. The
+workflow token needs permission to push commits to the default branch.
+
+`runtime.version` stores the primary version. For downloads, a top-level
+`sha256` pins the archive. The sync tool exports them as `VERSION` and
+`VERSION_SHA256` for setup scripts. PocketBase and Vaultwarden follow the
+published Lemnicloud FreeBSD releases. WordPress core is pinned and WP-CLI
+follows stable. Direct `pkg` runtimes pin the primary package and resolve
+companion packages, including npm and Yarn, at build time.
+
+The shared FreeBSD base uses its existing catalog revision and `freebsd_release`.
+Its package names stay unversioned, so a base build uses regular `pkg install`
+to resolve the latest packages in the runner's configured repositories. Base
+revisions and child rebases are managed manually. Sync waits for ready
+builds in the configured pools. Stay Current can roll eligible services forward
+as soon as a template is ready. Config sync retries resume unapplied changes.
+A failed build for an already-applied definition requires operator intervention.
+
 ## Lua management operations and the base
 
-`catalog/base-15-1-r7` pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
-Every child runtime uses r7. PocketBase, Pocket ID, PostgreSQL and MariaDB declare
+The active base pins Lua 5.4, POSIX bindings and the shared RPC library with `password_random` support.
+PocketBase, Pocket ID, PostgreSQL and MariaDB declare
 `runtime.rpc`; other applications can opt in as needed. An empty `rpc` means no management operations.
 
 Deploy the backend migration and capable runners before applying these catalog
-changes. Apply r7 first, wait for it to build, then apply the child application and deploy a
+changes. Apply the active base first, wait for it to build, then apply the child application and deploy a
 new service release. The detailed [rollout and authoring guide](../docs/service-operations.md)
 covers UID 1000 execution, the protocol, UI behavior and activity logging.
 For adapter development in this repository, read [RPC authoring and jail
@@ -145,7 +174,7 @@ See [RPC.md](RPC.md#message-operations-and-application-setup-links) for authorin
 
 ## PostgreSQL Actions tables
 
-`base-15-1-r7` provides read-only table reads, contextual row
+The active base provides read-only table reads, contextual row
 operations, strict duplicate-key checks and bounded process capture. PostgreSQL
 shows Database users in Actions, with Create user in the header and Change
 password/Delete user on eligible rows. User creation includes a **Create matching
@@ -158,7 +187,7 @@ system/template databases and active connections. See the
 [database management guide](catalog/postgresql/README.md#database-management).
 
 Deploy the table-capable backend **and rebuilt runner**, then frontend. Apply
-`catalog/base-15-1-r7 --write`, wait for the base to build ready, apply
+the active base with `--write`, wait for the base to build ready, apply
 `catalog/postgresql --write`, wait for the child build, and redeploy services.
 The `hidden` operation flag requires the base SDK; applying files alone does not update existing cells.
 PocketBase keeps its standalone setup action. MariaDB also uses the existing
@@ -177,7 +206,7 @@ protected roles, dependencies/active sessions, the matching-database option,
 failure cleanup and bounded capture. Statement logs must not contain plaintext
 passwords. FreeBSD package/jail checks still need the actual target runner.
 
-r7 is the only local base. It includes service-field SDK validation, and `process.run`
+The base includes service-field SDK validation, and `process.run`
 ignores SIGPIPE while it writes stdin. Build the selected base ready before applying/building its children. Older local base definitions have been removed; apply retains
 remote runtimes absent locally, so existing deployed records/snapshots remain untouched.
 

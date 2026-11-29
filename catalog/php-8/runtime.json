@@ -23,7 +23,7 @@
     "name": "php-8",
     "packages": [
       "lighttpd",
-      "php85",
+      "php85-8.5.13",
       "php85-extensions",
       "php85-bcmath",
       "php85-curl",
@@ -69,7 +69,8 @@
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": ""
+    "rpc": "",
+    "version": "8.5.13"
   },
   "files": [
     {

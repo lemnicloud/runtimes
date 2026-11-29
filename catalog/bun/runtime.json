@@ -37,7 +37,8 @@
     "sort_order": 1,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": ""
+    "rpc": "",
+    "version": "bun-v1.4.5"
   },
   "files": null,
   "setup_commands": [
@@ -47,5 +48,6 @@
     "example_source_code": "examples/source.txt",
     "example_build_script": "examples/build.sh"
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "sha256": "59092091f9b87e7c005ea8d3e1667b5b04881c2c9b21c47152635377b0f91ed4"
 }

@@ -82,7 +82,8 @@
     "target_binary_example_editor": "",
     "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
     "example_source_code": "",
-    "example_build_script": ""
+    "example_build_script": "",
+    "version": "7.1.5"
   },
   "files": [
     {
@@ -140,5 +141,6 @@
     "setup/000.sh"
   ],
   "text": {},
-  "icon": "icon.webp"
+  "icon": "icon.webp",
+  "sha256": "053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79"
 }

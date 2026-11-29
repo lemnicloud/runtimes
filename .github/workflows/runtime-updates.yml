@@ -1,0 +1,90 @@
+name: Update runtimes
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: runtime-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: List packages to check
+        run: python3 update_versions.py --package-requests > runtime-packages.request
+      - name: Query FreeBSD ports packages
+        uses: vmactions/freebsd-vm@96c8f7f8611d6fbec391131ad29620dd56d6bf97
+        env:
+          FREEBSD_PORTS_BRANCH: ${{ vars.FREEBSD_PORTS_BRANCH }}
+        with:
+          release: '15.1'
+          arch: x86_64
+          envs: FREEBSD_PORTS_BRANCH
+          run: |
+            set -eu
+            case "$FREEBSD_PORTS_BRANCH" in
+              latest|quarterly) ;;
+              *) echo 'Set FREEBSD_PORTS_BRANCH to the branch used by your runners' >&2; exit 1 ;;
+            esac
+            work=$(mktemp -d)
+            trap 'rm -rf "$work"' EXIT
+            mkdir "$work/repos" "$work/db"
+            cat > "$work/repos/FreeBSD.conf" <<EOF
+            FreeBSD-ports: {
+              url: "pkg+https://pkg.FreeBSD.org/FreeBSD:15:amd64/$FREEBSD_PORTS_BRANCH",
+              mirror_type: "srv",
+              signature_type: "fingerprints",
+              fingerprints: "/usr/share/keys/pkg",
+              enabled: yes
+            }
+            EOF
+            repo_pkg() {
+              pkg -o "REPOS_DIR=$work/repos" -o "PKG_DBDIR=$work/db" "$@"
+            }
+            repo_pkg update -r FreeBSD-ports
+            while read -r runtime package current; do
+              candidate=$(repo_pkg rquery -U -r FreeBSD-ports '%v' "$package")
+              [ -n "$candidate" ] || { echo "$package unavailable in FreeBSD-ports" >&2; exit 1; }
+              if [ "$current" != '-' ] && [ "$(pkg version -t "$candidate" "$current")" = '<' ]; then
+                echo "$runtime: preserving newer pin $current instead of $candidate" >&2
+                candidate=$current
+              fi
+              printf '%s %s\n' "$runtime" "$candidate"
+            done < runtime-packages.request > runtime-packages.result
+      - name: Update and validate the catalog
+        run: |
+          python3 update_versions.py --package-results runtime-packages.result
+          python3 runtime.py validate catalog
+          python3 -m unittest discover
+      - name: Commit and push catalog pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git add -- catalog
+          if git diff --cached --quiet; then exit 0; fi
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update runtime versions'
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+      - name: Sync committed pins and wait for builds
+        env:
+          ANGELCLOUD_TOKEN: ${{ secrets.ANGELCLOUD_TOKEN }}
+          ANGELCLOUD_URL: ${{ vars.ANGELCLOUD_URL }}
+        run: |
+          : "${ANGELCLOUD_TOKEN:?Set the ANGELCLOUD_TOKEN secret}"
+          : "${ANGELCLOUD_URL:?Set the ANGELCLOUD_URL variable}"
+          python3 runtime.py sync catalog --url "$ANGELCLOUD_URL" --write

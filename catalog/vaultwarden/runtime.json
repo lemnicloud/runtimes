@@ -50,7 +50,8 @@
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": ""
+    "rpc": "",
+    "version": "1.37.5"
   },
   "files": [
     {
@@ -63,5 +64,6 @@
     "setup/000.sh"
   ],
   "text": {},
-  "icon": "icon.webp"
+  "icon": "icon.webp",
+  "sha256": "4b163081f197966df09fbbd7206d8af6973113133e29a93d9a6e524cbb7ceaaa"
 }
