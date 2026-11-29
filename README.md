@@ -108,6 +108,12 @@ or `quarterly`, matching the FreeBSD 15.1 amd64 runners), and set the
 `ANGELCLOUD_TOKEN` secret to a PocketBase superuser token for that backend. The
 workflow token needs permission to push commits to the default branch.
 
+Package discovery runs the upstream `pkg` client on Ubuntu. The workflow builds
+it on a cache miss and saves the binary after a successful query, keyed by the
+Ubuntu release, architecture, compiler, and build script. The client verifies
+the FreeBSD repository signature and uses `pkg` version ordering for revisions
+and epochs. The FreeBSD runners install the packages during template builds.
+
 `runtime.version` stores the primary version. For downloads, a top-level
 `sha256` pins the archive. The sync tool exports them as `VERSION` and
 `VERSION_SHA256` for setup scripts. PocketBase and Vaultwarden follow the

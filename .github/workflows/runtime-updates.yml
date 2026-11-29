@@ -15,54 +15,47 @@ concurrency:
 jobs:
   update:
     if: github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: List packages to check
-        run: python3 update_versions.py --package-requests > runtime-packages.request
+      - name: Restore native pkg binary
+        id: pkg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/freebsd-pkg/pkg
+          key: freebsd-pkg-ubuntu-24.04-${{ runner.arch }}-clang18-${{ hashFiles('build_freebsd_pkg.sh') }}
+      - name: Build native pkg binary
+        if: steps.pkg-cache.outputs.cache-hit != 'true'
+        env:
+          CC: clang-18
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends build-essential clang-18 m4 pkg-config \
+            libarchive-dev libbsd-dev libbz2-dev liblzma-dev libssl-dev zlib1g-dev
+          sh build_freebsd_pkg.sh "$RUNNER_TEMP/freebsd-pkg/pkg"
       - name: Query FreeBSD ports packages
-        uses: vmactions/freebsd-vm@96c8f7f8611d6fbec391131ad29620dd56d6bf97
+        shell: bash
         env:
           FREEBSD_PORTS_BRANCH: ${{ vars.FREEBSD_PORTS_BRANCH }}
+        run: |
+          pkg_bin="$RUNNER_TEMP/freebsd-pkg/pkg"
+          dependencies=$(ldd "$pkg_bin")
+          if [[ "$dependencies" == *'not found'* ]]; then
+            sudo apt-get update -q
+            sudo apt-get install -yq --no-install-recommends libarchive13t64 libbsd0 libbz2-1.0 \
+              liblzma5 libssl3t64 zlib1g
+          fi
+          python3 update_versions.py --package-requests | sh check_freebsd_ports.sh "$pkg_bin" > runtime-packages.result
+      - name: Save working pkg binary
+        if: steps.pkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          release: '15.1'
-          arch: x86_64
-          envs: FREEBSD_PORTS_BRANCH
-          run: |
-            set -eu
-            case "$FREEBSD_PORTS_BRANCH" in
-              latest|quarterly) ;;
-              *) echo 'Set FREEBSD_PORTS_BRANCH to the branch used by your runners' >&2; exit 1 ;;
-            esac
-            work=$(mktemp -d)
-            trap 'rm -rf "$work"' EXIT
-            mkdir "$work/repos" "$work/db"
-            cat > "$work/repos/FreeBSD.conf" <<EOF
-            FreeBSD-ports: {
-              url: "pkg+https://pkg.FreeBSD.org/FreeBSD:15:amd64/$FREEBSD_PORTS_BRANCH",
-              mirror_type: "srv",
-              signature_type: "fingerprints",
-              fingerprints: "/usr/share/keys/pkg",
-              enabled: yes
-            }
-            EOF
-            repo_pkg() {
-              pkg -o "REPOS_DIR=$work/repos" -o "PKG_DBDIR=$work/db" "$@"
-            }
-            repo_pkg update -r FreeBSD-ports
-            while read -r runtime package current; do
-              candidate=$(repo_pkg rquery -U -r FreeBSD-ports '%v' "$package")
-              [ -n "$candidate" ] || { echo "$package unavailable in FreeBSD-ports" >&2; exit 1; }
-              if [ "$current" != '-' ] && [ "$(pkg version -t "$candidate" "$current")" = '<' ]; then
-                echo "$runtime: preserving newer pin $current instead of $candidate" >&2
-                candidate=$current
-              fi
-              printf '%s %s\n' "$runtime" "$candidate"
-            done < runtime-packages.request > runtime-packages.result
+          path: ${{ runner.temp }}/freebsd-pkg/pkg
+          key: ${{ steps.pkg-cache.outputs.cache-primary-key }}
       - name: Update and validate the catalog
         run: |
           python3 update_versions.py --package-results runtime-packages.result
