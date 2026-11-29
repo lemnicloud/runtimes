@@ -1,7 +1,7 @@
 set -eu
 
 name=pocket-id_freebsd_amd64
-base="https://github.com/pocket-id/pocket-id/releases/download/${VERSION}"
+base="https://github.com/pocket-id/pocket-id/releases/download/v${VERSION}"
 
 fetch -qo "/tmp/${name}" "${base}/${name}"
 sha256 -c "$VERSION_SHA256" "/tmp/${name}"

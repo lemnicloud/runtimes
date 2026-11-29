@@ -9,19 +9,33 @@ import update_versions as updater
 
 
 class RuntimeUpdatesTest(unittest.TestCase):
-    def test_github_pin_uses_archive_digest_and_exact_tag(self):
-        for tag, name in [('v0.41.1', 'pocketbase'), ('1.37.5', 'vaultwarden')]:
-            repo, pattern = updater.RELEASES[name]
+    def test_github_pin_uses_archive_digest_and_numeric_version(self):
+        for name, version in [('bun', '1.4.5'), ('pocketbase', '0.41.1'),
+                              ('pocketid', '2.19.3'), ('vaultwarden', '1.37.5')]:
+            repo, prefix, pattern = updater.RELEASES[name]
             digest = 'a' * 64
-            archive = pattern.format(version=tag.removeprefix('v'))
-            release = {'tag_name': tag, 'assets': [
+            archive = pattern.format(version=version)
+            release = {'tag_name': prefix + version, 'assets': [
                 {'name': archive + '.sha256', 'state': 'uploaded', 'digest': 'sha256:' + 'b' * 64},
                 {'name': archive, 'state': 'uploaded', 'digest': 'sha256:' + digest},
             ]}
             with patch.object(updater, 'fetch_json', return_value=release):
-                self.assertEqual(updater.github_pin(repo, pattern), (tag, digest))
+                self.assertEqual(updater.github_pin(repo, prefix, pattern), (version, digest))
                 release['assets'].pop()
-                self.assertIsNone(updater.github_pin(repo, pattern))
+                self.assertIsNone(updater.github_pin(repo, prefix, pattern))
+
+    def test_go_pin_strips_download_prefix(self):
+        digest = 'a' * 64
+        release = {'stable': True, 'version': 'go1.27.4', 'files': [
+            {'os': 'freebsd', 'arch': 'amd64', 'kind': 'archive', 'sha256': digest},
+        ]}
+        with patch.object(updater, 'fetch_json', return_value=[release]):
+            self.assertEqual(updater.go_pin(), ('1.27.4', digest))
+
+    def test_catalog_versions_are_numeric(self):
+        for record, _ in runtime.load_catalog(updater.CATALOG):
+            if version := record.get('version'):
+                self.assertRegex(version, rf'^{updater.DOTTED_VERSION}$', record['name'])
 
     def test_package_pins_keep_base_and_companions_floating(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -41,11 +55,18 @@ class RuntimeUpdatesTest(unittest.TestCase):
                 records = {r['name']: r for r, _ in runtime.load_catalog(catalog)}
                 node = records['node-24']
                 self.assertEqual(node['packages'], ['node24-99.8.7_1,2', 'npm-node24', 'yarn-node24'])
-                self.assertEqual(node['version'], '99.8.7_1,2')
+                self.assertEqual(node['version'], '99.8.7')
                 self.assertEqual(node['parent'], base)
                 self.assertEqual(records['none']['parent'], base)
                 self.assertEqual(base_path.read_bytes(), original_base)
                 self.assertEqual(records['wordpress']['packages'], manifests['wordpress']['runtime']['packages'])
+                manifests = {p.parent.name: runtime.read_json(p) for p in catalog.glob('*/runtime.json')}
+                self.assertIn(('node-24', 'node24', '99.8.7_1,2'), updater.package_requests(manifests))
+                versions['node-24'] = '99.8.7_2,2'
+                updater.update(catalog, versions)
+                node = runtime.read_json(catalog / 'node-24/runtime.json')['runtime']
+                self.assertEqual(node['version'], '99.8.7')
+                self.assertEqual(node['packages'][0], 'node24-99.8.7_2,2')
                 after = {p: p.read_bytes() for p in catalog.glob('*/runtime.json')}
                 updater.update(catalog, versions)
                 self.assertEqual(after, {p: p.read_bytes() for p in catalog.glob('*/runtime.json')})

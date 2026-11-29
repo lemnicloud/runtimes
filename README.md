@@ -114,7 +114,9 @@ Ubuntu release, architecture, compiler, and build script. The client verifies
 the FreeBSD repository signature and uses `pkg` version ordering for revisions
 and epochs. The FreeBSD runners install the packages during template builds.
 
-`runtime.version` stores the primary version. For downloads, a top-level
+`runtime.version` stores the primary version as dotted numbers. Setup scripts
+add upstream tag prefixes when constructing download URLs, and package pins
+keep their full FreeBSD revisions and epochs. For downloads, a top-level
 `sha256` pins the archive. The sync tool exports them as `VERSION` and
 `VERSION_SHA256` for setup scripts. PocketBase and Vaultwarden follow the
 published Lemnicloud FreeBSD releases. WordPress core is pinned and WP-CLI

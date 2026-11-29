@@ -38,7 +38,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
-    "version": "bun-v1.4.5"
+    "version": "1.4.5"
   },
   "files": null,
   "setup_commands": [

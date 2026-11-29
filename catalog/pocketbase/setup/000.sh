@@ -1,9 +1,8 @@
 set -eu
 
 repo=lemnicloud/pocketbase-freebsd-build
-ver=${VERSION#v}
-name="pocketbase-v${ver}-freebsd-amd64"
-base="https://github.com/${repo}/releases/download/${VERSION}"
+name="pocketbase-v${VERSION}-freebsd-amd64"
+base="https://github.com/${repo}/releases/download/v${VERSION}"
 
 fetch -qo "/tmp/${name}.tar.zst" "${base}/${name}.tar.zst"
 sha256 -c "$VERSION_SHA256" "/tmp/${name}.tar.zst"

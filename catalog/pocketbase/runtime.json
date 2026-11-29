@@ -41,7 +41,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
-    "version": "v0.41.1"
+    "version": "0.41.1"
   },
   "files": [
     {

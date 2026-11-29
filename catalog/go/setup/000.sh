@@ -1,6 +1,6 @@
 set -eu
 
-archive="${VERSION}.freebsd-amd64.tar.gz"
+archive="go${VERSION}.freebsd-amd64.tar.gz"
 
 fetch -qo "/tmp/${archive}" "https://dl.google.com/go/${archive}"
 sha256 -c "$VERSION_SHA256" "/tmp/${archive}"

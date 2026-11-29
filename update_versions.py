@@ -9,13 +9,13 @@ import re
 import sys
 from urllib.request import Request, urlopen
 
-from runtime import ConfigError, SHA256, VERSION, dump, read_json
+from runtime import ConfigError, SHA256, dump, read_json
 
 RELEASES = {
-    'bun': ('oven-sh/bun', 'bun-freebsd-x64.zip'),
-    'pocketbase': ('lemnicloud/pocketbase-freebsd-build', 'pocketbase-v{version}-freebsd-amd64.tar.zst'),
-    'pocketid': ('pocket-id/pocket-id', 'pocket-id_freebsd_amd64'),
-    'vaultwarden': ('lemnicloud/vaultwarden-freebsd-build', 'vaultwarden-v{version}-freebsd-amd64.tar.zst'),
+    'bun': ('oven-sh/bun', 'bun-v', 'bun-freebsd-x64.zip'),
+    'pocketbase': ('lemnicloud/pocketbase-freebsd-build', 'v', 'pocketbase-v{version}-freebsd-amd64.tar.zst'),
+    'pocketid': ('pocket-id/pocket-id', 'v', 'pocket-id_freebsd_amd64'),
+    'vaultwarden': ('lemnicloud/vaultwarden-freebsd-build', '', 'vaultwarden-v{version}-freebsd-amd64.tar.zst'),
 }
 PORTS = {
     'mariadb': 'mariadb118-server',
@@ -26,6 +26,8 @@ PORTS = {
     'python-3': 'python314',
 }
 CATALOG = Path(__file__).resolve().parent / 'catalog'
+DOTTED_VERSION = r'[0-9]+(?:\.[0-9]+){1,2}'
+PKG_VERSION = rf'({DOTTED_VERSION})(?:_[0-9]+)?(?:,[0-9]+)?'
 
 
 def fetch(url):
@@ -37,15 +39,23 @@ def fetch_json(url):
         return json.load(response)
 
 
-def github_pin(repo, asset_pattern):
+def release_version(source, tag, prefix=''):
+    match = re.fullmatch(rf'{re.escape(prefix)}({DOTTED_VERSION})', tag)
+    if not match:
+        raise ConfigError(f'{source}: unexpected release version {tag!r}')
+    return match[1]
+
+
+def github_pin(repo, prefix, asset_pattern):
     release = fetch_json(f'https://api.github.com/repos/{repo}/releases/latest')
     tag = release['tag_name']
-    asset_name = asset_pattern.format(version=tag.removeprefix('v'))
+    version = release_version(repo, tag, prefix)
+    asset_name = asset_pattern.format(version=version)
     for asset in release['assets']:
         if asset['name'] == asset_name and asset['state'] == 'uploaded':
             digest = (asset.get('digest') or '').removeprefix('sha256:')
             if re.fullmatch(SHA256, digest):
-                return tag, digest
+                return version, digest
     print(f'{repo} {tag}: waiting for {asset_name} and its SHA-256 digest')
     return None
 
@@ -55,7 +65,7 @@ def go_pin():
         if release['stable']:
             for asset in release['files']:
                 if (asset['os'], asset['arch'], asset['kind']) == ('freebsd', 'amd64', 'archive'):
-                    return release['version'], asset['sha256']
+                    return release_version('Go', release['version'], 'go'), asset['sha256']
     raise ConfigError('Go: no stable FreeBSD amd64 archive found')
 
 
@@ -78,11 +88,8 @@ def wordpress_pin(current):
 
 
 def is_newer(name, current, candidate):
-    def parts(tag):
-        match = re.fullmatch(r'(?:bun-v|go|v)?([0-9]+(?:\.[0-9]+){1,2})', tag)
-        if not match:
-            raise ConfigError(f'{name}: unexpected release tag {tag!r}')
-        return tuple(map(int, match[1].split('.')))
+    def parts(version):
+        return tuple(map(int, release_version(name, version).split('.')))
 
     new = parts(candidate)
     if not current:
@@ -96,16 +103,25 @@ def package_requests(manifests):
         parent = manifests.get(record['parent'], {}).get('runtime', {})
         if not parent.get('base') or parent['freebsd_release'] != '15.1':
             raise ConfigError(f'{name}: update the FreeBSD package lookup for this base release')
-        yield name, package, record.get('version') or '-'
+        current = package_entry(record, package)
+        yield name, package, current.removeprefix(package + '-') if current != package else '-'
+
+
+def package_entry(record, package):
+    matches = [entry for entry in record['packages']
+               if entry == package or re.fullmatch(rf'{re.escape(package)}-{PKG_VERSION}', entry)]
+    if len(matches) != 1:
+        raise ConfigError(f'{record["name"]}: expected exactly one {package} entry')
+    return matches[0]
 
 
 def set_package(record, package, version):
-    current = record.get('version', '')
-    matches = [entry for entry in record['packages'] if entry in (package, f'{package}-{current}')]
-    if len(matches) != 1:
-        raise ConfigError(f'{record["name"]}: expected exactly one {package} entry')
-    record['packages'] = [f'{package}-{version}' if entry == matches[0] else entry for entry in record['packages']]
-    record['version'] = version
+    match = re.fullmatch(PKG_VERSION, version)
+    if not match:
+        raise ConfigError(f'{record["name"]}: invalid package version {version!r}')
+    current = package_entry(record, package)
+    record['packages'] = [f'{package}-{version}' if entry == current else entry for entry in record['packages']]
+    record['version'] = match[1]
 
 
 def update(catalog, versions, binaries_only=False):
@@ -122,18 +138,15 @@ def update(catalog, versions, binaries_only=False):
         else:
             pin = wordpress_pin(current)
         if pin and is_newer(name, current, pin[0]):
-            if not re.fullmatch(VERSION, pin[0]) or not re.fullmatch(SHA256, pin[1]):
-                raise ConfigError(f'{name}: invalid version or digest')
+            if not re.fullmatch(SHA256, pin[1]):
+                raise ConfigError(f'{name}: invalid digest')
             record['version'], manifest['sha256'] = pin
 
     if not binaries_only:
         if set(versions) != set(PORTS):
             raise ConfigError('FreeBSD package results do not match the catalog')
         for name, package, _ in package_requests(manifests):
-            version = versions[name]
-            if not re.fullmatch(VERSION, version):
-                raise ConfigError(f'{name}: invalid package version')
-            set_package(manifests[name]['runtime'], package, version)
+            set_package(manifests[name]['runtime'], package, versions[name])
 
     for name, manifest in manifests.items():
         if dump(manifest) != before[name]:

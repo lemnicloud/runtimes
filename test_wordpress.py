@@ -15,6 +15,7 @@ import zipfile
 import urllib.parse
 
 from runtime_test_support import lua_sdk_path
+from update_versions import package_entry
 
 ROOT=Path(__file__).resolve().parent
 TREE=ROOT/'catalog/wordpress'
@@ -31,7 +32,7 @@ class WordPressManifestTest(unittest.TestCase):
         wp=json.loads((TREE/'runtime.json').read_text())
         def package_names(manifest):
             definition = manifest['runtime']
-            pin = 'php85-' + definition.get('version', '')
+            pin = package_entry(definition, 'php85')
             return ['php85' if package == pin else package for package in definition['packages']]
 
         self.assertEqual(package_names(lighttpd), package_names(wp))

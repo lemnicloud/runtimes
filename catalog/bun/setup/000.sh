@@ -1,7 +1,7 @@
 set -eu
 
 name=bun-freebsd-x64
-base="https://github.com/oven-sh/bun/releases/download/${VERSION}"
+base="https://github.com/oven-sh/bun/releases/download/bun-v${VERSION}"
 
 fetch -qo "/tmp/${name}.zip" "${base}/${name}.zip"
 sha256 -c "$VERSION_SHA256" "/tmp/${name}.zip"

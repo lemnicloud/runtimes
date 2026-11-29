@@ -40,7 +40,7 @@
     "target_binary_example": "./target",
     "target_binary_example_editor": "./target",
     "rpc": "",
-    "version": "go1.27.4"
+    "version": "1.27.4"
   },
   "files": null,
   "setup_commands": [
