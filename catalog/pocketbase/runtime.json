@@ -41,7 +41,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
-    "version": "0.41.1"
+    "version": "0.42.3"
   },
   "files": [
     {
@@ -65,5 +65,5 @@
   ],
   "text": {},
   "icon": "icon.svg",
-  "sha256": "722f1dc478d4f6cccf967d4eece89242fa0260a28c8eb5f425382543d305bfe0"
+  "sha256": "da6010ddbdf4d6a267f4dd7aa6d9938a04cb2ec5a005bdbc18e9c1e8bcd8ebd5"
 }
