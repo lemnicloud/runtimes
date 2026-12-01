@@ -24,7 +24,7 @@
     "min_memory_mb": 512,
     "name": "python-3",
     "packages": [
-      "python314-3.14.10"
+      "python314-3.14.10_1"
     ],
     "parent": "base-15-1-r7",
     "pools": [

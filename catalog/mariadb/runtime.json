@@ -23,7 +23,7 @@
     "min_memory_mb": 0,
     "name": "mariadb",
     "packages": [
-      "mariadb118-server-11.8.10",
+      "mariadb118-server-11.8.10_1",
       "openssl"
     ],
     "parent": "base-15-1-r7",

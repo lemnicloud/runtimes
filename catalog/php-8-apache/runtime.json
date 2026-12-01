@@ -23,7 +23,7 @@
     "name": "php-8-apache",
     "packages": [
       "apache24",
-      "php85-8.5.13",
+      "php85-8.5.13_1",
       "php85-extensions",
       "php85-bcmath",
       "php85-curl",
