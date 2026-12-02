@@ -10,7 +10,7 @@
     "display_name": "PHP",
     "enabled": true,
     "entrypoint": "",
-    "env_reference": "https://angelbase.lemniskett.moe/docs/runtimes/php-8/#port-and-environment",
+    "env_reference": "https://angelbase.ai.id/docs/runtimes/php-8/#port-and-environment",
     "envs": null,
     "example_build_script": "",
     "example_build_script_prefill": false,

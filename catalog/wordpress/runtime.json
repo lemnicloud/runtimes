@@ -10,7 +10,7 @@
     "display_name": "WordPress",
     "enabled": true,
     "entrypoint": "/usr/local/bin/angelcloud-wordpress",
-    "env_reference": "https://angelbase.lemniskett.moe/docs/applications/wordpress/#advanced-settings",
+    "env_reference": "https://angelbase.ai.id/docs/applications/wordpress/#advanced-settings",
     "envs": {
       "WORDPRESS_MAX_UPLOAD_SIZE": "64M",
       "WORDPRESS_SUB_PATH": "/",
