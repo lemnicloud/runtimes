@@ -27,7 +27,7 @@ FIELDS = set('''name base_packages packages envs smoke_tests pools audit_policy 
  default_port private required_envs min_cpu min_memory_mb shell required_mount_path requirements
  example_source_filename example_source_code example_build_script example_entrypoint_editor
  env_reference base parent freebsd_release service_user example_build_script_prefill'''.split())
-OPTIONAL = {'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version'}
+OPTIONAL = {'ondemand', 'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version'}
 FIELDS |= OPTIONAL
 MANAGED = FIELDS | {'files', 'setup_commands', 'icon'}
 SYSTEM = {'id', 'created', 'updated', 'definition_hash'}
@@ -262,6 +262,11 @@ def load_record(tree):
         runtime[field] = local_path(tree, source).read_bytes().decode('utf-8')
     if set(runtime) - FIELDS or (FIELDS - OPTIONAL) - set(runtime):
         raise ConfigError(f'{tree}: runtime fields differ: missing={sorted(FIELDS-set(runtime))}, unknown={sorted(set(runtime)-FIELDS)}')
+    if 'ondemand' in runtime:
+        if not isinstance(runtime['ondemand'], bool):
+            raise ConfigError(f'{tree}: ondemand must be a boolean')
+        if runtime['base'] and runtime['ondemand']:
+            raise ConfigError(f'{tree}: base runtimes cannot enable ondemand')
     if runtime['name'] != tree.name or not NAME.fullmatch(tree.name):
         raise ConfigError(f'{tree}: name must match directory (renames require explicit database migration)')
     if not isinstance(runtime['pools'], list) or not all(isinstance(p, str) for p in runtime['pools']):
@@ -351,6 +356,8 @@ def plan(api, configs):
     schema = api.schema()
     fields = {f['name'] for f in schema['fields']} - SYSTEM - {'icon'}
     for record, _ in configs:
+        if 'ondemand' in fields:
+            record.setdefault('ondemand', False)
         if 'version' in fields and 'version' not in record:
             record['version'] = ''
         if 'version' not in fields and record.get('version') == '':

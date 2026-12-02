@@ -31,6 +31,7 @@
     "pools": [
       "x"
     ],
+    "ondemand": true,
     "private": false,
     "required_envs": {
       "DATABASE_URL": {

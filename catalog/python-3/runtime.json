@@ -30,6 +30,7 @@
     "pools": [
       "x"
     ],
+    "ondemand": true,
     "private": false,
     "required_envs": null,
     "required_mount_path": "",

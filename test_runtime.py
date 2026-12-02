@@ -11,7 +11,7 @@ import runtime
 
 def record(name='base', **extra):
     row = {field: '' for field in runtime.FIELDS}
-    row.update(id='runtimeid', name=name, base=True, enabled=True, pools=['poolid'],
+    row.update(id='runtimeid', name=name, base=True, ondemand=False, enabled=True, pools=['poolid'],
                parent='', files=[], setup_commands=[], envs={}, smoke_tests=[],
                base_packages=['FreeBSD-set-minimal-jail'], packages=[], icon='',
                example_source_code='print("hello")\r\n', example_build_script='echo ok\n')
@@ -48,6 +48,19 @@ class RuntimeTest(unittest.TestCase):
     def export(self, row, icon=None):
         runtime.write_record(self.root, row, {'runtimeid': 'base'}, {'poolid': 'pool'}, icon)
         return self.root / row['name']
+
+    def test_legacy_manifest_defaults_to_ondemand_disabled(self):
+        row = record()
+        legacy = row.copy()
+        del legacy['ondemand']
+        configs = runtime.load_catalog(self.export(legacy))
+        changes, _, _ = runtime.plan(FakeAPI([row]), configs)
+        self.assertEqual(changes, [])
+
+    def test_base_cannot_enable_ondemand(self):
+        tree = self.export(record(ondemand=True))
+        with self.assertRaisesRegex(runtime.ConfigError, 'base runtimes cannot enable ondemand'):
+            runtime.load_record(tree)
 
     def test_exact_roundtrip(self):
         row = record(files=[{'path': '/z', 'contents': 'z\r\n', 'mode': '0600', 'owner': 1000},
