@@ -27,11 +27,11 @@ FIELDS = set('''name base_packages packages envs smoke_tests pools audit_policy 
  default_port private required_envs min_cpu min_memory_mb shell required_mount_path requirements
  example_source_filename example_source_code example_build_script example_entrypoint_editor
  env_reference base parent freebsd_release service_user example_build_script_prefill'''.split())
-OPTIONAL = {'ondemand', 'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version'}
+OPTIONAL = {'ondemand', 'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version', 'skill'}
 FIELDS |= OPTIONAL
 MANAGED = FIELDS | {'files', 'setup_commands', 'icon'}
 SYSTEM = {'id', 'created', 'updated', 'definition_hash'}
-TEXT = {'example_source_code': 'examples/source.txt', 'example_build_script': 'examples/build.sh'}
+TEXT = {'example_source_code': 'examples/source.txt', 'example_build_script': 'examples/build.sh', 'skill': 'SKILL.md'}
 NAME = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
 VERSION = r'[A-Za-z0-9][A-Za-z0-9._+,-]{0,127}'
 SHA256 = r'[0-9a-f]{64}'
@@ -239,7 +239,7 @@ def write_record(root, record, runtimes, pools, icon):
     if record.get('setup_commands') is None:
         manifest['setup_commands'] = None
     for field, source in TEXT.items():
-        if runtime[field]:
+        if runtime.get(field):
             write(source, runtime.pop(field).encode('utf-8'))
             manifest['text'][field] = source
     if icon is not None:
