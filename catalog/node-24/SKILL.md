@@ -1,5 +1,5 @@
 ---
-name: use_runtime_node_24
+name: use-runtime-node-24
 description: Runtime guide for Node.js 24 services: Node 24.22.3 with npm and yarn, build and start commands, PORT binding, and pitfalls. Load when creating, configuring, deploying, or debugging a service on the node-24 runtime.
 ---
 

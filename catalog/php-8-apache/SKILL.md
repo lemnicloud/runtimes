@@ -1,5 +1,5 @@
 ---
-name: use_runtime_php_8_apache
+name: use-runtime-php-8-apache
 description: Runtime guide for PHP services on Apache 2.4 and PHP-FPM 8.5 with .htaccess support: launcher usage, docroot, environment variables, OPcache, HTTPS detection. Load when creating, configuring, deploying, or debugging a service on the php-8-apache runtime.
 ---
 

@@ -1,5 +1,5 @@
 ---
-name: use_runtime_pocketbase
+name: use-runtime-pocketbase
 description: Runtime guide for PocketBase services: public web app on port 8090, data volume, first administrator operation, data directories, and day-2 tasks. Load when creating, setting up, or operating a PocketBase service.
 ---
 

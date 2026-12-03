@@ -1,5 +1,5 @@
 ---
-name: use_runtime_go
+name: use-runtime-go
 description: Runtime guide for Go services: Go 1.27.4, CGO_ENABLED=0 limits, compiled binary build and start, PORT binding. Load when creating, configuring, deploying, or debugging a service on the go runtime.
 ---
 

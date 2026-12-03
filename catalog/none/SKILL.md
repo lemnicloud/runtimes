@@ -1,5 +1,5 @@
 ---
-name: use_runtime_none
+name: use-runtime-none
 description: Runtime guide for the none runtime: a minimal FreeBSD environment for static binaries and shell scripts, with no compiler or interpreter. Load when deploying a prebuilt binary, a shell worker, or a downloaded release such as Caddy.
 ---
 

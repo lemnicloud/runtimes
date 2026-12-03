@@ -1,5 +1,5 @@
 ---
-name: use_runtime_pocketid
+name: use-runtime-pocketid
 description: Runtime guide for Pocket ID services (passkey OpenID Connect provider): port 1411, required ENCRYPTION_KEY, APP_URL, database options, first administrator setup link, and day-2 tasks. Load when creating, setting up, or operating a Pocket ID service.
 ---
 

@@ -1,5 +1,5 @@
 ---
-name: use_runtime_python_3
+name: use-runtime-python-3
 description: Runtime guide for Python 3 services: Python 3.14.10, the /srv/.venv virtualenv behavior, pip builds, start commands, PORT binding. Load when creating, configuring, deploying, or debugging a service on the python-3 runtime.
 ---
 

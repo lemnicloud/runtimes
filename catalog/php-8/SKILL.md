@@ -1,5 +1,5 @@
 ---
-name: use_runtime_php_8
+name: use-runtime-php-8
 description: Runtime guide for PHP services on lighttpd and PHP-FPM 8.5: launcher usage, document root and front controller routing, PHP-FPM and OPcache variables, no .htaccess. Load when creating, configuring, deploying, or debugging a service on the php-8 runtime.
 ---
 

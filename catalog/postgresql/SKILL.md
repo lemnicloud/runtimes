@@ -1,5 +1,5 @@
 ---
-name: use_runtime_postgresql
+name: use-runtime-postgresql
 description: Runtime guide for PostgreSQL 18 services: private network and data volume prerequisites, first-run admin password operation, user and database management operations, connection strings, and day-2 tasks. Load when creating, setting up, connecting to, or operating a PostgreSQL service.
 ---
 

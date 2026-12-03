@@ -1,5 +1,5 @@
 ---
-name: use_runtime_mariadb
+name: use-runtime-mariadb
 description: Runtime guide for MariaDB 11.8 services: private network and data volume prerequisites, first-run root password operation, user and database management operations, connection strings, and day-2 tasks. Load when creating, setting up, connecting to, or operating a MariaDB or MySQL compatible service.
 ---
 

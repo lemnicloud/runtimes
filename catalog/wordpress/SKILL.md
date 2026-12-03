@@ -1,5 +1,5 @@
 ---
-name: use_runtime_wordpress
+name: use-runtime-wordpress
 description: Runtime guide for WordPress services: MariaDB and private network prerequisites, the exact post_install sequence (connect database, install, dashboard), user and site operations, wp-content volume, subpath and upload variables, and day-2 tasks. Load when creating, setting up, or operating a WordPress service.
 ---
 
@@ -15,7 +15,7 @@ description: Runtime guide for WordPress services: MariaDB and private network p
 - Docs: https://angelbase.ai.id/docs/applications/wordpress/
 
 ## Full setup sequence
-1. **MariaDB**: if none exists, create one (`use_runtime_mariadb` skill), deploy, run its `admin.password`.
+1. **MariaDB**: if none exists, create one (`use-runtime-mariadb` skill), deploy, run its `admin.password`.
 2. Make sure a private network exists and MariaDB is on it (`networks list`).
 3. **Dedicated database user**: on MariaDB run `user.create` as a header action on table `users` with `create_database: true`, a short username such as `wp` (database name equals the username), and a generated password. Keep the password for step 7. Do not use `root`.
 4. **Create the service**: runtime `wordpress`, same `network`, volume at `wp-content`, smallest tier. Set `WORDPRESS_SUB_PATH`, `WORDPRESS_TABLE_PREFIX`, `WORDPRESS_MAX_UPLOAD_SIZE` now if the user wants non-defaults. No required environment variables.
