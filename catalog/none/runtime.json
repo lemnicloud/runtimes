@@ -42,7 +42,8 @@
   "files": null,
   "setup_commands": null,
   "text": {
-    "example_source_code": "examples/source.txt"
+    "example_source_code": "examples/source.txt",
+    "skill": "SKILL.md"
   },
   "icon": null
 }

@@ -49,7 +49,8 @@
   ],
   "text": {
     "example_source_code": "examples/source.txt",
-    "example_build_script": "examples/build.sh"
+    "example_build_script": "examples/build.sh",
+    "skill": "SKILL.md"
   },
   "icon": "icon.webp",
   "sha256": "063e079bf195da4bc2a1f424be26f20a57d64e0b7cc951cab943e6341a4ec0d3"

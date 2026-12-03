@@ -64,7 +64,9 @@
   "setup_commands": [
     "setup/000.sh"
   ],
-  "text": {},
+  "text": {
+    "skill": "SKILL.md"
+  },
   "icon": "icon.svg",
   "sha256": "da6010ddbdf4d6a267f4dd7aa6d9938a04cb2ec5a005bdbc18e9c1e8bcd8ebd5"
 }

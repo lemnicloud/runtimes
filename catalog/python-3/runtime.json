@@ -63,7 +63,8 @@
   ],
   "text": {
     "example_source_code": "examples/source.txt",
-    "example_build_script": "examples/build.sh"
+    "example_build_script": "examples/build.sh",
+    "skill": "SKILL.md"
   },
   "icon": "icon.webp"
 }

@@ -47,7 +47,8 @@
   ],
   "text": {
     "example_source_code": "examples/source.txt",
-    "example_build_script": "examples/build.sh"
+    "example_build_script": "examples/build.sh",
+    "skill": "SKILL.md"
   },
   "icon": "icon.png",
   "sha256": "59092091f9b87e7c005ea8d3e1667b5b04881c2c9b21c47152635377b0f91ed4"

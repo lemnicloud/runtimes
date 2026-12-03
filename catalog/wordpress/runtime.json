@@ -141,7 +141,9 @@
   "setup_commands": [
     "setup/000.sh"
   ],
-  "text": {},
+  "text": {
+    "skill": "SKILL.md"
+  },
   "icon": "icon.webp",
   "sha256": "053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79"
 }

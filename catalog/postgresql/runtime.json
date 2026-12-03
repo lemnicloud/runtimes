@@ -87,6 +87,8 @@
     }
   ],
   "setup_commands": null,
-  "text": {},
+  "text": {
+    "skill": "SKILL.md"
+  },
   "icon": "icon.webp"
 }
