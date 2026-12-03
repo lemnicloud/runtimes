@@ -362,6 +362,10 @@ def plan(api, configs):
             record['version'] = ''
         if 'version' not in fields and record.get('version') == '':
             record.pop('version', None)
+        if 'skill' in fields and 'skill' not in record:
+            record['skill'] = ''
+        if 'skill' not in fields and record.get('skill') == '':
+            record.pop('skill', None)
         if set(record) != fields:
             raise ConfigError(f'{record["name"]}: manifest and target schema fields differ; export from this target first')
     existing = index(api.records('runtimes'))
