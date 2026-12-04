@@ -80,6 +80,6 @@
     "example_build_script": "examples/build.sh",
     "skill": "SKILL.md"
   },
-  "icon": null,
+  "icon": "icon.svg",
   "sha256": "59e1af4120954f662dbbc613ad3a6dc2a14c60103a8a05730d6d530a2a991e82"
 }
