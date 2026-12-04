@@ -60,7 +60,7 @@ A project from `npm create cloudflare` works as is, TypeScript included. `angelc
 
 ## Pitfalls
 - Default port when `PORT` is unset is 8787. Web services always get `PORT` from the platform.
-- `request.url` is `http://` behind the platform's TLS, and there is no `CF-Connecting-IP`; the client address is in `X-Real-IP` and `X-Forwarded-For`, the original scheme in `X-Forwarded-Proto`.
+- As on Cloudflare, `request.url` keeps the client's scheme (`https://` behind the platform's TLS), and `request.headers.get("CF-Connecting-IP")` is the client address, set by the platform's edge and never the client's own value. `X-Real-IP` and `X-Forwarded-For` carry the same address.
 - `console.log` output and errors are in the service logs.
 
 ## Platform rules that apply to every code runtime

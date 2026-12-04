@@ -33,6 +33,10 @@ The npm `workerd` package (a dependency of `miniflare` and `wrangler`) has no Fr
 
 npm 12 blocks dependency install scripts unless approved, so `npm install` warns that `workerd` and `esbuild` scripts were blocked; that is expected. A wrangler project's own esbuild works without its postinstall.
 
+## Proxy headers
+
+The workerd build (`lemnicloud/workerd-freebsd-build` patch `0005`) makes `workerd serve` on a wrangler config take the request's scheme from `X-Forwarded-Proto`, so `request.url` is `https://` behind kproxy's TLS. `client_ip_header` `CF-Connecting-IP` in `runtime.json` has kproxy set that header to the client address on every request to these services, overwriting the client's own.
+
 ## Environment
 
 | Variable | Value |
