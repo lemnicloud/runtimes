@@ -6,7 +6,7 @@
     "base_packages": null,
     "compiled_default": false,
     "default_port": 8080,
-    "description": "WordPress on lighttpd and PHP, with persistent plugins, themes and uploads. Connect a separate MariaDB service.",
+    "description": "Create any website with flexible design tools and the power of blocks.",
     "display_name": "WordPress",
     "enabled": true,
     "entrypoint": "/usr/local/bin/angelcloud-wordpress",
