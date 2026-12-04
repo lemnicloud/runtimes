@@ -6,11 +6,11 @@
     "base_packages": null,
     "compiled_default": false,
     "default_port": 0,
-    "description": "Cloudflare Workers compatible JavaScript runtime for wrangler.jsonc projects or a single Worker script.",
+    "description": "Cloudflare Workers compatible JavaScript runtime.",
     "display_name": "workerd",
     "enabled": true,
     "entrypoint": "",
-    "env_reference": "https://developers.cloudflare.com/workers/wrangler/configuration/",
+    "env_reference": "https://developers.cloudflare.com/workers/wrangler/configuration/#environments",
     "envs": {
       "PATH": "/usr/local/workerd/bin:/usr/local/bin:/usr/bin:/bin"
     },
