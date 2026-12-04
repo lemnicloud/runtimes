@@ -16,6 +16,7 @@ RELEASES = {
     'pocketbase': ('lemnicloud/pocketbase-freebsd-build', 'v', 'pocketbase-v{version}-freebsd-amd64.tar.zst'),
     'pocketid': ('pocket-id/pocket-id', 'v', 'pocket-id_freebsd_amd64'),
     'vaultwarden': ('lemnicloud/vaultwarden-freebsd-build', '', 'vaultwarden-v{version}-freebsd-amd64.tar.zst'),
+    'workerd': ('lemnicloud/workerd-freebsd-build', 'v', 'workerd-v{version}-freebsd-amd64.tar.zst'),
 }
 PORTS = {
     'mariadb': 'mariadb118-server',

@@ -1,0 +1,14 @@
+// A single-file Worker. For npm packages, bindings (KV, D1, R2, Durable
+// Objects, Queues, ...), static assets and other Worker features, deploy
+// your own Git repository with a wrangler.json or wrangler.jsonc instead.
+export default {
+  async fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+
+    if (pathname === "/") {
+      return new Response("Hello from angelbase!");
+    }
+
+    return Response.json({ error: "Not Found" }, { status: 404 });
+  },
+};
