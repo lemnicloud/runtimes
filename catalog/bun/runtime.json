@@ -35,7 +35,7 @@
     "smoke_tests": [
       "bun --version"
     ],
-    "sort_order": 1,
+    "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
