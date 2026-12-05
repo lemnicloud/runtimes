@@ -1,6 +1,6 @@
 ---
 name: use-runtime-bun
-description: Runtime guide for Bun services: Bun 1.4.5 build and start commands, port binding, TypeScript handling, bundling, and pitfalls. Load when creating, configuring, deploying, or debugging a service on the bun runtime.
+description: Bun (JavaScript, TypeScript).
 ---
 
 # Bun runtime

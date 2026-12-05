@@ -1,6 +1,6 @@
 ---
 name: use-runtime-wordpress
-description: Runtime guide for WordPress services: MariaDB and private network prerequisites, the exact post_install sequence (connect database, install, dashboard), user and site operations, wp-content volume, subpath and upload variables, and day-2 tasks. Load when creating, setting up, or operating a WordPress service.
+description: WordPress.
 ---
 
 # WordPress runtime (application)

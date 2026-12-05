@@ -1,6 +1,6 @@
 ---
 name: use-runtime-workerd
-description: Runtime guide for workerd services (Cloudflare Workers compatible): wrangler.json/wrangler.jsonc projects as created by create-cloudflare, npm install build, angelcloud-workerd start command, supported config fields and bindings, and the .wrangler volume for state. Load when creating, configuring, deploying, or debugging a service on the workerd runtime.
+description: Cloudflare Workers compatible (wrangler).
 ---
 
 # workerd runtime

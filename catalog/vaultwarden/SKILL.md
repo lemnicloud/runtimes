@@ -1,6 +1,6 @@
 ---
 name: use-runtime-vaultwarden
-description: Runtime guide for Vaultwarden services (Bitwarden compatible server): port 8080, data volume, DATABASE_URL, DOMAIN, ADMIN_TOKEN, signups and SMTP variables, and day-2 tasks. Load when creating, configuring, or operating a Vaultwarden service.
+description: Vaultwarden, Bitwarden compatible.
 ---
 
 # Vaultwarden runtime (application)
