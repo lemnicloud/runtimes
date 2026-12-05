@@ -3,49 +3,67 @@ name: use-runtime-node-24
 description: Node.js 24.
 ---
 
-# Node.js 24 runtime
+# Node.js 24
 
-## What it is
-- Code runtime based on `base-15-1-r7`. Packages: `node24-24.22.3`, `npm-node24`, `yarn-node24`. Runs as user `node`, shell `/usr/local/bin/angelcloud-shell`.
-- Environment preset: `NODE_REPL_HISTORY` is empty, so a `node` REPL in Shell writes no history file.
-- Minimum 0.5 CPU and 512 MB. On-demand eligible (public web only). Not private, no volume required, not compiled.
-- `pnpm` is not in the package list. Use npm or yarn, or verify any other package manager in a build before relying on it.
+Runs JavaScript and TypeScript apps on Node.js 24 with npm or yarn. Pick it for Node.js servers such as Express or Fastify. pnpm isn't available.
 
-## Build and start
-| Setting | Repository service | Code editor service |
-| --- | --- | --- |
-| Start command | `node src/index.js` (example) | `node index.js` |
-| Source file | your repo | `index.js` |
-| Build script | `npm install` (example) | empty |
+## Prepare the project
 
-Use `npm ci` for reproducible builds when a lockfile exists, and run `npm run build` for TypeScript or bundled apps, then start the compiled output (for example `node dist/index.js`).
+- Listen on `0.0.0.0` and the port in the `PORT` variable: `app.listen(Number(process.env.PORT), "0.0.0.0")`. For Next.js, start with `next start -H 0.0.0.0 -p $PORT`.
+- Commit the lockfile (`package-lock.json` or `yarn.lock`). The service redeploys on its own when the runtime is upgraded (Stay Current is on by default), so builds must be reproducible.
+- Install packages and compile TypeScript or bundles in the build, never at start: the project directory is read-only while the service runs.
+- There is no C compiler, so native addons don't build, and prebuilt Linux binaries don't load. Prefer pure JavaScript packages.
+- npm skips dependency install scripts unless they are approved, so packages such as `esbuild`, `sharp`, and `prisma` don't run their `postinstall`. When a package needs a setup step, run it in the build yourself, for example `npx prisma generate`.
+- The app can write only to a volume or `/tmp`. `/tmp` is cleared whenever the service restarts, sleeps, or is replaced. Keep uploads and databases on a volume.
 
-## Port and binding
-Default service port 3000, exported as `PORT`. Always bind `0.0.0.0`:
-```js
-const http = require('node:http');
-const port = Number(process.env.PORT || 3000);
-http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('Hello from angelbase!\n');
-}).listen(port, '0.0.0.0', () => console.log(`Listening on port ${port}`));
+## Create and deploy
+
+Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+
+```json
+["runtime", "show", "node-24"]
 ```
-Frameworks: Express `app.listen(port, '0.0.0.0')`, Next.js `next start -H 0.0.0.0 -p $PORT`, Vite preview `--host 0.0.0.0 --port $PORT`.
 
-## Pitfalls
-- `node_modules` must be produced by the build. Do not install at start (`/srv` is read-only).
-- Set `NODE_ENV=production` with `env set <service> NODE_ENV=production` when the framework needs it. The build sees it too.
-- Native addons need to compile on FreeBSD; prefer pure JavaScript packages. Prebuilt Linux binaries will not work.
-- Persist uploads and databases on a volume, never in `/srv` or the working tree.
+From a repository, pass the build yourself. When `--start` is omitted, the start command is `node src/index.js`; pass `--start` for any other entry point.
 
-## Platform rules that apply to every code runtime
+```json
+["service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--repo", "<url>", "--build", "npm install"]
+```
 
-- Web service: type `web` with a port (platform default for your own code is 3000). `PORT` carries it. The process must listen on `0.0.0.0:$PORT`, never `127.0.0.1`. A worker (`--type worker`) has no port and no inbound traffic.
-- `/srv` (the checked-out source plus build output) is read-only at run time. Install dependencies and generate assets in the build script, not at start. Persistent data goes on a volume mounted under `/srv/<mount path>` (`volume create`). `/tmp` and `/var/tmp` are scratch and vanish when the cell is replaced.
-- A service with a volume runs exactly one cell and has a short interruption on each deploy. Without a volume, new cells start before old ones stop.
-- The build script (`--build`) runs after checkout from the working directory (`--root-dir`) with the service's environment. A failing command aborts the deploy and the previous release keeps running. Defaults: 5 minute limit and 1 GB disk outside `/srv` and the build cache. Never start daemons or watchers in the build; they are killed when it ends. `$ANGEL_BUILD_CACHE` is a directory that survives between builds for custom caches.
-- The start command (`--start`) runs from the working directory and must stay in the foreground.
-- Repository service: `--repo`, `--ref`, optional `--root-dir`, `--build`, `--start`. Private repositories use a Git secret (`--git-secret`), never credentials in the URL. Code editor service: `--source-filename` (one filename, no directories) and `--source-code` (single file, up to 512 KB). A service uses either a repository or the editor, never both.
-- The runtime cannot be changed after creation. `env set` and `env unset` change only the named variables. Mark credentials with `--secret KEY` and build-only variables with `--build KEY`.
-- Before creating, read `runtime show <slug>` for the examples and the tiers, smallest first. Use the smallest tier unless the user asks otherwise. `service create` fills in the start command, build script, port, and compiled settings from the runtime. Then follow `service-create` and `service-deploy`.
-- With `--stay-current` on, the service is rebuilt automatically when this runtime is upgraded, so builds must be reproducible.
+```json
+["service", "deploy", "web"]
+```
+
+For TypeScript or a framework with a build step, include dev dependencies and start the output:
+
+```json
+["service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--repo", "<url>", "--build", "npm ci --include=dev && npm run build", "--start", "node dist/index.js"]
+```
+
+For a single file in the Code editor, the start command `node index.js` is filled in. The editor can't install packages, so use only Node.js built-in modules. Start from the example source that `runtime show` returns.
+
+```json
+["service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--source-filename", "index.js", "--source-code", "<code>"]
+```
+
+A background process with no HTTP server is a worker: add `"--type", "worker"` and keep it in the foreground.
+
+## Everyday tasks
+
+- Set variables: `["env", "set", "web", "NODE_ENV=production", "DATABASE_URL=...", "--secret", "DATABASE_URL"]`. The service redeploys with them. `NODE_ENV` also reaches the build; see Troubleshooting.
+- Keep uploads or an embedded database on a volume, at the absolute path `/srv/data`:
+
+```json
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+```
+
+- Read logs with `service logs web` and build output with `release log web`.
+
+## Troubleshooting
+
+- `tsc: not found` or `vite: not found` in the build: `NODE_ENV=production` makes npm skip dev dependencies. Build with `npm ci --include=dev && npm run build`.
+- `Cannot find module` at start: the build didn't install it, or `--start` points at source that wasn't compiled. Check `release log web`, fix `--build` or `--start` with `service update`, and redeploy.
+- A package fails at run time with a missing binary or generated client: its install script was skipped. Run its setup command in the build, or replace it.
+- Build fails compiling native code (`node-gyp`): there is no C compiler. Use a pure JavaScript package.
+- Service never becomes healthy: the server listens on `localhost` or a fixed port. Listen on `0.0.0.0` and `PORT`.
+- Writes fail with a read-only error: write to a volume path or `/tmp`.

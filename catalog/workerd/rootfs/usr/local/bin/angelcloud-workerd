@@ -9,8 +9,8 @@ set -eu
 # (wrangler-config.mjs) and served from there, bundled with the project's own
 # esbuild (node_modules/.bin/esbuild) or else the system one.
 #
-# State (Durable Objects, KV, D1, ...) is kept in .wrangler/state/workerd when
-# .wrangler is a writable volume, else in /tmp, lost when the cell stops.
+# State (Durable Objects, KV, D1, ...) is kept in /srv/.wrangler/state/workerd when
+# a volume is mounted at .wrangler, else in /tmp, lost when the cell stops.
 #
 # workerd runs with --experimental, which KV, R2, D1, Queues, cron triggers,
 # Workflows and assets need.
@@ -27,9 +27,10 @@ else
 fi
 export WORKERD_ESBUILD
 
+# The volume mounts at /srv/.wrangler whatever the working directory (root_dir) is.
 data="$out/state"
-if [ -d .wrangler ] && [ -w .wrangler ]; then
-    data="$PWD/.wrangler/state/workerd"
+if [ -d /srv/.wrangler ] && [ -w /srv/.wrangler ]; then
+    data=/srv/.wrangler/state/workerd
 fi
 
 exec /usr/local/bin/workerd serve --experimental --data-dir "$data" \

@@ -3,62 +3,89 @@ name: use-runtime-mariadb
 description: MariaDB, MySQL compatible.
 ---
 
-# MariaDB runtime (application)
+# MariaDB
 
-## What it is
-- Ready-made application, MariaDB 11.8.10 (MySQL compatible), entrypoint `/usr/local/bin/angelcloud-mariadb`, packages `mariadb118-server` and `openssl`. Runs as UID 1000 (user `mariadb`).
-- **Private only**: no public URL, no Traffic tab, not on-demand eligible. Create it on a private network. Default and only port: 3306 (`PORT` overrides). Listens on `0.0.0.0` with `--skip-name-resolve`.
-- **Volume required**: attach one at mount path `data` (`/srv/data`). `MARIADB_DATADIR` defaults to `/srv/data/mysql` and must stay under `/srv/data` with no `..`. One cell only.
-- No required environment variables. The old `MARIADB_ROOT_PASSWORD` variable is ignored; use the actions below.
-- Shell exports `MYSQL_UNIX_PORT=/tmp/mariadb/mariadb.sock`, `MYSQL_TCP_PORT=$PORT`, history off. Client defaults use user `root` over the socket, so the `mariadb` client works in Shell without a password. TCP always needs the root password.
+A private MySQL-compatible database. It has no public URL; only services on the same private network reach it.
 
-## First-run sequence (setup order)
-1. Create the service on a private network (`network list`, or `network create <name>`), attach the volume, and deploy with `service deploy db`. Example names:
+## Create and set up
+
+Ask the user for the tier and volume size. Examples use network `backend`, service `db`, volume `db-data`.
+
+1. Reuse a network from `network list`, or create one.
 ```json
-["service", "create", "db", "--runtime", "mariadb", "--tier", "<smallest tier>", "--network", "backend"]
-["volume", "create", "db-data", "--service", "db", "--mount", "data", "--size", "<MB>"]
+["network", "create", "backend"]
 ```
-2. `action list db` shows the setup order: `admin.password`. On a fresh volume the server waits with TCP closed until this step runs.
-3. Run `action run db admin.password`. The password (8 to 1024 characters) is generated and printed once; pass `--password` to choose one. The first run creates the system tables in a staging directory, sets the `root` password, then starts the normal server. Skipping it leaves the service waiting.
-4. Give the user the password once. The account is always `root` (no custom username).
+2. Create the service. `runtime show mariadb` lists tiers, smallest first.
+```json
+["service", "create", "db", "--runtime", "mariadb", "--tier", "<tier>", "--network", "backend"]
+```
+3. Attach the required data volume. The service then runs one cell.
+```json
+["volume", "create", "db-data", "--service", "db", "--size", "<MB>"]
+```
+4. Start the deploy without waiting.
+```json
+["service", "deploy", "db", "--detach"]
+```
+5. Run `action list db` until `admin.password` is available, then run it to set the password of the administrator `root`. Leave out `--password` to generate one, or pass 8 to 1024 characters.
+```json
+["action", "run", "db", "admin.password"]
+```
+6. Wait for the deploy.
+```json
+["deployment", "show", "db", "--wait"]
+```
 
-Later runs rotate the password with no restart. Every `root` host account gets the same password, and `root@%` is created when needed for private network clients.
+Never wait on the deploy before step 5: a new database accepts no connections until `admin.password` has run. Show a generated password (20 characters) to the user once; it can't be shown again. Run `admin.password` again to replace a lost one. Variables such as `MARIADB_ROOT_PASSWORD` have no effect.
 
-## Actions
-| Key | Where | Field flags | Notes |
-| --- | --- | --- | --- |
-| `admin.password` | setup | `--password` | root setup and rotation |
-| `user.create` | table `users` | `--username` (max 128), `--password`, `--create-database` (default true) | account host is always `%`; no global privileges; with `--create-database` creates a same-named database and grants access only to that database |
-| `password.change` | `users` row | `--password` | |
-| `user.delete` | `users` row, **destructive** | none | removes the account and grants; databases and data are kept; active sessions block it |
-| `database.create` | table `databases` | `--database` (max 64), `--username` (optional existing account to grant access) | names cannot contain dots, slashes, backslashes, or trailing spaces; system names and the reserved `ac_rpc` marker names are rejected |
-| `database.delete` | `databases` row, **destructive** | `--confirm true` (required) | permanently deletes all data; accounts are kept; active sessions block it |
+## Connect an app
 
-Tables: `users` (column `username`; wildcard-host accounts only), `databases` (column `database`). List rows and their IDs with `action table db users` or `action table db databases`.
-
-Row identity: accounts and databases created through these actions carry hidden markers (a privilege-free `ac_rpc_<random>` role and an `ac_rpc=<random>` schema comment). Keep them intact. Objects without a marker are visible but read-only here; manage those from Shell. If a later step of creation fails the result is `execution_unknown`, with a locked account possibly left behind: inspect before retrying and never overwrite existing accounts.
-
-Privilege note: MariaDB keeps database privilege entries after a database is deleted, so recreating the same name can restore access for users who previously had it.
-
-## Running table actions
-- Table actions take `--table`; row actions also take `--row` with the row ID. The row supplies `username` or `database`, so never pass those for a row action.
+1. Give each app its own user and same-named database, not `root`:
 ```json
 ["action", "run", "db", "user.create", "--table", "users", "--username", "app"]
-["action", "run", "db", "password.change", "--table", "users", "--row", "<row id>"]
-["action", "run", "db", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "true", "--yes"]
 ```
-- A password left out is generated and printed once. Show it to the user exactly once and never repeat it; no action returns a stored password. A chosen `--password` is 8 to 1024 characters with no NUL or line breaks.
-- Destructive actions need an explicit yes from the user first, then `--yes`.
-- `action run` follows the run. If it returns before the run finishes, run the `next` command it prints.
-
-## Connecting from other services
-Same private network, hostname `<service>.<network>.internal`, port 3306. `network services <network>` lists each service's private endpoint.
-```text
-mysql://<user>:<password>@<service>.<network>.internal:3306/<database>
+2. Put the app on the network if needed: `service update app --network backend`.
+3. Read the endpoint (host:port) from `network services backend`. Don't assume port 3306.
+4. Build `mysql://<user>:<password>@<endpoint>/<database>`. Percent-encode the user and password, which generated passwords need: everything except letters, digits, `-`, `.`, `_`, `~` (`@` `%40`, `:` `%3A`, `#` `%23`, `/` `%2F`, `?` `%3F`, `%` `%25`). Separate host, user and password settings need no encoding.
+5. Store it as a secret under the name the app expects. A running app redeploys.
+```json
+["env", "set", "app", "DATABASE_URL=<url>", "--secret", "DATABASE_URL"]
 ```
-Store credentials as secret variables on the client service (`env set <client> DATABASE_URL=<url> --secret DATABASE_URL`). Give each app its own user and matching database (`user.create`, which creates the database by default) rather than `root`. The `wordpress` runtime connects to MariaDB through its own setup action using such a user.
 
-## Day 2
-- Backups: volume snapshots (`snapshot create <volume> <name>`) are crash-consistent, not logical dumps. `snapshot restore <volume> <snapshot> --name <new volume>` restores into a new volume. For a logical dump run `mariadb-dump` in Shell.
-- Custom authentication plugins on an existing local `root` account need manual migration to native password plus socket.
-- Logs go to stderr (`service logs <service>`).
+WordPress connects through its own action; see `use-runtime-wordpress`.
+
+## Manage users and databases
+
+List rows with `action table db users` and `action table db databases`; `action show db <action>` lists fields. Row actions take `--table <table> --row <id>` and fill the name from the row; don't pass it.
+
+- `user.create` (table `users`): `--username`, `--password`, `--create-database` (default on: a same-named database the user is granted). No server-wide rights. Up to 128 characters; `root`, `mysql`, `mariadb.sys` and `ac_rpc_…` are rejected. With the matching database, the username must also be a valid database name.
+- `password.change` (`users` row): `--password`.
+- `user.delete` (`users` row, destructive): removes the account and grants; data stays.
+- `database.create` (table `databases`): `--database`, optional `--username` (an account in the `users` table) to grant access. Up to 64 characters, no `.`, `/`, `\` or trailing space, not a system schema.
+- `database.delete` (`databases` row, destructive): needs `--confirm`. Deletes all data. Accounts stay, and a new database with the same name gives them their old access back.
+
+A left-out password is generated and printed once. Destructive actions need the user's yes, then `--yes`.
+```json
+["action", "run", "db", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "--yes"]
+```
+
+You can't run SQL. The user handles grants, imports and read-only rows (`root`, system schemas, anything made outside these actions) in the service's Shell tab in the console, where `mariadb` connects as `root` without a password.
+
+## Backups
+
+Snapshots are crash-consistent volume copies; take one before deleting data. Restoring creates a new volume.
+```json
+["snapshot", "create", "db-data", "<name>"]
+["snapshot", "restore", "db-data", "<snapshot>", "--name", "<new volume>"]
+```
+For a logical dump, the user runs `mariadb-dump` in the Shell tab.
+
+## Troubleshooting
+
+- First deploy never finishes: run `admin.password`, then `deployment show db --wait`.
+- App can't reach the host: same network, endpoint from `network services`.
+- Access denied: wrong or unencoded password. Reset it with `password.change` and update the secret.
+- Delete blocked by active connections: actions never close them. Stop the apps using it, or the user ends the sessions in the Shell tab.
+- "The selected row changed": read the table again for the new row ID.
+- `user.create` ends `execution_unknown`: a locked account and its database may exist. Check both tables; the user fixes them in the Shell tab before any retry.
+- Other errors: `service logs db`.

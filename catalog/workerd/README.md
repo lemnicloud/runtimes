@@ -17,7 +17,7 @@ So `angelcloud-workerd`:
 2. sets `WORKERD_ESBUILD` to `node_modules/.bin/esbuild` when the project has it (wrangler projects do), else `/usr/local/bin/esbuild`, since workerd looks for `node_modules` next to the config;
 3. `exec`s `workerd serve --experimental --data-dir <state> --socket-addr "http=*:$PORT" /tmp/angelcloud-workerd/wrangler.json` (8787 without `PORT`).
 
-State (Durable Objects, KV, D1, R2, Queues, Workflows, caches) goes to `.wrangler/state/workerd` when `.wrangler` is a writable directory, that is, a volume mounted at `.wrangler`; otherwise to `/tmp/angelcloud-workerd/state`, lost when the cell stops.
+State (Durable Objects, KV, D1, R2, Queues, Workflows, caches) goes to `/srv/.wrangler/state/workerd` when a volume is mounted at `.wrangler` (`required_mount_path`, so always `/srv/.wrangler`, whatever `root_dir` is); otherwise to `/tmp/angelcloud-workerd/state`, lost when the cell stops.
 
 Accepted top-level fields, from `struct Wrangler` in workerd's `src/workerd/server/cli/wrangler.rs`: `$schema`, `name`, `main`, `compatibility_date`, `compatibility_flags`, `vars`, `durable_objects`, `exports`, `migrations`, `kv_namespaces`, `r2_buckets`, `triggers`, `queues`, `workflows`, `d1_databases`, `secrets_store_secrets`, `ratelimits`, `no_bundle`, `assets`. Update `ACCEPTED` in `wrangler-config.mjs` when a workerd release changes them.
 

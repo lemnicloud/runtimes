@@ -3,54 +3,61 @@ name: use-runtime-python-3
 description: Python 3.
 ---
 
-# Python 3 runtime
+# Python 3
 
-## What it is
-- Code runtime based on `base-15-1-r7`. Package `python314-3.14.10_1`. Runs as user `python`, shell `/usr/local/bin/angelcloud-shell`.
-- Environment preset: `PATH=/srv/.venv/bin:/usr/local/python/bin:/usr/local/bin:/usr/bin:/bin` and `PYTHONUNBUFFERED=1` (prints reach logs immediately).
-- Minimum 0.5 CPU and 512 MB. On-demand eligible (public web only). Not private, no volume required, not compiled.
+Runs Python 3.14 apps, with packages installed by `pip`. Pick it for Flask, Django, and other Python servers and workers.
 
-## Virtualenv behavior (important)
-- `/usr/local/python/bin/pip` creates the virtualenv `/srv/.venv` the first time it runs, then installs into it. `pip`, `pip3`, `pip3.14` are the same wrapper.
-- `/usr/local/python/bin/python` (also `python3`, `python3.14`) runs the venv interpreter when `/srv/.venv` exists, otherwise `/usr/local/bin/python3.14`. Both wrappers unset `PYTHONHOME` and put the venv `bin` on `PATH`.
-- `/srv` is read-only at run time, so install packages in the build script. Console scripts like `gunicorn` or `uvicorn` are then on `PATH`.
+## Prepare the project
 
-## Build and start
-| Setting | Repository service | Code editor service |
-| --- | --- | --- |
-| Start command | `python3 main.py` | `python3 main.py` |
-| Source file | your repo | `main.py` |
-| Build script | `pip install -r requirements.txt` | empty (standard library only) |
+- List dependencies in `requirements.txt`, with pinned versions so builds are reproducible. The service redeploys on its own when the runtime is upgraded (Stay Current is on by default). Poetry and uv aren't installed; export a `requirements.txt` from them.
+- Install packages in the build with `pip` itself, not `python3 -m pip` or `pip install --user`. `python3` and console scripts such as `gunicorn` then find them at run time. Never install at start: the project directory is read-only while the service runs.
+- There is no C compiler, and PyPI has no prebuilt wheels for this platform, so packages with C or Rust extensions fail to install. Examples: `numpy`, `psycopg2` and `psycopg[binary]`, `cryptography`, `pydantic-core` (and so Pydantic 2 and FastAPI), `lxml`. Prefer pure Python packages, such as `pg8000` or `PyMySQL` for databases. Tell the user when the app depends on one of them.
+- Listen on `0.0.0.0` and the port in the `PORT` variable.
+- The app can write only to a volume or `/tmp`. `/tmp` is cleared whenever the service restarts, sleeps, or is replaced. Keep SQLite databases and uploads on a volume.
 
-Examples: `uvicorn app:app --host 0.0.0.0 --port $PORT`, `gunicorn -b 0.0.0.0:$PORT app:app`. Prefer plain `pip` so packages land in `/srv/.venv`.
+## Create and deploy
 
-## Port and binding
-Default service port 3000, exported as `PORT`. Starter:
-```python
-import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path != "/":
-            self.send_error(404); return
-        self.send_response(200); self.send_header("Content-Type", "text/plain"); self.end_headers()
-        self.wfile.write(b"Hello from angelbase!")
-HTTPServer(("0.0.0.0", int(os.getenv("PORT", 8080))), Handler).serve_forever()
+Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+
+```json
+["runtime", "show", "python-3"]
 ```
 
-## Pitfalls
-- Binding `127.0.0.1` makes the service unreachable.
-- Packages that need a C toolchain may fail to build; pick wheels or pure Python packages.
-- Writes (embedded database files, uploads, caches) must go to a volume or `/tmp`.
+From a repository, pass the build yourself. When `--start` is omitted, the start command is `python3 main.py`. For a web framework, pass a production server:
 
-## Platform rules that apply to every code runtime
+```json
+["service", "create", "web", "--runtime", "python-3", "--tier", "<tier>", "--repo", "<url>", "--build", "pip install -r requirements.txt", "--start", "gunicorn -b 0.0.0.0:$PORT app:app"]
+```
 
-- Web service: type `web` with a port (platform default for your own code is 3000). `PORT` carries it. The process must listen on `0.0.0.0:$PORT`, never `127.0.0.1`. A worker (`--type worker`) has no port and no inbound traffic.
-- `/srv` (the checked-out source plus build output) is read-only at run time. Install dependencies and generate assets in the build script, not at start. Persistent data goes on a volume mounted under `/srv/<mount path>` (`volume create`). `/tmp` and `/var/tmp` are scratch and vanish when the cell is replaced.
-- A service with a volume runs exactly one cell and has a short interruption on each deploy. Without a volume, new cells start before old ones stop.
-- The build script (`--build`) runs after checkout from the working directory (`--root-dir`) with the service's environment. A failing command aborts the deploy and the previous release keeps running. Defaults: 5 minute limit and 1 GB disk outside `/srv` and the build cache. Never start daemons or watchers in the build; they are killed when it ends. `$ANGEL_BUILD_CACHE` is a directory that survives between builds for custom caches.
-- The start command (`--start`) runs from the working directory and must stay in the foreground.
-- Repository service: `--repo`, `--ref`, optional `--root-dir`, `--build`, `--start`. Private repositories use a Git secret (`--git-secret`), never credentials in the URL. Code editor service: `--source-filename` (one filename, no directories) and `--source-code` (single file, up to 512 KB). A service uses either a repository or the editor, never both.
-- The runtime cannot be changed after creation. `env set` and `env unset` change only the named variables. Mark credentials with `--secret KEY` and build-only variables with `--build KEY`.
-- Before creating, read `runtime show <slug>` for the examples and the tiers, smallest first. Use the smallest tier unless the user asks otherwise. `service create` fills in the start command, build script, port, and compiled settings from the runtime. Then follow `service-create` and `service-deploy`.
-- With `--stay-current` on, the service is rebuilt automatically when this runtime is upgraded, so builds must be reproducible.
+```json
+["service", "deploy", "web"]
+```
+
+Other start commands: an ASGI app `uvicorn app:app --host 0.0.0.0 --port $PORT`; Django `gunicorn -b 0.0.0.0:$PORT mysite.wsgi`. The server must be listed in `requirements.txt`. For Django, add `python3 manage.py collectstatic --noinput` to the build and set `ALLOWED_HOSTS` to the service's host name.
+
+For a single file in the Code editor, use `main.py`; the start command is filled in. The editor can't install packages, so use only the standard library. Start from the example source that `runtime show` returns.
+
+```json
+["service", "create", "web", "--runtime", "python-3", "--tier", "<tier>", "--source-filename", "main.py", "--source-code", "<code>"]
+```
+
+A background process with no HTTP server, such as a queue consumer, is a worker: add `"--type", "worker"` and keep it in the foreground.
+
+## Everyday tasks
+
+- Set variables: `["env", "set", "web", "DATABASE_URL=...", "--secret", "DATABASE_URL"]`. The service redeploys with them.
+- Keep a SQLite database or uploads on a volume, at the absolute path `/srv/data`:
+
+```json
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+```
+
+- Read logs with `service logs web` and build output with `release log web`.
+
+## Troubleshooting
+
+- `ModuleNotFoundError` at start: the build didn't install it. Add it to `requirements.txt`, check that `--build` is `pip install -r requirements.txt`, and redeploy.
+- `gunicorn: not found` or `uvicorn: not found`: the server isn't in `requirements.txt`.
+- Build fails with `error: command 'cc' failed`, a missing compiler, or a missing Rust toolchain: a package builds an extension. Replace it with a pure Python alternative.
+- Service never becomes healthy: the server listens on `127.0.0.1` or a fixed port. Bind `0.0.0.0` and `PORT`.
+- Writes fail with a read-only error: write to a volume path or `/tmp`.

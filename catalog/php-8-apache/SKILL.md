@@ -3,63 +3,84 @@ name: use-runtime-php-8-apache
 description: PHP on Apache, with .htaccess.
 ---
 
-# PHP (Apache) runtime
+# PHP (Apache)
 
-## What it is
-- Code runtime on `base-15-1-r7` with Apache 2.4 (`apache24`) and PHP 8.5.13 via PHP-FPM over a unix socket. Runs as user `www-data` (UID 1000). Shell `/usr/local/bin/angelcloud-shell`.
-- Minimum 0.5 CPU and 512 MB. On-demand eligible (public web only). Not private, not compiled.
-- `.htaccess` is honored: the docroot is `AllowOverride All`, so rewrite rules are read per request. Use `php-8` (lighttpd) if you do not need `.htaccess`.
+Serves PHP 8.5 apps with Apache, reading each directory's `.htaccess`. Pick it for apps that ship `.htaccess` rewrite rules. When the app doesn't need `.htaccess`, `php-8` is simpler.
 
-## Build and start
-- Start command is the launcher: `angelcloud-php-apache <docroot>`. Editor starter: file `index.php`, command `angelcloud-php-apache /srv`. Repository with a public directory: `angelcloud-php-apache public`.
-- The launcher stays in the foreground, supervises Apache and PHP-FPM, exits 1 on bad config or if either process stops, and exits 0 on SIGTERM. `PORT` is required and must be 1024 or higher.
-- Directory index: `index.php`, `index.html`. Apache writes no request log; PHP output and the Apache error log go to service stdout.
-- Generated configs (`httpd.conf`, `php-fpm.conf`), socket, pid files, sessions and uploads live in the work dir (default `/tmp/.angelcloud-php-apache`). Nothing writes `/usr/local/etc`.
-- Extra Apache settings: `ANGEL_APACHE_INCLUDE` (file included in the vhost), `ANGEL_SERVER_NAME` (default `localhost`), `ANGEL_SERVER_ADMIN`, `ANGEL_APACHE_TIMEOUT` (60), `ANGEL_APACHE_KEEPALIVE_TIMEOUT` (5), `ANGEL_APACHE_MAX_KEEPALIVE_REQUESTS` (100).
-- Starter code:
-```php
-<?php
-header('Content-Type: text/plain; charset=UTF-8');
-echo "Hello from angelbase!";
-```
+## Prepare the project
 
-## PHP settings (environment variables)
-PHP 8.5.13 with extensions: bcmath, curl, exif, fileinfo, ftp, gd, gmp, intl, mbstring, mysqli, pcntl, pdo_mysql, pdo_pgsql, APCu, imagick, pgsql, redis, soap, sockets, sodium, zip, zlib, bz2, posix. OPcache is built in.
+- The server handles the port; the app needs no listening code.
+- When the framework has a `public/` directory, serve only that directory (see below), so code and config stay private.
+- Routing comes from `.htaccess`. Without rewrite rules, only existing files are served. For a front controller, use the framework's own `.htaccess`, or add `FallbackResource /index.php`.
+- `.htaccess` supports rewrites (`RewriteRule`), `Header`, `Expires`, compression, `Options`, `DirectoryIndex`, `FallbackResource`, `SetEnvIf`, and `Require all granted|denied`. These directives return 500: `php_value`, `php_flag`, `Order`, `Deny from`, `Allow from`, `Require ip`, and `AuthType Basic`. Wrap optional blocks in `<IfModule>`, or remove them.
+- Composer isn't installed. Commit `vendor/`, or download Composer in the build: `--build "curl -fsSLo composer.phar https://getcomposer.org/download/latest-stable/composer.phar && php composer.phar install --no-dev --optimize-autoloader"`.
+- Available extensions: bcmath, bz2, curl, exif, fileinfo, ftp, gd, gmp, imagick, intl, mbstring, mysqli, pcntl, pdo_mysql, pdo_pgsql, pgsql, posix, redis, soap, sockets, sodium, zip, zlib, APCu, and OPcache. Others can't be added.
+- The app can write only to a volume or `/tmp`. `/tmp` is cleared whenever the service restarts, sleeps, or is replaced. Point framework caches, compiled views, and logs at `/tmp` or a volume (for Laravel, `storage` and `bootstrap/cache`), and keep uploads on a volume. Prefer logging to stderr.
+- Requests arrive over plain HTTP. Detect HTTPS from `X-Forwarded-Proto` and the client IP from `X-Forwarded-For`, or configure the framework to trust the proxy:
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `PORT` | required (service port, default 3000) | listen port, 1024 to 65535 |
-| `PHP_FPM_PM_CONTROL` | `ondemand` | `static`, `ondemand`, or `dynamic` |
-| `PHP_FPM_PM_MAX_CHILDREN` | `5` | max workers |
-| `PHP_FPM_PM_START_SERVERS` / `MIN_SPARE_SERVERS` / `MAX_SPARE_SERVERS` | `2` / `2` / `3` | dynamic mode only |
-| `PHP_FPM_PM_PROCESS_IDLE_TIMEOUT` | `10s` | ondemand only |
-| `PHP_FPM_MAX_REQUESTS` | `500` | requests per worker |
-| `PHP_FPM_REQUEST_TIMEOUT` | `0` | no limit |
-| `PHP_MEMORY_LIMIT` | `128M` | memory_limit |
-| `PHP_MAX_EXECUTION_TIME` | `30` | seconds |
-| `PHP_ERROR_REPORTING` | `E_ALL` | ini syntax |
-| `PHP_DISPLAY_ERRORS` | `Off` | `On` or `Off` |
-| `PHP_OPCACHE_ENABLE` | `1` | `0` disables |
-| `PHP_OPCACHE_VALIDATE_TIMESTAMPS` | `1` | `0` means never recheck files |
-| `PHP_OPCACHE_REVALIDATE_FREQ` | `120` | seconds; `0` checks every request |
-| `PHP_SESSION_SAVE_PATH` | work dir `sessions/` | sessions are lost on restart; use Redis or a volume path for durable sessions |
-| `PHP_UPLOAD_TMP_DIR` | work dir `uploads/` | upload temp files |
-| `ANGEL_PHP_WORKDIR` | see below | holds generated config, socket, temp files |
-
-The environment reaches PHP workers (`clear_env` is off), so database URLs set on the service work with `getenv()`. Because of the 120 second default, code edits can take up to 2 minutes to appear until a redeploy or restart; set `PHP_OPCACHE_REVALIDATE_FREQ=0` while developing. PHP-FPM output and warnings go to service stdout. Traffic reaches the app over plain HTTP, so detect HTTPS with the `X-Forwarded-Proto` header:
 ```php
 if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') { $_SERVER['HTTPS'] = 'on'; }
 ```
-The client IP is in `X-Forwarded-For`. Put database credentials in service environment variables (secret), and writable files on a volume. `/srv` is read-only, so framework caches must point to `/tmp` or a volume (for example Laravel `storage` and `bootstrap/cache`).
 
-## Platform rules that apply to every code runtime
+- Service variables reach PHP; read them with `getenv()`.
+- The service redeploys on its own when the runtime is upgraded (Stay Current is on by default), so commit `composer.lock`.
 
-- Web service: type `web` with a port (platform default for your own code is 3000). `PORT` carries it. The process must listen on `0.0.0.0:$PORT`, never `127.0.0.1`. A worker (`--type worker`) has no port and no inbound traffic.
-- `/srv` (the checked-out source plus build output) is read-only at run time. Install dependencies and generate assets in the build script, not at start. Persistent data goes on a volume mounted under `/srv/<mount path>` (`volume create`). `/tmp` and `/var/tmp` are scratch and vanish when the cell is replaced.
-- A service with a volume runs exactly one cell and has a short interruption on each deploy. Without a volume, new cells start before old ones stop.
-- The build script (`--build`) runs after checkout from the working directory (`--root-dir`) with the service's environment. A failing command aborts the deploy and the previous release keeps running. Defaults: 5 minute limit and 1 GB disk outside `/srv` and the build cache. Never start daemons or watchers in the build; they are killed when it ends. `$ANGEL_BUILD_CACHE` is a directory that survives between builds for custom caches.
-- The start command (`--start`) runs from the working directory and must stay in the foreground.
-- Repository service: `--repo`, `--ref`, optional `--root-dir`, `--build`, `--start`. Private repositories use a Git secret (`--git-secret`), never credentials in the URL. Code editor service: `--source-filename` (one filename, no directories) and `--source-code` (single file, up to 512 KB). A service uses either a repository or the editor, never both.
-- The runtime cannot be changed after creation. `env set` and `env unset` change only the named variables. Mark credentials with `--secret KEY` and build-only variables with `--build KEY`.
-- Before creating, read `runtime show <slug>` for the examples and the tiers, smallest first. Use the smallest tier unless the user asks otherwise. `service create` fills in the start command, build script, port, and compiled settings from the runtime. Then follow `service-create` and `service-deploy`.
-- With `--stay-current` on, the service is rebuilt automatically when this runtime is upgraded, so builds must be reproducible.
+## Create and deploy
+
+Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+
+```json
+["runtime", "show", "php-8-apache"]
+```
+
+When `--start` is omitted, the repository root is served, even with `--root-dir`. For any other document root, pass the start command with a path relative to the working directory, such as `public`, or `.` for the `--root-dir` directory itself:
+
+```json
+["service", "create", "web", "--runtime", "php-8-apache", "--tier", "<tier>", "--repo", "<url>", "--start", "angelcloud-php-apache public"]
+```
+
+```json
+["service", "deploy", "web"]
+```
+
+For a single file in the Code editor, use `index.php`; the start command is filled in. Start from the example source that `runtime show` returns.
+
+```json
+["service", "create", "web", "--runtime", "php-8-apache", "--tier", "<tier>", "--source-filename", "index.php", "--source-code", "<code>"]
+```
+
+## Everyday tasks
+
+- Set credentials: `["env", "set", "web", "DB_PASSWORD=...", "--secret", "DB_PASSWORD"]`. The service redeploys with them.
+- Keep uploads and files the app writes on a volume, at the absolute path `/srv/storage`:
+
+```json
+["volume", "create", "web-storage", "--service", "web", "--mount", "storage", "--size", "1024"]
+```
+
+- Keep sessions across restarts: set `PHP_SESSION_SAVE_PATH` to a writable directory on a volume, such as `/srv/storage/sessions`. With several cells, use the framework's Redis or database session driver instead.
+- Tune PHP with variables, set with `env set`. The page in the runtime's `env_reference` lists them all, such as `PHP_FPM_PM_MIN_SPARE_SERVERS` and `PHP_FPM_PM_MAX_SPARE_SERVERS` for `dynamic`.
+
+| Variable | Default |
+| --- | --- |
+| `PHP_MEMORY_LIMIT` | `128M` |
+| `PHP_MAX_EXECUTION_TIME` | `30` (seconds) |
+| `PHP_DISPLAY_ERRORS` | `Off` |
+| `PHP_FPM_PM_CONTROL` | `ondemand` (or `static`, `dynamic`) |
+| `PHP_FPM_PM_MAX_CHILDREN` | `5` |
+| `PHP_FPM_REQUEST_TIMEOUT` | `0` (no limit) |
+| `PHP_OPCACHE_ENABLE` | `1` |
+| `PHP_OPCACHE_VALIDATE_TIMESTAMPS`, `PHP_OPCACHE_REVALIDATE_FREQ` | `1`, `120` (seconds) |
+
+Memory limit, execution time, error display, and error reporting (`PHP_ERROR_REPORTING`) can only be changed with these variables: `ini_set` has no effect on them, and `php_value` in `.htaccess` returns 500. The OPcache revalidation settings only matter for PHP files the app writes at run time; code changes arrive by deploy.
+
+- Add Apache directives that `.htaccess` can't hold: commit a file with them and set `ANGEL_APACHE_INCLUDE` to its absolute path, such as `/srv/apache.conf`. A missing file is skipped silently.
+- Read logs with `service logs web`. PHP errors and Apache errors appear there; there is no request log from Apache.
+
+## Troubleshooting
+
+- 500 on every request: `.htaccess` uses an unsupported directive, such as `php_value`, `Order`, `Require ip`, or `AuthType Basic`. The error appears in `service logs web`. Remove the directive or wrap it in `<IfModule>`.
+- 404 for every route except `/`: there are no rewrite rules, or the wrong directory is served. Serve `public` with `--start "angelcloud-php-apache public"` and add `FallbackResource /index.php` if the framework has no `.htaccess`.
+- 403 for a URL containing `/.` (except `/.well-known/`), or for `.inc`, `.phtml`, `.phar`, `.phps`, or `.php5`-style files: these are never served. Keep such files outside the document root.
+- Users are logged out after a deploy or sleep: sessions are temporary by default. Set `PHP_SESSION_SAVE_PATH` as above.
+- Empty `$_FILES` or `$_POST` for large uploads: the request exceeds PHP's upload limits (2 MB per file, 8 MB per request). Keep uploads within them.

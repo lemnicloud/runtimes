@@ -3,48 +3,53 @@ name: use-runtime-pocketid
 description: Pocket ID, passkey OIDC provider.
 ---
 
-# Pocket ID runtime (application)
+# Pocket ID
 
-## What it is
-- Ready-made application, Pocket ID 2.19.3 (OpenID Connect and OAuth 2.0 provider using passkeys), binary `/usr/local/bin/pocket-id`, entrypoint `angelcloud-pocketid` (it just execs `pocket-id`). Runs as UID 1000 (user `pocket-id`).
-- **Public web service**, default port 1411. On-demand eligible. Not private. No repository, build script, or editor code.
-- **Volume** at mount path `data` (`/srv/data`) required for persistence (one cell).
-- Preset environment: `TRUST_PROXY=true` (the platform proxy is the only way in), `UPLOAD_PATH=/srv/data/uploads`.
-- Required variables (declared by the runtime):
-  - `ENCRYPTION_KEY`: secret and **immutable**, set it before the first deploy; it cannot be changed later. At least 16 bytes. Generate with `openssl rand -base64 32` on the client side, store as secret, and never print it.
-  - `DB_CONNECTION_STRING`: default `/srv/data/pocket-id.db` (an embedded database file on the volume). For PostgreSQL, set a `postgresql://` or `postgres://` URL (as a secret since it has credentials) pointing at a `postgresql` service on the same private network. Back that service up as well.
-- Env reference: https://pocket-id.org/docs/configuration/environment-variables
+An OpenID Connect provider where people sign in with passkeys, for single sign-on to other apps. It runs as a public web service with its data on a volume.
 
-## Important variables to set before first use
-| Variable | Meaning |
-| --- | --- |
-| `APP_URL` | Public address, such as `https://id.example.com`, no path. Passkeys are bound to this domain, so set it before anyone registers. |
-| `INTERNAL_APP_URL` | Base for token, userinfo, introspection and JWKS endpoints in discovery when apps reach it at a different address than browsers (defaults to `APP_URL`) |
-| `LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
-| `ALLOW_USER_SIGNUPS` | `disabled` (default), `withToken`, or `open` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` (secret), `SMTP_TLS` (`none`, `starttls`, `tls`) | mail |
-| `EMAIL_VERIFICATION_ENABLED` | `false` by default |
-| `UI_CONFIG_DISABLED` | `true` makes the UI settings read-only so the variables above rule; booleans must be exactly `true` or `false`, and an empty value counts as set, so leave unused ones out |
+## Before you start
 
-Changing the environment of a running service redeploys it automatically.
+- Choose a service name (here `id`) and a volume size in MB. `runtime show pocketid` lists the tiers, smallest first.
+- Generate an encryption key from a real random source, at least 16 bytes, for example `openssl rand -base64 32`. It is required, stored as a secret, and can't change after create. Never print it.
+- The database defaults to an embedded one on the volume. For PostgreSQL, create a user and database with the use-runtime-postgresql skill and build `postgresql://<user>:<password>@<endpoint>/<database>`, with the endpoint from `network services <network>` and the user and password percent-encoded.
 
-## First-run sequence (setup order)
-1. Create the service, set `ENCRYPTION_KEY` (secret) and `APP_URL` (the intended public origin; `service show id` includes the `url`), attach the volume at `data`, and deploy. For a service named `id`:
+## Create and set up
+
+1. Create the service with the key and attach a volume. For PostgreSQL, add `--network <network>`, `--env DB_CONNECTION_STRING=<url>`, and `--secret DB_CONNECTION_STRING`.
 ```json
-["env", "set", "id", "ENCRYPTION_KEY=<generated key>", "APP_URL=https://id.example.com", "--secret", "ENCRYPTION_KEY"]
-["volume", "create", "id-data", "--service", "id", "--mount", "data", "--size", "<MB>"]
+["service", "create", "id", "--runtime", "pocketid", "--tier", "<tier>", "--env", "ENCRYPTION_KEY=<generated key>"]
+["volume", "create", "id-data", "--service", "id", "--size", "<MB>"]
 ```
-2. `action list id` shows the setup order: `setup.open`.
-3. `setup.open` ("Finish setting up Pocket ID") is instructions with link path `/setup`; there is nothing to run. Build `https://<public host>/setup` and give it to the user so they create the first administrator inside Pocket ID (with a passkey). The service has no password actions. Mark the step done once the user confirms they can open it.
-4. If the service has no public hostname yet, say so and leave the path for later.
+2. Set `APP_URL` before the first deploy; passkeys are bound to it. Use `url` from `service show id`, or `https://<hostname>` after `domain add id <hostname>`. This doesn't deploy a never-deployed service.
+```json
+["env", "set", "id", "APP_URL=<url>"]
+```
+3. Deploy. If it returns early, run the `next` command it prints.
+```json
+["service", "deploy", "id"]
+```
+4. `setup.open` is instructions only; nothing to run or mark done. Give the user `<APP_URL>/setup` to create the first administrator with a passkey right away.
 
-There are no tables or forms; `setup.open` stays listed afterwards.
+## Everyday tasks
 
-## Connecting
-- Browser sign in uses the public URL (must match `APP_URL`).
-- Services on the same private network can use `<service>.<network>.internal:1411`; set `INTERNAL_APP_URL` if their discovery base must differ.
+- **Users, groups, OIDC clients:** managed in Pocket ID's admin pages.
+- **Variables:** `env set` changes only the named variables; a running service redeploys. Apps on the private network can use `INTERNAL_APP_URL=http://id.<network>.internal:1411`.
+- **Settings as variables (only with `UI_CONFIG_DISABLED=true`):** `ALLOW_USER_SIGNUPS` (`disabled`, `withToken`, `open`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` (secret), `SMTP_TLS` (`none`, `starttls`, `tls`), `EMAIL_VERIFICATION_ENABLED`. Otherwise set them in the app. Booleans are exactly `true` or `false`; an empty value counts as set, so use `env unset`.
+- **New encryption key:** not possible; create a new service.
 
-## Day 2
-- Backups: snapshot the volume (`snapshot create <volume> <name>`; database file and uploads). With PostgreSQL, snapshot that service too.
-- Logs: `service logs <service>`. Raise `LOG_LEVEL` for debugging (`env set <service> LOG_LEVEL=debug`).
-- To change `ENCRYPTION_KEY` you must create a new service.
+## Backups
+
+Snapshot the volume, and the PostgreSQL volume if used. To restore, confirm with the user, restore into a new volume, detach the old one, and attach the new one; the service restarts by itself.
+```json
+["snapshot", "create", "id-data", "<snapshot name>"]
+["snapshot", "restore", "id-data", "<snapshot name>", "--name", "id-data-restored"]
+["volume", "update", "id-data", "--service", ""]
+["volume", "update", "id-data-restored", "--service", "id", "--mount", "data"]
+```
+
+## Troubleshooting
+
+- **`service create` asks for `ENCRYPTION_KEY`:** pass a generated key with `--env`.
+- **Passkeys fail:** `APP_URL` must equal the browser's address. Passkeys made under an old address stop working.
+- **PostgreSQL won't connect:** join its network and percent-encode the user and password.
+- **Mail or signup variables ignored:** set `UI_CONFIG_DISABLED=true`.

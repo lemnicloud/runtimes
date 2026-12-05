@@ -3,63 +3,90 @@ name: use-runtime-postgresql
 description: PostgreSQL.
 ---
 
-# PostgreSQL runtime (application)
+# PostgreSQL
 
-## What it is
-- Ready-made application, PostgreSQL 18.7, entrypoint `/usr/local/bin/angelcloud-postgres`. Runs as UID 1000 (user `postgresql`), not as a separate `postgres` OS user.
-- **Private only**: no public URL, no Traffic tab, not on-demand eligible. Create it on a private network so other services on that network reach it. Default and only port: 5432 (`PORT` overrides TCP port and socket suffix).
-- **Volume required**: attach one at mount path `data` (`/srv/data`). Without it the entrypoint exits with an error. `PGDATA` defaults to `/srv/data/pgdata`. A service with a volume runs one cell and restarts briefly on each deploy.
-- No required environment variables. Old `POSTGRES_PASSWORD` / `POSTGRES_USER` style initialization does not exist; use the actions below.
-- Shell (service Shell tab) exports `PGHOST=/tmp/postgres`, `PGUSER=postgres`, `PGDATABASE=postgres`, `PGPORT=$PORT`, history off, no password. `psql` connects as `postgres` over a private unix socket (peer authentication for the service account only) without needing the password.
+A private PostgreSQL database. It has no public URL; only services on the same private network reach it.
 
-## First-run sequence (setup order)
-1. Create the service on a private network (`network list`, or `network create <name>`), attach the volume, and deploy with `service deploy pg`. Example names:
+## Create and set up
+
+Ask the user for the tier and volume size. Examples use network `backend`, service `pg`, volume `pg-data`.
+
+1. Reuse a network from `network list`, or create one.
 ```json
-["service", "create", "pg", "--runtime", "postgresql", "--tier", "<smallest tier>", "--network", "backend"]
-["volume", "create", "pg-data", "--service", "pg", "--mount", "data", "--size", "<MB>"]
+["network", "create", "backend"]
 ```
-2. `action list pg` shows the setup order: `admin.password`. On a fresh volume the cell waits with no listener and no database, and deployment readiness needs the port open, so the deploy may not finish until this step runs.
-3. Run `action run pg admin.password`. The password (8 to 1024 characters) is generated and printed once; pass `--password` to choose one. This first run does `initdb -U postgres`, then starts PostgreSQL. If skipped, the service waits forever.
-4. Tell the user the password once (the `postgres` administrator role; the username cannot be changed).
+2. Create the service. `runtime show postgresql` lists tiers, smallest first.
+```json
+["service", "create", "pg", "--runtime", "postgresql", "--tier", "<tier>", "--network", "backend"]
+```
+3. Attach the required data volume. The service then runs one cell.
+```json
+["volume", "create", "pg-data", "--service", "pg", "--size", "<MB>"]
+```
+4. Start the deploy without waiting.
+```json
+["service", "deploy", "pg", "--detach"]
+```
+5. Run `action list pg` until `admin.password` is available, then run it to set the password of the administrator `postgres`. Leave out `--password` to generate one, or pass 8 to 1024 characters.
+```json
+["action", "run", "pg", "admin.password"]
+```
+6. Wait for the deploy.
+```json
+["deployment", "show", "pg", "--wait"]
+```
 
-The same action later rotates the `postgres` password in place (no restart, no old password needed). If it finishes `unknown`, inspect before retrying.
+Never wait on the deploy before step 5: a new database accepts no connections until `admin.password` has run. Show a generated password (20 characters) to the user once; it can't be shown again. Run `admin.password` again to replace a lost one. Variables such as `POSTGRES_PASSWORD` have no effect.
 
-## Actions
-| Key | Where | Field flags | Notes |
-| --- | --- | --- | --- |
-| `admin.password` | setup | `--password` | init on a fresh volume, rotation afterwards |
-| `user.create` | table `users` | `--username` (max 63), `--password`, `--create-database` (default true) | creates a login role with no superuser, createdb, createrole, replication rights; with `--create-database` also creates a database with the same name owned by the user |
-| `password.change` | `users` row | `--password` | not available for `postgres` or `pg_*` roles (use `admin.password` for the administrator) |
-| `user.delete` | `users` row, **destructive** | none | cannot delete roles that own databases or objects, `postgres`, or `pg_*` roles |
-| `database.create` | table `databases` | `--database` (max 63), `--owner` (existing user, default `postgres`) | creates only the database; duplicates are rejected, names with NUL or line breaks are rejected, prefix `angelcloud_drop_` is reserved |
-| `database.delete` | `databases` row, **destructive** | `--confirm true` (required) | permanently deletes all data and keeps the owner role; `postgres`, `template0`, `template1`, template databases are protected; open connections or prepared transactions block it (it never terminates sessions) |
+## Connect an app
 
-Tables: `users` (columns `username`, `superuser`; lists only login roles), `databases` (columns `database`, `owner`). Read them with `action table pg users` (default 50 rows, `--limit` up to 100, `--cursor` for the next page). Each row has an `id` and per-action availability with a reason.
-
-Typical app provisioning: `user.create` (gives the app its own role and a database of the same name instead of using `postgres`), then hand the app a connection string.
-
-Deleting a user who owns a database: delete the database first (or reassign ownership in Shell), then `user.delete`. If `database.delete` ends `execution_unknown`, look in `pg_database` for a name starting with `angelcloud_drop_` before retrying, and never delete a replacement database.
-
-## Running table actions
-- Table actions take `--table`; row actions also take `--row` with the row ID. The row supplies `username` or `database`, so never pass those for a row action.
+1. Give each app its own user and a same-named database it owns, not `postgres`:
 ```json
 ["action", "run", "pg", "user.create", "--table", "users", "--username", "app"]
-["action", "run", "pg", "password.change", "--table", "users", "--row", "<row id>"]
-["action", "run", "pg", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "true", "--yes"]
 ```
-- A password left out is generated and printed once. Show it to the user exactly once and never repeat it; no action returns a stored password. A chosen `--password` is 8 to 1024 characters with no NUL or line breaks.
-- Destructive actions need an explicit yes from the user first, then `--yes`.
-- `action run` follows the run. If it returns before the run finishes, run the `next` command it prints.
-
-## Connecting from other services
-Put the client service on the same private network (`service update <client> --network <network>`). Hostname is `<service>.<network>.internal`, port 5432; `network services <network>` lists each endpoint:
-```text
-postgres://<user>:<password>@<service>.<network>.internal:5432/<database>
+2. Put the app on the network if needed: `service update app --network backend`.
+3. Read the endpoint (host:port) from `network services backend`. Don't assume port 5432.
+4. Build `postgresql://<user>:<password>@<endpoint>/<database>`. Percent-encode the user and password, which generated passwords need: everything except letters, digits, `-`, `.`, `_`, `~` (`@` `%40`, `:` `%3A`, `#` `%23`, `/` `%2F`, `?` `%3F`, `%` `%25`). Separate host, user and password settings need no encoding.
+5. Store it as a secret under the name the app expects (Pocket ID: `DB_CONNECTION_STRING`). A running app redeploys.
+```json
+["env", "set", "app", "DATABASE_URL=<url>", "--secret", "DATABASE_URL"]
 ```
-Store the full URL as a secret variable on the client service: `env set <client> DATABASE_URL=<url> --secret DATABASE_URL`. TCP uses SCRAM-SHA-256. Other ready-made apps that accept a `postgresql://` URL (Pocket ID `DB_CONNECTION_STRING`, Vaultwarden `DATABASE_URL`) can use it too. Never put the URL in non-secret variables or source code.
 
-## Operations and troubleshooting
-- Backups: snapshot the volume (`snapshot create <volume> <name>`; point-in-time, crash-consistent, not a logical dump). `snapshot restore <volume> <snapshot> --name <new volume>` restores into a new volume. For a logical dump, use `pg_dump` from the Shell.
-- Existing clusters keep their roles and databases; startup only manages a local peer rule block in `pg_hba.conf` and `pg_ident.conf` and preserves your own rules. A legacy cluster with no `postgres` role needs that role created manually before `admin.password` can manage it.
-- Logs go to stderr (`service logs <service>`). Shared memory uses sysv.
-- Actions may become available while the cell is still starting, but deployment readiness needs the port accepting connections.
+## Manage users and databases
+
+List rows with `action table pg users` and `action table pg databases` (`--limit` up to 100, `--cursor` for more); `action show pg <action>` lists fields. Row actions take `--table <table> --row <id>` and fill the name from the row; don't pass it.
+
+- `user.create` (table `users`): `--username`, `--password`, `--create-database` (default on: a same-named database the user owns; fails if it exists). No administrator rights. Up to 63 bytes; `postgres` and `pg_…` are rejected.
+- `password.change` (`users` row): `--password`. For `postgres`, use `admin.password`.
+- `user.delete` (`users` row, destructive): refused while the user has active connections, owns databases or objects, or has dependent grants. Delete its databases first; the user reassigns the rest in the Shell tab.
+- `database.create` (table `databases`): `--database` (up to 63 bytes), `--owner` (an existing user, default `postgres`; pass the app's user).
+- `database.delete` (`databases` row, destructive): needs `--confirm`. Deletes all data; the owner stays. System and template databases are protected.
+
+A left-out password is generated and printed once. Destructive actions need the user's yes, then `--yes`.
+```json
+["action", "run", "pg", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "--yes"]
+```
+
+You can't run SQL. The user handles grants, imports and ownership changes in the service's Shell tab in the console, where `psql` connects as `postgres` without a password.
+
+## Backups
+
+Snapshots are crash-consistent volume copies; take one before deleting data. Restoring creates a new volume.
+```json
+["snapshot", "create", "pg-data", "<name>"]
+["snapshot", "restore", "pg-data", "<snapshot>", "--name", "<new volume>"]
+```
+For a logical dump, the user runs `pg_dump` in the Shell tab.
+
+## Troubleshooting
+
+- First deploy never finishes: run `admin.password`, then `deployment show pg --wait`.
+- App can't reach the host: same network, endpoint from `network services`.
+- Password authentication failed: wrong or unencoded password. Reset it with `password.change` and update the secret.
+- Unsupported authentication method: the driver is too old for SCRAM-SHA-256. Upgrade it.
+- Delete blocked by active connections: actions never close them. Stop the apps using it, or the user ends the sessions in the Shell tab.
+- `user.create` fails without detail: the name exists or is invalid.
+- "This user changed" or "This database changed": read the table again for the new row ID.
+- `user.create` ends `execution_unknown`: the database may exist with a hidden user that can't log in. Check `action table pg databases`; the user fixes it in the Shell tab before any retry.
+- `database.delete` ends `execution_unknown`: an unfinished deletion shows as a protected row in the databases table, data intact. The user inspects it in the Shell tab before any retry.
+- Other errors: `service logs pg`.

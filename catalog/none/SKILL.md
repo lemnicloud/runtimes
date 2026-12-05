@@ -3,42 +3,73 @@ name: use-runtime-none
 description: No interpreter: prebuilt binaries, shell scripts.
 ---
 
-# None runtime
+# None
 
-## What it is
-- Minimal environment on `base-15-1-r7` with no language runtime, no compiler, and no preset environment. Runs with shell `/usr/local/bin/angelcloud-shell`. It sorts last in the runtime list.
-- No minimum CPU or memory beyond the tier, and it is not on-demand eligible. Not private, not compiled.
-- Available tools (from the base): `sh`, `fetch`, `curl`, `wget`, `tar`, `jq`, `git`, `rsync`, `socat`.
-- Use a real language runtime (go, node-24, bun, python-3, php-8) when writing code in that language. Use none only for static binaries or scripts.
+A minimal FreeBSD environment with no language runtime and no compiler. Pick it for a static FreeBSD amd64 binary or a shell script. When the code is written in Go, Node.js, Bun, Python, or PHP, use that language's runtime instead.
 
-## Build and start
-- Editor starter: file `start.sh`, start command `sh start.sh`. It is a loop that prints a line every 10 minutes and listens on no port.
-- Repository: commit an executable file and start it with `./name` (make sure the executable bit is committed). There is no example build script.
-- The editor holds one file up to 512 KB, so binaries belong in Git or are downloaded in the build script.
+## Prepare the project
 
-## Bring a binary
-- Cross compile a static FreeBSD amd64 binary: `GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go build -o app .` (Rust target `x86_64-unknown-freebsd`, Zig `x86_64-freebsd`). Commit `app`, start with `./app`.
-- Or download a pinned release in the build script, for example Caddy:
-```sh
-set -e
-VERSION=2.11.9
-curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v${VERSION}/caddy_${VERSION}_freebsd_amd64.tar.gz" | tar -xzf - caddy
-chmod +x caddy
+- Bring a static FreeBSD amd64 binary, or a `/bin/sh` script (there is no bash). Available tools include `sh`, `curl`, `fetch`, `tar`, `jq`, `git`, `rsync`, and `socat`.
+- Cross-compile elsewhere, for example Go with `GOOS=freebsd GOARCH=amd64 CGO_ENABLED=0 go build -o app .`, Rust with target `x86_64-unknown-freebsd`, or Zig with `x86_64-freebsd`. Commit the binary with its executable bit set, or download it in the build.
+- A web server listens on `0.0.0.0` and the port in the `PORT` variable. Don't listen on `127.0.0.1`.
+- A process that listens on no port must be a worker (`--type worker`). Created as a web service, it never becomes ready.
+- Keep the process in the foreground; never daemonize.
+- Pin versions of anything the build downloads. The service redeploys on its own when the runtime is upgraded (Stay Current is on by default).
+- The process can write only to a volume or `/tmp`. `/tmp` is cleared whenever the service restarts, sleeps, or is replaced. A volume holds data only: programs can't run from it.
+
+## Create and deploy
+
+Read the runtime's tiers first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+
+```json
+["runtime", "show", "none"]
 ```
-Start a static site with `./caddy file-server --listen "0.0.0.0:${PORT}" --root public`. Check the release has a FreeBSD amd64 asset first (official PocketBase releases do not; use the `pocketbase` runtime instead).
-- Keep a custom download cache in `$ANGEL_BUILD_CACHE`.
 
-## Port and binding
-Default port 3000, exported as `PORT` when the service has a port. HTTP servers must bind `0.0.0.0:$PORT`. A worker (no public HTTP) can be a foreground shell loop; never daemonize.
+From a repository, pass the start command. When `--start` is omitted, it is `./start.sh`. There is no default build.
 
-## Platform rules that apply to every code runtime
+```json
+["service", "create", "web", "--runtime", "none", "--tier", "<tier>", "--repo", "<url>", "--start", "./app"]
+```
 
-- Web service: type `web` with a port (platform default for your own code is 3000). `PORT` carries it. The process must listen on `0.0.0.0:$PORT`, never `127.0.0.1`. A worker (`--type worker`) has no port and no inbound traffic.
-- `/srv` (the checked-out source plus build output) is read-only at run time. Install dependencies and generate assets in the build script, not at start. Persistent data goes on a volume mounted under `/srv/<mount path>` (`volume create`). `/tmp` and `/var/tmp` are scratch and vanish when the cell is replaced.
-- A service with a volume runs exactly one cell and has a short interruption on each deploy. Without a volume, new cells start before old ones stop.
-- The build script (`--build`) runs after checkout from the working directory (`--root-dir`) with the service's environment. A failing command aborts the deploy and the previous release keeps running. Defaults: 5 minute limit and 1 GB disk outside `/srv` and the build cache. Never start daemons or watchers in the build; they are killed when it ends. `$ANGEL_BUILD_CACHE` is a directory that survives between builds for custom caches.
-- The start command (`--start`) runs from the working directory and must stay in the foreground.
-- Repository service: `--repo`, `--ref`, optional `--root-dir`, `--build`, `--start`. Private repositories use a Git secret (`--git-secret`), never credentials in the URL. Code editor service: `--source-filename` (one filename, no directories) and `--source-code` (single file, up to 512 KB). A service uses either a repository or the editor, never both.
-- The runtime cannot be changed after creation. `env set` and `env unset` change only the named variables. Mark credentials with `--secret KEY` and build-only variables with `--build KEY`.
-- Before creating, read `runtime show <slug>` for the examples and the tiers, smallest first. Use the smallest tier unless the user asks otherwise. `service create` fills in the start command, build script, port, and compiled settings from the runtime. Then follow `service-create` and `service-deploy`.
-- With `--stay-current` on, the service is rebuilt automatically when this runtime is upgraded, so builds must be reproducible.
+```json
+["service", "deploy", "web"]
+```
+
+To download a pinned release in the build instead of committing it, check that the release has a FreeBSD amd64 asset, then pass a build such as this one for Caddy:
+
+```json
+["service", "create", "web", "--runtime", "none", "--tier", "<tier>", "--repo", "<url>", "--build", "set -e; curl -fsSL https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_freebsd_amd64.tar.gz | tar -xzf - caddy; chmod +x caddy", "--start", "./caddy file-server --listen 0.0.0.0:$PORT --root public"]
+```
+
+The Code editor holds one script of up to 512 KB, started with `sh start.sh`. A script that only loops, like this starter, is a worker:
+
+```json
+["service", "create", "ticker", "--runtime", "none", "--tier", "<tier>", "--type", "worker", "--source-filename", "start.sh", "--source-code", "<script>"]
+```
+
+```sh
+#!/bin/sh
+while true; do
+    echo "Hello from angelbase!"
+    sleep 600
+done
+```
+
+## Everyday tasks
+
+- Set variables: `["env", "set", "web", "API_TOKEN=...", "--secret", "API_TOKEN"]`. The service redeploys with them.
+- Keep data on a volume, at the absolute path `/srv/data`:
+
+```json
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+```
+
+- Read logs with `service logs web` and build output with `release log web`.
+
+## Troubleshooting
+
+- A service that runs but never becomes ready: it listens on no port. Make it a worker (`--type worker`), or make it listen on `0.0.0.0` and `PORT`.
+- `Permission denied` at start: the executable bit wasn't committed. Commit it, or add `chmod +x app` to the build.
+- `Exec format error` or `not found` for a binary that exists: it was built for Linux, macOS, or another architecture, or it is dynamically linked. Build a static FreeBSD amd64 binary.
+- Start fails right away: the script uses bash syntax. Use `/bin/sh` syntax.
+- An official release has no FreeBSD build (PocketBase, for example): look for a ready-made runtime with `runtime list`, or build it from source elsewhere.

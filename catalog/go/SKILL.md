@@ -3,43 +3,65 @@ name: use-runtime-go
 description: Go.
 ---
 
-# Go runtime
+# Go
 
-## What it is
-- Code runtime based on `base-15-1-r7`. Go 1.27.4 extracted to `/usr/local/go`; `go` and `gofmt` linked into `/usr/local/bin`. Runs as user `go`, shell `/usr/local/bin/angelcloud-shell`.
-- Environment preset: `CGO_ENABLED=0`. There is no C compiler, so setting `CGO_ENABLED=1` does nothing useful.
-- Minimum 0.5 CPU and 512 MB. On-demand eligible (public web only). Not private, no volume required.
-- Compiled by default: `service create` sets `--compiled` and `--binary ./target`, so only the binary ships. Turn it off with `--compiled=false` only if the app needs files at run time (templates, assets, migrations read from disk).
+Builds a Go program and runs only the compiled binary. Pick it for any Go project with a `main` package.
 
-## Build and start
-- Build script (`service create` fills it in):
-```sh
-[ -f go.mod ] || go mod init example.com/app
-go build -trimpath -ldflags="-s -w" -o target .
+## Prepare the project
+
+- Listen on all interfaces and the port in the `PORT` variable, for example `http.ListenAndServe(":"+os.Getenv("PORT"), nil)`. Don't listen on `127.0.0.1`.
+- Commit `go.mod` and `go.sum`. Without `go.mod`, the build creates a throwaway module, which only suits a program with no dependencies.
+- Only the binary ships; the rest of the repository isn't there at run time. Embed templates, static files, and migrations with `embed`. If the app must read files from the repository at run time, create the service with `--compiled=false`.
+- cgo is off and there is no C compiler. Packages that need cgo, such as `github.com/mattn/go-sqlite3`, don't build; use pure Go alternatives such as `modernc.org/sqlite`. Don't set `CGO_ENABLED=1`: cgo builds then fail.
+- The app can write only to a volume or `/tmp`. `/tmp` is cleared whenever the service restarts, sleeps, or is replaced.
+- Builds have a time limit, 5 minutes by default for the namespace. The service redeploys on its own when the runtime is upgraded (Stay Current is on by default), so keep builds reproducible.
+
+## Create and deploy
+
+Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+
+```json
+["runtime", "show", "go"]
 ```
-- Start command: `./target` (both editor and repository). Binary path: `./target`.
-- Editor source file: `main.go`. For a repository with the main package in a subdirectory, change the build to `go build -o target ./cmd/app` and keep `./target`.
-- Embed templates and static files with `embed` so a compiled binary is self contained.
 
-## Port and binding
-Default service port 3000, exported as `PORT`. The starter listens with `http.ListenAndServe(":"+port, nil)`, which binds all interfaces. If you hardcode a different port in code, set the service port to match.
+`service create` fills in the build script, the start command `./target`, and the compiled settings. Don't pass them unless the code needs something else.
 
-## CGO limits
-Packages that need cgo do not build (for example cgo-based database drivers). Use pure Go drivers instead. The standard library uses its pure Go DNS resolver. For code that truly needs cgo, build a static FreeBSD amd64 binary elsewhere and deploy it on the `none` runtime.
+```json
+["service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--repo", "<url>"]
+```
 
-## Pitfalls
-- A build over 5 minutes fails; the module cache is kept in the build cache automatically.
-- Persist data on a volume (for example mounted at `data`, path `/srv/data`). Remember that with compiled on, the rest of `/srv` does not exist at run time, only the binary and the volume.
-- Cross compiling is not needed: the build runs on FreeBSD amd64 and produces the right target.
+```json
+["service", "deploy", "web"]
+```
 
-## Platform rules that apply to every code runtime
+When the `main` package is in a subdirectory, keep the output name `target`:
 
-- Web service: type `web` with a port (platform default for your own code is 3000). `PORT` carries it. The process must listen on `0.0.0.0:$PORT`, never `127.0.0.1`. A worker (`--type worker`) has no port and no inbound traffic.
-- `/srv` (the checked-out source plus build output) is read-only at run time. Install dependencies and generate assets in the build script, not at start. Persistent data goes on a volume mounted under `/srv/<mount path>` (`volume create`). `/tmp` and `/var/tmp` are scratch and vanish when the cell is replaced.
-- A service with a volume runs exactly one cell and has a short interruption on each deploy. Without a volume, new cells start before old ones stop.
-- The build script (`--build`) runs after checkout from the working directory (`--root-dir`) with the service's environment. A failing command aborts the deploy and the previous release keeps running. Defaults: 5 minute limit and 1 GB disk outside `/srv` and the build cache. Never start daemons or watchers in the build; they are killed when it ends. `$ANGEL_BUILD_CACHE` is a directory that survives between builds for custom caches.
-- The start command (`--start`) runs from the working directory and must stay in the foreground.
-- Repository service: `--repo`, `--ref`, optional `--root-dir`, `--build`, `--start`. Private repositories use a Git secret (`--git-secret`), never credentials in the URL. Code editor service: `--source-filename` (one filename, no directories) and `--source-code` (single file, up to 512 KB). A service uses either a repository or the editor, never both.
-- The runtime cannot be changed after creation. `env set` and `env unset` change only the named variables. Mark credentials with `--secret KEY` and build-only variables with `--build KEY`.
-- Before creating, read `runtime show <slug>` for the examples and the tiers, smallest first. Use the smallest tier unless the user asks otherwise. `service create` fills in the start command, build script, port, and compiled settings from the runtime. Then follow `service-create` and `service-deploy`.
-- With `--stay-current` on, the service is rebuilt automatically when this runtime is upgraded, so builds must be reproducible.
+```json
+["service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--repo", "<url>", "--build", "go build -trimpath -ldflags=\"-s -w\" -o target ./cmd/app"]
+```
+
+For a single file in the Code editor, use `main.go`. Only the standard library is available there. Start from the example source that `runtime show` returns.
+
+```json
+["service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--source-filename", "main.go", "--source-code", "<code>"]
+```
+
+A background process with no HTTP server is a worker: add `"--type", "worker"` and keep it in the foreground.
+
+## Everyday tasks
+
+- Set variables: `["env", "set", "web", "DATABASE_URL=...", "--secret", "DATABASE_URL"]`. The service redeploys with them.
+- Keep files the app writes on a volume, and use the absolute path `/srv/data`:
+
+```json
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+```
+
+- Read logs with `service logs web` and build output with `release log web`.
+
+## Troubleshooting
+
+- Build fails with cgo or C compiler errors: a dependency needs cgo. Switch to a pure Go package. Code that truly needs cgo must be built elsewhere as a static FreeBSD amd64 binary and deployed on the `none` runtime.
+- `open templates/...: no such file or directory` at run time: only the binary ships. Use `embed`, or set `--compiled=false` with `service update` and redeploy.
+- Build times out: the build limit is set per namespace, 5 minutes by default. Trim dependencies or build less.
+- Service never becomes healthy: the app listens on a fixed port or on `127.0.0.1`. Read `PORT` and listen on all interfaces.

@@ -3,74 +3,69 @@ name: use-runtime-workerd
 description: Cloudflare Workers compatible (wrangler).
 ---
 
-# workerd runtime
+# workerd
 
-## What it is
-- Code runtime (not an application) based on `base-15-1-r7`: Cloudflare's open-source Workers runtime, workerd 1.20261202.1, built for FreeBSD amd64. Runs as user `workerd`, shell `/usr/local/bin/angelcloud-shell`.
-- Also installed: Node 24 with npm, and esbuild.
-- Minimum 0.5 CPU and 512 MB memory. On-demand eligible (public web services only).
-- A repository project needs `wrangler.json` or `wrangler.jsonc` next to its code. `wrangler.toml` is not supported; convert it to `wrangler.jsonc`.
-- A code editor service is a single Worker script (`index.js`, or `.mjs`, `.ts`, `.mts`) without a config: the runtime generates one, named after the service, with that file as `main` and compatibility date 2026-12-02. It cannot import npm packages (there is no `npm install`) or declare bindings; use a repository for those.
+Runs Cloudflare Workers projects with workerd, Cloudflare's open-source Workers runtime. Pick it for a project with a `wrangler.json` or `wrangler.jsonc`, such as one made with `npm create cloudflare`, including TypeScript.
 
-## Build and start
-| Setting | Repository service | Code editor service |
-| --- | --- | --- |
-| Source | your repo, with `wrangler.json` or `wrangler.jsonc` | `index.js` |
-| Build script | `npm install` | empty |
-| Start command (`--start`) | `angelcloud-workerd` | `angelcloud-workerd` |
+## Prepare the project
 
-The editor starter:
-```js
-// A single-file Worker. For npm packages, bindings (KV, D1, R2, Durable
-// Objects, Queues, ...), static assets and other Worker features, deploy
-// your own Git repository with a wrangler.json or wrangler.jsonc instead.
-export default {
-  async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
+- Put `wrangler.json` or `wrangler.jsonc` at the root of the project. `wrangler.toml` isn't supported: convert it to `wrangler.jsonc`.
+- Set `compatibility_date` to 2026-12-02 or earlier, and never later than today.
+- Commit `package-lock.json`. The service redeploys on its own when the runtime is upgraded (Stay Current is on by default), so builds must be reproducible. There is no C compiler, so npm packages with native addons don't build.
+- These config fields work: `name`, `main`, `compatibility_date`, `compatibility_flags`, `vars`, `durable_objects`, `exports`, `migrations`, `kv_namespaces`, `r2_buckets`, `triggers`, `queues`, `workflows`, `d1_databases`, `secrets_store_secrets`, `ratelimits`, `no_bundle`, and `assets`. Other fields, such as `env` sections, `services`, `ai`, `routes`, `account_id`, and `observability`, are ignored with a warning.
+- KV, D1, R2, Durable Objects, Queues, Workflows, cron triggers, rate limits, and Secrets Store run inside the service, not against Cloudflare's services. Their data starts empty.
+- Not available: Workers AI, Vectorize, Hyperdrive, Browser Rendering, Email Workers, Containers, and other Cloudflare products. Python Workers are refused.
+- Service variables aren't bindings: `env.FOO` only sees `vars` from the config. For secrets, see Everyday tasks.
+- `request.url` keeps the client's `https://` scheme. The client's IP is in the `CF-Connecting-IP` header.
+- Don't run `wrangler deploy` or `wrangler dev`; the platform builds and runs the project.
 
-    if (pathname === "/") {
-      return new Response("Hello from angelbase!");
-    }
+## Create and deploy
 
-    return Response.json({ error: "Not Found" }, { status: 404 });
-  },
-};
+Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+
+```json
+["runtime", "show", "workerd"]
 ```
 
-A project from `npm create cloudflare` works as is, TypeScript included. `angelcloud-workerd` copies the fields workerd accepts from the wrangler config to `/tmp`, logs the ones it ignores (for example `observability`, `upload_source_maps`), and runs `workerd serve` on `*:$PORT`. workerd bundles `main` with esbuild at start, using the project's own esbuild (`node_modules/.bin/esbuild`, installed with `wrangler`) or else the system one.
+From a repository, pass the build yourself; the start command is filled in. If the project builds assets, use `--build "npm install && npm run build"`.
 
-## wrangler config
-- Used: `name`, `main`, `compatibility_date`, `compatibility_flags`, `vars`, `durable_objects`, `exports`, `migrations`, `kv_namespaces`, `r2_buckets`, `triggers`, `queues`, `workflows`, `d1_databases`, `secrets_store_secrets`, `ratelimits`, `no_bundle`, `assets`.
-- Every other top-level field is ignored with a warning, including `env` sections, `services`, `ai`, `routes` and `account_id`.
-- KV, D1, R2, Queues, cron triggers, Workflows, Secrets Store, rate limits and Durable Objects run locally in workerd, not against Cloudflare's services.
-- workerd always runs with `--experimental`, which most of these need.
-- Python Workers (`main` ending in `.py`, or the `python_workers` flag) are refused at start.
-- `compatibility_date` cannot be later than this workerd supports (2026-12-16) or later than today.
+```json
+["service", "create", "web", "--runtime", "workerd", "--tier", "<tier>", "--repo", "<url>", "--build", "npm install"]
+```
 
-## State
-- Durable Objects, KV, D1, R2, Queues, Workflows and caches are stored in `.wrangler/state/workerd` when a volume is mounted at `.wrangler` (`--mount .wrangler`). Without it they are kept in `/tmp` and lost when the cell stops or is replaced.
-- A service with a volume runs one cell.
+```json
+["service", "deploy", "web"]
+```
 
-## Variables and secrets
-- `vars` are literal values from the config file. Service environment variables are not bindings.
-- Secrets Store secrets read `WORKERD_SECRET_<NAME>` (for `secret_name` `api-key`: `WORKERD_SECRET_API_KEY`); set those with `env set` and `--secret`. `env.<binding>.get()` returns the value.
+For a single Worker script in the Code editor, use `index.js` (or `.mjs`, `.ts`, `.mts`). It needs no config, but it can't import npm packages or declare bindings; use a repository for those. Start from the example source that `runtime show` returns.
 
-## npm and wrangler
-- `npm install` works for projects that depend on `wrangler`, and `npx wrangler` runs: the runtime points the npm `workerd` package, which has no FreeBSD build, at its own workerd. npm warns that `workerd` and `esbuild` install scripts were blocked; that is expected.
+```json
+["service", "create", "web", "--runtime", "workerd", "--tier", "<tier>", "--source-filename", "index.js", "--source-code", "<code>"]
+```
 
-## Pitfalls
-- Default port when `PORT` is unset is 8787. Web services always get `PORT` from the platform.
-- As on Cloudflare, `request.url` keeps the client's scheme (`https://` behind the platform's TLS), and `request.headers.get("CF-Connecting-IP")` is the client address, set by the platform's edge and never the client's own value. `X-Real-IP` and `X-Forwarded-For` carry the same address.
-- `console.log` output and errors are in the service logs.
+## Everyday tasks
 
-## Platform rules that apply to every code runtime
+- Keep KV, D1, R2, Durable Objects, Queues, and Workflows data across restarts and deploys with a volume. Its path, `.wrangler`, is filled in. Without a volume, the data is lost whenever the service restarts, sleeps, or is replaced.
 
-- Web service: type `web` with a port (platform default for your own code is 3000). `PORT` carries it. The process must listen on `0.0.0.0:$PORT`, never `127.0.0.1`. A worker (`--type worker`) has no port and no inbound traffic.
-- `/srv` (the checked-out source plus build output) is read-only at run time. Install dependencies and generate assets in the build script, not at start. Persistent data goes on a volume mounted under `/srv/<mount path>` (`volume create`). `/tmp` and `/var/tmp` are scratch and vanish when the cell is replaced.
-- A service with a volume runs exactly one cell and has a short interruption on each deploy. Without a volume, new cells start before old ones stop.
-- The build script (`--build`) runs after checkout from the working directory (`--root-dir`) with the service's environment. A failing command aborts the deploy and the previous release keeps running. Defaults: 5 minute limit and 1 GB disk outside `/srv` and the build cache. Never start daemons or watchers in the build; they are killed when it ends. `$ANGEL_BUILD_CACHE` is a directory that survives between builds for custom caches.
-- The start command (`--start`) runs from the working directory and must stay in the foreground.
-- Repository service: `--repo`, `--ref`, optional `--root-dir`, `--build`, `--start`. Private repositories use a Git secret (`--git-secret`), never credentials in the URL. Code editor service: `--source-filename` (one filename, no directories) and `--source-code` (single file, up to 512 KB). A service uses either a repository or the editor, never both.
-- The runtime cannot be changed after creation. `env set` and `env unset` change only the named variables. Mark credentials with `--secret KEY` and build-only variables with `--build KEY`.
-- Before creating, read `runtime show <slug>` for the examples and the tiers, smallest first. Use the smallest tier unless the user asks otherwise. `service create` fills in the start command, build script, port, and compiled settings from the runtime. Then follow `service-create` and `service-deploy`.
-- With `--stay-current` on, the service is rebuilt automatically when this runtime is upgraded, so builds must be reproducible.
+```json
+["volume", "create", "web-state", "--service", "web", "--size", "1024"]
+```
+
+- Add a secret: declare it in `secrets_store_secrets` with a `secret_name`, then set the variable `WORKERD_SECRET_<NAME>`, with the name uppercased and dashes changed to underscores. For `secret_name` `api-key`:
+
+```json
+["env", "set", "web", "WORKERD_SECRET_API_KEY=...", "--secret", "WORKERD_SECRET_API_KEY"]
+```
+
+  The Worker reads it with `await env.<binding>.get()`.
+- Read `console.log` output and errors with `service logs web`, and build output with `release log web`.
+
+## Troubleshooting
+
+- Start fails on `compatibility_date`: it is later than 2026-12-02 or later than today. Lower it and redeploy.
+- Start fails with `wrangler.toml is not supported`: convert the config to `wrangler.jsonc`.
+- A warning that fields are ignored: expected for deploy-only fields. Remove them if they matter, such as `env` sections; use top-level settings instead.
+- npm warns that `workerd` and `esbuild` install scripts were blocked: expected; the build still works.
+- Stored data disappears after a deploy or sleep: the service has no volume. Add one.
+- A binding is undefined: it uses an unsupported product or sits in an ignored field such as an `env` section or `services`.
+- `env.MY_SECRET` is undefined after `env set`: service variables aren't bindings. Use `vars` for plain values and Secrets Store for secrets.
