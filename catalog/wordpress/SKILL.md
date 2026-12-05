@@ -26,7 +26,7 @@ description: WordPress.
    - `database_name` (max 64), `database_user` (max 80): the values from step 3.
    - `database_password` (type `password`, max 1024): the saved password.
    It tests the connection and database state before atomically saving, generates the eight WordPress keys and salts, and preserves the previous config on failure. Wrong credentials, a non-empty unrelated schema, or a partial install give a controlled error; it never creates users or databases itself.
-8. **`site.install`** ("Install WordPress", `read: true`): fields `title` (max 160), `site_url` (url, max 2048, HTTPS origin with no path, default `{url}`: replace `{url}` with the service's public HTTPS origin or the custom domain), `username` (max 60), `email` (max 100), `password` (generated, 8 to 1024 characters, no leading or trailing whitespace or line breaks). Quotes and backslashes in passwords are fine. Installation skips emails. Show the admin password to the user once.
+8. **`site.install`** ("Install WordPress", `read: true`): fields `title` (max 160), `site_url` (url, max 2048, HTTPS origin with no path, default `{url}`: replace `{url}` with the service's `url` from `services get`, or the custom domain), `username` (max 60), `email` (max 100), `password` (generated, 8 to 1024 characters, no leading or trailing whitespace or line breaks). Quotes and backslashes in passwords are fine. Installation skips emails. Show the admin password to the user once.
 9. **`dashboard.open`** ("Your WordPress dashboard") is a **message** (link path `/wp-admin/`): do not invoke. Give the user `https://<host>/wp-admin/` (with the subpath if set).
 10. Done: the site is available and the user signs in at the normal login page.
 
