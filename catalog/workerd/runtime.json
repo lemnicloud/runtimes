@@ -35,7 +35,7 @@
     "client_ip_header": "CF-Connecting-IP",
     "private": false,
     "required_envs": null,
-    "required_mount_path": "",
+    "required_mount_path": ".wrangler",
     "requirements": null,
     "service_user": "workerd",
     "shell": "/usr/local/bin/angelcloud-shell",
