@@ -26,7 +26,7 @@
     "packages": [
       "python314-3.14.10_1"
     ],
-    "parent": "base-15-1-r7",
+    "parent": "base-15-1-r8",
     "pools": [
       "x"
     ],

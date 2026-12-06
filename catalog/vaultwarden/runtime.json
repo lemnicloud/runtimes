@@ -27,7 +27,7 @@
     "min_memory_mb": 0,
     "name": "vaultwarden",
     "packages": null,
-    "parent": "base-15-1-r7",
+    "parent": "base-15-1-r8",
     "pools": [
       "x"
     ],

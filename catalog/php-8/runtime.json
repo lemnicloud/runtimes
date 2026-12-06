@@ -50,7 +50,7 @@
       "php85-bz2",
       "php85-posix"
     ],
-    "parent": "base-15-1-r7",
+    "parent": "base-15-1-r8",
     "pools": [
       "x"
     ],

@@ -1,6 +1,6 @@
 # base-15-1-r7
 
-FreeBSD 15.1 base copied from r6, retaining its packages, shell and RPC behavior. `angelcloud-shell` starts a login shell with no arguments (the console Shell, `abcli service shell`) and passes arguments to a plain `/bin/sh` (`angelcloud-shell -c <command>`, used by `abcli service exec`), so a profile greeting never lands in a command's output.
+FreeBSD 15.1 base copied from r6, retaining its packages, shell and RPC behavior.
 `process.run` ignores SIGPIPE while it writes stdin, so a child that exits early
 (for example `lockf -t 0`) returns a failure instead of killing the RPC process.
 
