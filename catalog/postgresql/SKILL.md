@@ -9,7 +9,7 @@ A private PostgreSQL database. It has no public URL; only services on the same p
 
 ## Create and set up
 
-Ask the user for the tier and volume size. Examples use network `backend`, service `pg`, volume `pg-data`.
+**Defaults:** the smallest tier, a 1024 MB volume, and, for a database serving an app, names after the app, such as service `blog-db` on the app's network or a new network named `blog`. Examples use network `backend`, service `pg`, volume `pg-data`.
 
 1. Reuse a network from `network list`, or create one.
 ```json

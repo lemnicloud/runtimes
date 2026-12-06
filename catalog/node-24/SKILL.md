@@ -18,7 +18,7 @@ Runs JavaScript and TypeScript apps on Node.js 24 with npm or yarn. Pick it for 
 
 ## Create and deploy
 
-Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
 ["runtime", "show", "node-24"]

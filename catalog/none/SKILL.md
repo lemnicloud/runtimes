@@ -19,7 +19,7 @@ A minimal FreeBSD environment with no language runtime and no compiler. Pick it 
 
 ## Create and deploy
 
-Read the runtime's tiers first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+Read the runtime's tiers first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
 ["runtime", "show", "none"]

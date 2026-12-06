@@ -17,7 +17,7 @@ Runs Python 3.14 apps, with packages installed by `pip`. Pick it for Flask, Djan
 
 ## Create and deploy
 
-Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
 ["runtime", "show", "python-3"]

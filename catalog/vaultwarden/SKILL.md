@@ -9,8 +9,8 @@ A Bitwarden-compatible password manager server with the web vault. It runs as a 
 
 ## Before you start
 
-- Choose a service name (here `vw`) and a volume size in MB. `runtime show vaultwarden` lists the tiers, smallest first.
-- The database defaults to `DATABASE_URL=sqlite:///srv/data/vaultwarden.db`, filled in at create. For PostgreSQL, create a user and database with the use-runtime-postgresql skill; the URL is `postgresql://<user>:<password>@<endpoint>/<database>`, endpoint from `network services <network>`, user and password percent-encoded.
+- **Defaults:** a name from the user's request (here `vw`), the smallest tier from `runtime show vaultwarden`, a 1024 MB volume, and SQLite.
+- SQLite is `DATABASE_URL=sqlite:///srv/data/vaultwarden.db`, filled in at create. For PostgreSQL, when the user wants it, create a user and database with the use-runtime-postgresql skill; the URL is `postgresql://<user>:<password>@<endpoint>/<database>`, endpoint from `network services <network>`, user and password percent-encoded.
 
 ## Create and set up
 

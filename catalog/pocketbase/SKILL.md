@@ -9,7 +9,7 @@ An open-source backend in one file: database, sign-in, file storage, and an admi
 
 ## Before you start
 
-Choose a service name (here `pb`) and a volume size in MB. `runtime show pocketbase` lists the tiers, smallest first.
+**Defaults:** a name from the user's request (here `pb`), the smallest tier from `runtime show pocketbase`, and a 1024 MB volume.
 
 ## Create and set up
 

@@ -21,7 +21,7 @@ Runs Cloudflare Workers projects with workerd, Cloudflare's open-source Workers 
 
 ## Create and deploy
 
-Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
 ["runtime", "show", "workerd"]

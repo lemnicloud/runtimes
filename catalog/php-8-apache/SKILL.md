@@ -27,7 +27,7 @@ if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') { $_SERVER['HTTPS'] 
 
 ## Create and deploy
 
-Read the runtime's tiers and examples first. Tiers are listed smallest first; use the smallest unless the user asks for more.
+Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
 ["runtime", "show", "php-8-apache"]

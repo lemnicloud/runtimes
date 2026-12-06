@@ -9,8 +9,9 @@ A website and blog platform. It runs as a public web service, keeps its database
 
 ## Before you start
 
-- **MariaDB on a private network.** `network services <network> --runtime mariadb` shows existing ones. If there is none, set one up with the use-runtime-mariadb skill. The examples use the MariaDB service `db` and the WordPress service `blog`.
-- **A MariaDB user for WordPress.** This creates the user `wp` and a database of the same name. The password is printed once: keep it for step 3 and show it to the user once.
+- **Defaults:** a name from the request (here `blog`), the smallest tier from `runtime show wordpress`, a 2048 MB volume, and an existing MariaDB on a private network, or a new one named after the site (network `blog`, service `blog-db`) set up with the use-runtime-mariadb skill. `network services <network> --runtime mariadb` shows existing ones. The examples below use `db` and `blog`.
+- **Ask once, up front,** for the site title, the admin username, and the admin email, unless the request gives them. For a technical user, add the defaults you'll use in the same message. Start the steps below while waiting; only step 4 needs the answers. If the user leaves them to you, use the email from `whoami`, its part before `@` as the username, and a title from the request.
+- **A MariaDB user for WordPress.** This creates the user `wp` and a database of the same name. The password is printed once: keep it for step 3. The user doesn't need it.
 ```json
 ["action", "run", "db", "user.create", "--table", "users", "--username", "wp"]
 ```
@@ -18,7 +19,6 @@ A website and blog platform. It runs as a public web service, keeps its database
   - `WORDPRESS_SUB_PATH`: serve under a path such as `/blog` (default `/`, at most 128 characters, letters, digits, `-` and `_` per segment). Set it before installing.
   - `WORDPRESS_TABLE_PREFIX`: default `wp_`. It is fixed when the database is connected, so set it before `site.configure`.
   - `WORDPRESS_MAX_UPLOAD_SIZE`: default `64M`. A number with `M` or `G`, or a bare number of MB, at most `4G`.
-- `runtime show wordpress` lists the tiers, smallest first.
 
 ## Create and set up
 
@@ -39,7 +39,8 @@ A website and blog platform. It runs as a public web service, keeps its database
 ```json
 ["action", "run", "blog", "site.install", "--title", "<site title>", "--username", "<admin username>", "--email", "<email>"]
 ```
-5. The last step, `dashboard.open`, is instructions only. Give the user `<url><sub path>/wp-admin/`, with `url` from `service show blog`. Nothing needs to be run or marked done.
+5. The last step, `dashboard.open`, is instructions only. Nothing needs to be run or marked done. Tell the user the site address, the admin address `<url><sub path>/wp-admin/` (`url` from `service show blog`), the username, and the password. For a technical user, also name the database service, network, and volumes.
+6. To remove the site, delete the WordPress service and its volume, and the MariaDB service, its volume, and the network if nothing else uses them. A clear request to remove the site is the confirmation; otherwise confirm once, calling it "the site and all its content". List what was removed only for a technical user.
 
 ## Everyday tasks
 

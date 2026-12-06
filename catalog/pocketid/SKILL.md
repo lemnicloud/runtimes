@@ -9,9 +9,9 @@ An OpenID Connect provider where people sign in with passkeys, for single sign-o
 
 ## Before you start
 
-- Choose a service name (here `id`) and a volume size in MB. `runtime show pocketid` lists the tiers, smallest first.
+- **Defaults:** a name from the user's request (here `id`), the smallest tier from `runtime show pocketid`, a 1024 MB volume, and the embedded database.
 - Generate an encryption key from a real random source, at least 16 bytes, for example `openssl rand -base64 32`. It is required, stored as a secret, and can't change after create. Never print it.
-- The database defaults to an embedded one on the volume. For PostgreSQL, create a user and database with the use-runtime-postgresql skill and build `postgresql://<user>:<password>@<endpoint>/<database>`, with the endpoint from `network services <network>` and the user and password percent-encoded.
+- The embedded database lives on the volume. For PostgreSQL, when the user wants it, create a user and database with the use-runtime-postgresql skill and build `postgresql://<user>:<password>@<endpoint>/<database>`, with the endpoint from `network services <network>` and the user and password percent-encoded.
 
 ## Create and set up
 
