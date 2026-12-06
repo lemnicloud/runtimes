@@ -67,7 +67,10 @@ A left-out password is generated and printed once. Destructive actions need the 
 ["action", "run", "pg", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "--yes"]
 ```
 
-You can't run SQL. The user handles grants, imports and ownership changes in the service's Shell tab in the console, where `psql` connects as `postgres` without a password.
+Run SQL with `service exec`: `psql` connects as `postgres` without a password. Read freely; get the user's yes before changing data, grants or ownership. An import up to 1 MB goes in with `--stdin`; a larger one, in the console's Shell tab.
+```json
+["service", "exec", "pg", "--", "psql -c '\\l'"]
+```
 
 ## Backups
 
@@ -76,7 +79,7 @@ Snapshots are crash-consistent volume copies; take one before deleting data. Res
 ["snapshot", "create", "pg-data", "<name>"]
 ["snapshot", "restore", "pg-data", "<snapshot>", "--name", "<new volume>"]
 ```
-For a logical dump, the user runs `pg_dump` in the Shell tab.
+For a logical dump, `service exec pg -- "pg_dump <database>"` prints it, up to 1 MB; a larger one, the user runs in the Shell tab.
 
 ## Troubleshooting
 
@@ -84,9 +87,9 @@ For a logical dump, the user runs `pg_dump` in the Shell tab.
 - App can't reach the host: same network, endpoint from `network services`.
 - Password authentication failed: wrong or unencoded password. Reset it with `password.change` and update the secret.
 - Unsupported authentication method: the driver is too old for SCRAM-SHA-256. Upgrade it.
-- Delete blocked by active connections: actions never close them. Stop the apps using it, or the user ends the sessions in the Shell tab.
+- Delete blocked by active connections: actions never close them. Stop the apps using it, or, with the user's yes, end the sessions with `service exec` (`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '<db>'`).
 - `user.create` fails without detail: the name exists or is invalid.
 - "This user changed" or "This database changed": read the table again for the new row ID.
-- `user.create` ends `execution_unknown`: the database may exist with a hidden user that can't log in. Check `action table pg databases`; the user fixes it in the Shell tab before any retry.
-- `database.delete` ends `execution_unknown`: an unfinished deletion shows as a protected row in the databases table, data intact. The user inspects it in the Shell tab before any retry.
+- `user.create` ends `execution_unknown`: the database may exist with a hidden user that can't log in. Check `action table pg databases`, inspect with `service exec`, and fix it only with the user's yes before any retry.
+- `database.delete` ends `execution_unknown`: an unfinished deletion shows as a protected row in the databases table, data intact. Inspect it with `service exec` before any retry.
 - Other errors: `service logs pg`.

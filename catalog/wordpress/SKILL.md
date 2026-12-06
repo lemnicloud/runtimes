@@ -64,7 +64,7 @@ A website and blog platform. It runs as a public web service, keeps its database
 ["action", "run", "blog", "database.upgrade"]
 ```
 - **Variables:** `env set` changes only the named variables; a running service redeploys. PHP settings such as `PHP_MEMORY_LIMIT` work.
-- **Mail and WP-CLI:** mail needs an SMTP plugin. WP-CLI runs as `wp` in the console's Shell tab.
+- **Mail and WP-CLI:** mail needs an SMTP plugin. WP-CLI runs as `wp`, with `service exec blog -- "wp plugin list"`.
 
 ## Backups
 

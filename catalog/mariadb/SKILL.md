@@ -69,7 +69,10 @@ A left-out password is generated and printed once. Destructive actions need the 
 ["action", "run", "db", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "--yes"]
 ```
 
-You can't run SQL. The user handles grants, imports and read-only rows (`root`, system schemas, anything made outside these actions) in the service's Shell tab in the console, where `mariadb` connects as `root` without a password.
+Run SQL with `service exec`: `mariadb` connects as `root` without a password. Read freely; get the user's yes before changing data or grants. An import up to 1 MB goes in with `--stdin`; a larger one, in the console's Shell tab.
+```json
+["service", "exec", "db", "--", "mariadb -e 'SHOW DATABASES'"]
+```
 
 ## Backups
 
@@ -78,14 +81,14 @@ Snapshots are crash-consistent volume copies; take one before deleting data. Res
 ["snapshot", "create", "db-data", "<name>"]
 ["snapshot", "restore", "db-data", "<snapshot>", "--name", "<new volume>"]
 ```
-For a logical dump, the user runs `mariadb-dump` in the Shell tab.
+For a logical dump, `service exec db -- "mariadb-dump <database>"` prints it, up to 1 MB; a larger one, the user runs in the Shell tab.
 
 ## Troubleshooting
 
 - First deploy never finishes: run `admin.password`, then `deployment show db --wait`.
 - App can't reach the host: same network, endpoint from `network services`.
 - Access denied: wrong or unencoded password. Reset it with `password.change` and update the secret.
-- Delete blocked by active connections: actions never close them. Stop the apps using it, or the user ends the sessions in the Shell tab.
+- Delete blocked by active connections: actions never close them. Stop the apps using it, or, with the user's yes, end the sessions with `service exec` (`SHOW PROCESSLIST`, then `KILL <id>`).
 - "The selected row changed": read the table again for the new row ID.
-- `user.create` ends `execution_unknown`: a locked account and its database may exist. Check both tables; the user fixes them in the Shell tab before any retry.
+- `user.create` ends `execution_unknown`: a locked account and its database may exist. Check both tables, inspect with `service exec` (`SELECT user, host FROM mysql.user`), and fix them only with the user's yes before any retry.
 - Other errors: `service logs db`.
