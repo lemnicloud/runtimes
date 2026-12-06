@@ -44,7 +44,7 @@
       "/usr/local/bin/node --version",
       "/usr/local/bin/esbuild --version"
     ],
-    "sort_order": 0,
+    "sort_order": -1,
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
