@@ -9,7 +9,7 @@
     "description": "A general purpose open source relational database management system.",
     "display_name": "MariaDB",
     "enabled": true,
-    "entrypoint": "/usr/local/bin/angelbase-mariadb",
+    "entrypoint": "angelbase-mariadb",
     "env_reference": "",
     "envs": null,
     "example_build_script": "",

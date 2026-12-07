@@ -9,7 +9,7 @@
     "description": "Create any website with flexible design tools and the power of blocks.",
     "display_name": "WordPress",
     "enabled": true,
-    "entrypoint": "/usr/local/bin/angelbase-wordpress",
+    "entrypoint": "angelbase-wordpress",
     "env_reference": "https://angelbase.ai.id/docs/applications/wordpress/#advanced-settings",
     "envs": {
       "WORDPRESS_MAX_UPLOAD_SIZE": "64M",
