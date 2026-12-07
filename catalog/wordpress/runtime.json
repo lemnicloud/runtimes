@@ -9,7 +9,7 @@
     "description": "Create any website with flexible design tools and the power of blocks.",
     "display_name": "WordPress",
     "enabled": true,
-    "entrypoint": "/usr/local/bin/angelcloud-wordpress",
+    "entrypoint": "/usr/local/bin/angelbase-wordpress",
     "env_reference": "https://angelbase.ai.id/docs/applications/wordpress/#advanced-settings",
     "envs": {
       "WORDPRESS_MAX_UPLOAD_SIZE": "64M",
@@ -53,7 +53,7 @@
       "php85-bz2",
       "php85-posix"
     ],
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -70,7 +70,7 @@
       ]
     },
     "service_user": "www-data",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": [
       "/usr/local/sbin/php-fpm -v",
       "/usr/local/sbin/lighttpd -v",
@@ -78,20 +78,20 @@
       "/usr/local/bin/php -r 'assert(extension_loaded(\"mysqli\")); assert(extension_loaded(\"posix\"));'",
       "/usr/local/bin/wp --info",
       "test -L /usr/local/share/wordpress/wp-content",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local r=require(\"angelcloud.rpc\"); assert(r.validate({database={type=\"service\"}},{database=\"mariadb.default.internal:3306\"})); assert(type(require(\"angelcloud.process\").capture)==\"function\")'"
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelbase/lua/?.lua;\"..package.path; local r=require(\"angelbase.rpc\"); assert(r.validate({database={type=\"service\"}},{database=\"mariadb.default.internal:3306\"})); assert(type(require(\"angelbase.process\").capture)==\"function\")'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
+    "rpc": "/usr/local/libexec/angelbase-svc-rpc",
     "example_source_code": "",
     "example_build_script": "",
     "version": "7.1.5"
   },
   "files": [
     {
-      "source": "rootfs/usr/local/bin/angelcloud-wordpress",
-      "path": "/usr/local/bin/angelcloud-wordpress",
+      "source": "rootfs/usr/local/bin/angelbase-wordpress",
+      "path": "/usr/local/bin/angelbase-wordpress",
       "mode": "0755"
     },
     {
@@ -100,43 +100,43 @@
       "mode": "0755"
     },
     {
-      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc",
-      "path": "/usr/local/libexec/angelcloud-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelbase-svc-rpc",
+      "path": "/usr/local/libexec/angelbase-svc-rpc",
       "mode": "0755"
     },
     {
-      "source": "rootfs/usr/local/libexec/angelcloud-wordpress-rpc.php",
-      "path": "/usr/local/libexec/angelcloud-wordpress-rpc.php",
+      "source": "rootfs/usr/local/libexec/angelbase-wordpress-rpc.php",
+      "path": "/usr/local/libexec/angelbase-wordpress-rpc.php",
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/common.php",
-      "path": "/usr/local/share/angelcloud/wordpress/common.php",
+      "source": "rootfs/usr/local/share/angelbase/wordpress/common.php",
+      "path": "/usr/local/share/angelbase/wordpress/common.php",
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/wp-config.php",
-      "path": "/usr/local/share/angelcloud/wordpress/wp-config.php",
+      "source": "rootfs/usr/local/share/angelbase/wordpress/wp-config.php",
+      "path": "/usr/local/share/angelbase/wordpress/wp-config.php",
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/lighttpd.conf",
-      "path": "/usr/local/share/angelcloud/wordpress/lighttpd.conf",
+      "source": "rootfs/usr/local/share/angelbase/wordpress/lighttpd.conf",
+      "path": "/usr/local/share/angelbase/wordpress/lighttpd.conf",
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/routes.lua",
-      "path": "/usr/local/share/angelcloud/wordpress/routes.lua",
+      "source": "rootfs/usr/local/share/angelbase/wordpress/routes.lua",
+      "path": "/usr/local/share/angelbase/wordpress/routes.lua",
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/maintenance.html",
-      "path": "/usr/local/share/angelcloud/wordpress/maintenance.html",
+      "source": "rootfs/usr/local/share/angelbase/wordpress/maintenance.html",
+      "path": "/usr/local/share/angelbase/wordpress/maintenance.html",
       "mode": "0644"
     },
     {
-      "source": "rootfs/usr/local/share/angelcloud/wordpress/descriptor.json",
-      "path": "/usr/local/share/angelcloud/wordpress/descriptor.json",
+      "source": "rootfs/usr/local/share/angelbase/wordpress/descriptor.json",
+      "path": "/usr/local/share/angelbase/wordpress/descriptor.json",
       "mode": "0644"
     }
   ],

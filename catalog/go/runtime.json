@@ -23,7 +23,7 @@
     "min_memory_mb": 512,
     "name": "go",
     "packages": null,
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -33,7 +33,7 @@
     "required_mount_path": "",
     "requirements": null,
     "service_user": "go",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": [
       "go version"
     ],

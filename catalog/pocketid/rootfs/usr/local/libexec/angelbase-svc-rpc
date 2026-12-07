@@ -1,0 +1,15 @@
+#!/usr/local/bin/lua54
+package.path='/usr/local/share/angelbase/lua/?.lua;' .. package.path
+local rpc=require('angelbase.rpc')
+local process=require('angelbase.process')
+rpc.main({
+    descriptor='/usr/local/share/angelbase/pocketid/descriptor.json',
+    inspect=function()
+        local port=os.getenv('PORT') or '1411'
+        local ready=process.run({'/usr/bin/fetch','-q','-o','/dev/null','-T','2','http://127.0.0.1:'..port..'/'},'')
+        return {protocol=1,status=ready and 'ready' or 'starting',operations={
+            ['setup.open']={available=ready,reason=ready and '' or 'Waiting for Pocket ID to accept web requests.'}
+        }}
+    end
+    -- Message operations have no read/invoke handler: they never mutate state.
+})

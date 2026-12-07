@@ -15,8 +15,8 @@ from runtime_test_support import lua_sdk_path
 ROOT = Path(__file__).parent
 TREE = ROOT / 'catalog/postgresql'
 LIB = lua_sdk_path('postgresql')
-SCRIPT = TREE / 'rootfs/usr/local/libexec/angelcloud-svc-rpc'
-DESC = TREE / 'rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
+SCRIPT = TREE / 'rootfs/usr/local/libexec/angelbase-svc-rpc'
+DESC = TREE / 'rootfs/usr/local/share/angelbase/postgresql/descriptor.json'
 
 
 class PostgreSQLManifestTest(unittest.TestCase):
@@ -27,7 +27,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
         create = json.loads(DESC.read_text())['operations']['user.create']
         self.assertTrue(create['hidden'])
         self.assertEqual(create['fields']['create_database'], {'type': 'boolean', 'label': 'Create matching database', 'description': 'Create a database with the same name, owned by this user.', 'default': True})
-        self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
+        self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelbase-svc-rpc')
         files = {entry['path']: entry for entry in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'], '0755')
         op = json.loads(DESC.read_text())['operations']['admin.password']
@@ -42,7 +42,7 @@ class PostgreSQLManifestTest(unittest.TestCase):
         self.assertTrue(descriptor['operations']['database.delete']['hidden'])
         self.assertTrue(descriptor['operations']['database.delete']['destructive'])
         self.assertFalse(descriptor['operations']['database.delete']['fields']['confirm']['default'])
-        self.assertIn('/usr/local/share/angelcloud/postgresql/databases.lua',files)
+        self.assertIn('/usr/local/share/angelbase/postgresql/databases.lua',files)
 
 
     @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
@@ -50,10 +50,10 @@ class PostgreSQLManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/databases.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/databases.lua')).replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelbase/postgresql/databases.lua', str(TREE / 'rootfs/usr/local/share/angelbase/postgresql/databases.lua')).replace('/usr/local/share/angelbase/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelbase/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelbase/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
             setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
-            setup += "package.preload['angelcloud.process']=function() return {run=function(argv,input) if argv[1]=='/usr/local/bin/pg_isready' then assert(input=='');return true end; assert(argv[1]=='/usr/bin/lockf'); assert(#argv==6); assert(argv[#argv]=='/usr/local/libexec/angelcloud-postgres-init'); assert(input==" + json.dumps('literal \'" $() password\n') + "); return true end} end; "
+            setup += "package.preload['angelbase.process']=function() return {run=function(argv,input) if argv[1]=='/usr/local/bin/pg_isready' then assert(input=='');return true end; assert(argv[1]=='/usr/bin/lockf'); assert(#argv==6); assert(argv[#argv]=='/usr/local/libexec/angelbase-postgres-init'); assert(input==" + json.dumps('literal \'" $() password\n') + "); return true end} end; "
             body = json.dumps({'protocol': 1, 'operation': 'admin.password', 'values': {'password': 'literal \'" $() password'}})
             env = dict(os.environ, PGDATA=str(root / 'pgdata'))
             for initialized in (False, True):
@@ -80,11 +80,11 @@ class PostgreSQLManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='acpg-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/postgresql/databases.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/databases.lua')).replace('/usr/local/share/angelcloud/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelcloud/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelcloud/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelbase/postgresql/databases.lua', str(TREE / 'rootfs/usr/local/share/angelbase/postgresql/databases.lua')).replace('/usr/local/share/angelbase/postgresql/users.lua', str(TREE / 'rootfs/usr/local/share/angelbase/postgresql/users.lua')).split('\n', 1)[1].replace('/tmp/postgres', str(root)).replace("descriptor='/usr/local/share/angelbase/postgresql/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             for phase, code in [('launching', 'initializer_unavailable'), ('initdb', 'initialization_failed'), ('waiting_for_server', 'server_start_timeout'), ('untrusted_diagnostic_canary', 'password_save_failed')]:
                 setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
                 setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
-                setup += "package.preload['angelcloud.process']=function() return {run=function() local f=assert(io.open(" + json.dumps(str(root / 'setup-phase')) + ",'w'));f:write(" + json.dumps(phase + '\n') + ");f:close();return false end} end; "
+                setup += "package.preload['angelbase.process']=function() return {run=function() local f=assert(io.open(" + json.dumps(str(root / 'setup-phase')) + ",'w'));f:write(" + json.dumps(phase + '\n') + ");f:close();return false end} end; "
                 setup += 'arg={"invoke"}; assert(load(' + json.dumps(source) + '))()'
                 body = json.dumps({'protocol': 1, 'operation': 'admin.password', 'values': {'password': 'password_secret_canary'}})
                 result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True, env=dict(os.environ, PGDATA=str(root / 'pgdata')))
@@ -107,7 +107,7 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
             uid = tools / 'id'
             uid.write_text('#!/bin/sh\ncase "$1" in -un) exec /usr/bin/id -un ;; *) printf "1000\\n" ;; esac\n')
             uid.chmod(0o755)
-            for filename in ('rootfs/usr/local/bin/angelcloud-postgres', 'rootfs/usr/local/libexec/angelcloud-postgres-init', 'rootfs/home/svc/.profile.d/postgres.sh'):
+            for filename in ('rootfs/usr/local/bin/angelbase-postgres', 'rootfs/usr/local/libexec/angelbase-postgres-init', 'rootfs/home/svc/.profile.d/postgres.sh'):
                 source = (TREE / filename).read_text().replace('/srv/data', str(data)).replace('/tmp/postgres', str(sock))
                 (root / Path(filename).name).write_text(source)
             with socket.socket() as listener:
@@ -118,10 +118,10 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                 env.pop(key, None)
             password = 'native-test \'" $() symbols12!'
             username = 'postgres'
-            init = ['sh', str(root / 'angelcloud-postgres-init')]
+            init = ['sh', str(root / 'angelbase-postgres-init')]
             query = ['psql', '-X', '-w', '-h', str(sock), '-p', str(port), '-U', username, '-d', 'postgres', '-Atc', 'select current_user']
             with (root / 'server.log').open('w') as log:
-                server = subprocess.Popen(['sh', str(root / 'angelcloud-postgres')], env=env, stdout=log, stderr=log)
+                server = subprocess.Popen(['sh', str(root / 'angelbase-postgres')], env=env, stdout=log, stderr=log)
                 try:
                     for _ in range(100):
                         if (sock / 'awaiting-setup').exists(): break
@@ -136,14 +136,14 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     self.assertNotEqual(failed.returncode, 0)
                     self.assertEqual((sock / 'setup-phase').read_text().strip(), 'password_input')
                     self.assertFalse((data / 'pgdata/PG_VERSION').exists())
-                    self.assertEqual(list(data.glob('pgdata.angelcloud-init.*')), [])
+                    self.assertEqual(list(data.glob('pgdata.angelbase-init.*')), [])
                     partial = tools / 'initdb'
                     partial.write_text('#!/bin/sh\nprintf "18\\n" > "$2/PG_VERSION"\nexit 1\n')
                     partial.chmod(0o755)
                     failed = subprocess.run(init, input=password + '\n', env=env, capture_output=True, text=True, timeout=10)
                     self.assertNotEqual(failed.returncode, 0)
                     self.assertFalse((data / 'pgdata/PG_VERSION').exists(), 'Partial initialization published')
-                    self.assertEqual(list(data.glob('pgdata.angelcloud-init.*')), [])
+                    self.assertEqual(list(data.glob('pgdata.angelbase-init.*')), [])
                     self.assertEqual(list(sock.glob('initdb.*')), [], 'Password FIFO or writer leaked after failure')
                     self.assertEqual((sock / 'setup-phase').read_text().strip(), 'initdb')
                     partial.unlink()
@@ -192,9 +192,9 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     # Startup must add local management access without losing its rules.
                     for config in ('pg_hba.conf', 'pg_ident.conf'):
                         path = data / 'pgdata' / config
-                        original = path.read_text().split('# END angelcloud local administrator\n', 1)[1]
+                        original = path.read_text().split('# END angelbase local administrator\n', 1)[1]
                         path.write_text('# legacy custom configuration preserved\n' + original)
-                    server = subprocess.Popen(['sh', str(root / 'angelcloud-postgres')], env=env, stdout=log, stderr=log)
+                    server = subprocess.Popen(['sh', str(root / 'angelbase-postgres')], env=env, stdout=log, stderr=log)
                     for _ in range(100):
                         ready = subprocess.run(['pg_isready', '-q', '-h', str(sock), '-p', str(port)], env=env, capture_output=True)
                         if ready.returncode == 0: break
@@ -203,7 +203,7 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                     self.assertFalse((sock / 'awaiting-setup').exists())
                     result = subprocess.run(query, env=authed, capture_output=True, text=True, timeout=10)
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual((data / 'pgdata/pg_hba.conf').read_text().count('# BEGIN angelcloud local administrator'), 1)
+                    self.assertEqual((data / 'pgdata/pg_hba.conf').read_text().count('# BEGIN angelbase local administrator'), 1)
                     self.assertIn('# legacy custom configuration preserved', (data / 'pgdata/pg_hba.conf').read_text())
                     self.assertIn('# legacy custom configuration preserved', (data / 'pgdata/pg_ident.conf').read_text())
                     self.assertEqual(subprocess.run(tcp, env=authed, capture_output=True).returncode, 0)

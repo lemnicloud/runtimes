@@ -8,21 +8,21 @@ standalone setup action.
 
 ## Files and execution
 
-Child runtimes use `base-15-1-r7`, which includes service-field validation. Set `runtime.rpc` to
-`/usr/local/libexec/angelcloud-svc-rpc` and install that Lua script with mode `0755`.
+Child runtimes use `base-15-1-r9`, which includes service-field validation. Set `runtime.rpc` to
+`/usr/local/libexec/angelbase-svc-rpc` and install that Lua script with mode `0755`.
 Its first lines are:
 
 ```lua
 #!/usr/local/bin/lua54
-package.path = '/usr/local/share/angelcloud/lua/?.lua;' .. package.path
-local rpc = require('angelcloud.rpc')
-local process = require('angelcloud.process')
+package.path = '/usr/local/share/angelbase/lua/?.lua;' .. package.path
+local rpc = require('angelbase.rpc')
+local process = require('angelbase.process')
 ```
 
 Register every installed file in `runtime.json.files`: executable, JSON descriptor
 and any adapter helper modules. A file present in rootfs without a manifest entry
 is not installed. Descriptors/helpers normally use mode `0644` and an
-application-specific directory under `/usr/local/share/angelcloud/`.
+application-specific directory under `/usr/local/share/angelbase/`.
 
 All RPC verbs execute as UID 1000 inside the jail, never as host root. The SDK
 checks the effective UID too. Resolve account identity from the jail; a database
@@ -137,7 +137,7 @@ backend, allowing network edits before reselection. Existing required metadata
 without type retains its current behavior. See [the implemented field design](../docs/service-field-plan.md).
 
 Service fields need the updated backend, **rebuilt and restarted runner** with
-CAPABILITY_SERVICE_RPC_SERVICES, frontend and the r7 SDK.
+CAPABILITY_SERVICE_RPC_SERVICES, frontend and the r9 SDK.
 
 An operation can have `fields: {}` and only a submit_label. It renders a normal
 operation card with its submit button; there is no button field type. WordPress
@@ -187,8 +187,8 @@ message, opening the link and acknowledging it produce no operation run/activity
 request. Normal discovery/inspection remain read-only. No remote setup-completion
 check is inferred from an acknowledgement.
 
-See the [Pocket ID descriptor](catalog/pocketid/rootfs/usr/local/share/angelcloud/pocketid/descriptor.json)
-and [adapter](catalog/pocketid/rootfs/usr/local/libexec/angelcloud-svc-rpc).
+See the [Pocket ID descriptor](catalog/pocketid/rootfs/usr/local/share/angelbase/pocketid/descriptor.json)
+and [adapter](catalog/pocketid/rootfs/usr/local/libexec/angelbase-svc-rpc).
 The adapter checks local HTTP readiness before enabling the setup link and exposes
 no read/invoke handler. This feature adds typed backend/runner metadata and a
 frontend renderer; it needs no shared SDK change. Deploy those binaries before
@@ -243,9 +243,9 @@ identity/protection under the relevant application lock or transaction immediate
 before mutation; a rename or same-name replacement must not retarget the action.
 Use stable IDs such as PostgreSQL role OIDs, not display names, for row identity.
 
-See the actual [PostgreSQL descriptor](catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/descriptor.json),
-[adapter](catalog/postgresql/rootfs/usr/local/libexec/angelcloud-svc-rpc) and
-[user helper](catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/users.lua).
+See the actual [PostgreSQL descriptor](catalog/postgresql/rootfs/usr/local/share/angelbase/postgresql/descriptor.json),
+[adapter](catalog/postgresql/rootfs/usr/local/libexec/angelbase-svc-rpc) and
+[user helper](catalog/postgresql/rootfs/usr/local/share/angelbase/postgresql/users.lua).
 The PostgreSQL users table displays Username and Administrator only. Creating a user optionally
 creates a matching database (boolean default true). Deleting its owner fails until
 ownership is transferred or the database is explicitly deleted. The separate
@@ -266,7 +266,7 @@ MariaDB has no transactional account/database DDL: the adapter uses an advisory
 lock and rechecks markers, but independent superuser DDL must not race it. Preserve
 partially created data and report an unknown outcome when cleanup is unsafe.
 See the [MariaDB runtime guide](catalog/mariadb/README.md#users-and-databases) and
-[management helper](catalog/mariadb/rootfs/usr/local/share/angelcloud/mariadb/management.lua).
+[management helper](catalog/mariadb/rootfs/usr/local/share/angelbase/mariadb/management.lua).
 
 ## Output, errors and activity
 
@@ -310,7 +310,7 @@ These constraints come from the runner and failures observed in real service jai
   writer in the background so opening the FIFO cannot deadlock the caller.
   Always kill/reap the writer and remove its directory on success, failure and
   signals. A consumer failing before opening the pipe must not leak a writer.
-  See [the tested initializer](catalog/postgresql/rootfs/usr/local/libexec/angelcloud-postgres-init).
+  See [the tested initializer](catalog/postgresql/rootfs/usr/local/libexec/angelbase-postgres-init).
 - **No writable system tree:** `/srv` and the jail root are read-only. Put durable
   data on `/srv/<mount>`; attached volumes are `noexec,nosuid`, so install scripts
   in the runtime template rather than executing them from the volume. `/tmp` and

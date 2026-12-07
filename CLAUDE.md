@@ -50,7 +50,7 @@ There is no `/dev/stdout`. Logs are the process's own stderr, or a fifo the scri
 
 ## Start scripts
 
-`/usr/local/bin/angelcloud-<name>`, mode `0755` in the `runtime.json` file metadata. `#!/bin/sh` and `set -eu`. FreeBSD `/bin/sh`. No bash.
+`/usr/local/bin/angelbase-<name>`, mode `0755` in the `runtime.json` file metadata. `#!/bin/sh` and `set -eu`. FreeBSD `/bin/sh`. No bash.
 
 - `PORT` comes from the service. Default to the port the application usually uses.
 - Listen on all IPv4 addresses. Another service on the private network connects by IP and port. Private means no public URL. It still needs a password.
@@ -69,9 +69,9 @@ adapter. The full backend/frontend contract is in
 
 - Runtime tests load the Lua SDK from the parent declared in the runtime manifest.
   Keep deployed base revisions intact. `runtime.rpc` points to its interpreted Lua
-  executable, normally `/usr/local/libexec/angelcloud-svc-rpc`, mode `0755`.
+  executable, normally `/usr/local/libexec/angelbase-svc-rpc`, mode `0755`.
   Register the executable, descriptor and helper modules in `runtime.json.files`.
-- Shared modules live under `/usr/local/share/angelcloud/lua`. The entrypoint
+- Shared modules live under `/usr/local/share/angelbase/lua`. The entrypoint
   uses `/usr/local/bin/lua54`; do not install another language runtime for RPC.
 - Keep four CLI verbs: `describe`, `inspect`, `read`, `invoke`, protocol 1.
   Requests arrive on stdin. IDs are JSON object keys, not separate `id` fields.
@@ -90,7 +90,7 @@ adapter. The full backend/frontend contract is in
 - All commands run as UID 1000, including discovery and reads. Actions/Shell can
   run while the cell is starting. Expose setup readiness separately from listener
   readiness; do not require TCP readiness before first-install configuration.
-- Use `angelcloud.process.run(argv, stdin)` for suppressed output and
+- Use `angelbase.process.run(argv, stdin)` for suppressed output and
   `capture(argv, stdin, max_bytes)` for bounded, validated reads. Use absolute
   executables and literal argv; never interpolate inputs into shell source.
 - Emit controlled progress/final errors on stdout, never raw child output or

@@ -1,0 +1,80 @@
+#!/bin/sh
+# Set the fixed postgres administrator password, under lockf as UID 1000.
+# The password arrives only on stdin, for either initialization or later changes.
+set -eu
+umask 077
+[ "$(id -u)" = 1000 ] || exit 1
+stage=
+scratch=
+writer=
+cleanup() {
+    if [ -n "$writer" ]; then
+        kill "$writer" 2>/dev/null || :
+        wait "$writer" 2>/dev/null || :
+    fi
+    [ -z "$scratch" ] || rm -rf "$scratch"
+    [ -z "$stage" ] || rm -rf "$stage"
+}
+phase() { printf '%s\n' "$1" > /tmp/postgres/setup-phase; }
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+phase environment
+[ -d /srv/data ] && [ "$#" -eq 0 ] || exit 1
+PGDATA="${PGDATA:-/srv/data/pgdata}"
+case "$PGDATA" in /*) ;; *) exit 1 ;; esac
+[ "$PGDATA" != / ] || exit 1
+phase password_input
+IFS= read -r password
+[ -n "$password" ] || exit 1
+# Pin the private local connection; inherited client routing must not redirect it.
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGPASSWORD PGPASSFILE PGOPTIONS
+export PGCONNECT_TIMEOUT=5
+if [ -s "$PGDATA/PG_VERSION" ]; then
+    phase local_auth
+    psql -X -w -h /tmp/postgres -p "${PORT:-5432}" -U postgres -d postgres \
+        -v ON_ERROR_STOP=1 -c 'SELECT 1' > /dev/null
+    phase password_change
+    # psql encrypts before sending ALTER ROLE. Password text is never SQL or argv.
+    printf '%s\n%s\n' "$password" "$password" | \
+        psql -X -w -h /tmp/postgres -p "${PORT:-5432}" -U postgres -d postgres \
+        -v ON_ERROR_STOP=1 -c "SET password_encryption = 'scram-sha-256'" -c '\password postgres'
+    unset password
+    phase ready
+    exit 0
+fi
+[ -f /tmp/postgres/awaiting-setup ] || exit 1
+phase storage
+mkdir -p "$(dirname "$PGDATA")"
+stage=$(mktemp -d "${PGDATA}.angelbase-init.XXXXXX")
+phase password_pipe
+scratch=$(mktemp -d /tmp/postgres/initdb.XXXXXX)
+mkfifo "$scratch/password"
+# Minimal FreeBSD jails may not have /dev/stdin or /dev/fd. A private FIFO
+# carries the password in kernel memory; no plaintext file/argument is created.
+(printf '%s\n' "$password" > "$scratch/password") &
+writer=$!
+unset password
+phase initdb
+initdb -D "$stage" -U postgres --pwfile="$scratch/password" \
+    --auth-local=scram-sha-256 --auth-host=scram-sha-256 --no-locale -E UTF8
+wait "$writer"
+writer=
+rm -rf "$scratch"
+scratch=
+phase publish
+printf '\nhost all all 0.0.0.0/0 scram-sha-256\nhost all all ::/0 scram-sha-256\n' >> "$stage/pg_hba.conf"
+# Never initialize over existing data, including an incomplete/unknown directory.
+if [ -e "$PGDATA" ]; then rmdir "$PGDATA"; fi
+mv "$stage" "$PGDATA"
+stage=
+phase waiting_for_server
+attempt=0
+while ! pg_isready -q -h /tmp/postgres -p "${PORT:-5432}" -d postgres -U postgres; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 60 ] || exit 1
+    sleep 1
+done
+phase local_auth
+psql -X -w -h /tmp/postgres -p "${PORT:-5432}" -U postgres -d postgres \
+    -v ON_ERROR_STOP=1 -c 'SELECT 1' > /dev/null
+phase ready

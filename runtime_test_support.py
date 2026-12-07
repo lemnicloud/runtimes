@@ -13,7 +13,7 @@ def lua_sdk_path(runtime_name):
     manifest = read_json(base / 'runtime.json')['runtime']
     if not (manifest['base'] and manifest['enabled']):
         raise ValueError(f'{runtime_name} must inherit an enabled base runtime')
-    sdk = base / 'rootfs/usr/local/share/angelcloud/lua'
-    if not (sdk / 'angelcloud/rpc.lua').is_file():
+    sdk = base / 'rootfs/usr/local/share/angelbase/lua'
+    if not (sdk / 'angelbase/rpc.lua').is_file():
         raise FileNotFoundError(f'{parent} is missing the Lua RPC SDK at {sdk}')
     return sdk

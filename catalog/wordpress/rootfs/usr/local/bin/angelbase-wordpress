@@ -1,0 +1,218 @@
+#!/bin/sh
+set -eu
+umask 077
+PHP=/usr/local/bin/php
+HELPER=/usr/local/libexec/angelbase-wordpress-rpc.php
+prefix=$("$PHP" "$HELPER" subpath)
+"$PHP" "$HELPER" prepare
+printf '%s\n' 'WordPress stores its site connection and content on the wp-content volume.'
+waiting=0
+while :; do
+    state=$("$PHP" "$HELPER" gate)
+    case "$state" in
+        *'"state":"empty"'*|*'"state":"configuration"'*|*'"state":"unreachable"'*)
+            if [ "$waiting" -eq 0 ]; then
+                printf '%s\n' 'Waiting for WordPress setup. Open Actions to connect your database and install WordPress.'
+                waiting=1
+            fi
+            sleep 2
+            ;;
+        *'"code":"busy"'*) sleep 2 ;;
+        *'"state":"current"'*|*'"state":"upgrade"'*|*'"state":"newer"'*|*'"state":"partial"'*) break ;;
+        *) printf '%s\n' "$state" >&2; exit 1 ;;
+    esac
+done
+
+WORKDIR=/tmp/wordpress/web
+PHP_FPM_BIN=${ANGEL_PHP_FPM:-/usr/local/sbin/php-fpm}
+LIGHTTPD_BIN=${ANGEL_LIGHTTPD:-/usr/local/sbin/lighttpd}
+LIGHTTPD_MIME=${ANGEL_LIGHTTPD_MIME:-/usr/local/etc/lighttpd/conf.d/mime.conf.sample}
+PROG=angelbase-wordpress
+
+die() {
+	echo "$PROG: $*" >&2
+	exit 1
+}
+
+number() {
+	case $2 in
+	'' | *[!0-9]*) die "$1 must be a number: $2" ;;
+	esac
+	echo "$2"
+}
+
+running() {
+	[ -n "$1" ] && kill -0 "$1" 2>/dev/null
+}
+
+stop() {
+	trap '' TERM INT HUP
+	[ -z "$lighttpd_pid" ] || kill -INT "$lighttpd_pid" 2>/dev/null || true
+	[ -z "$fpm_pid" ] || kill -QUIT "$fpm_pid" 2>/dev/null || true
+	i=0
+	while running "$lighttpd_pid" || running "$fpm_pid"; do
+		[ "$i" -lt 20 ] || break
+		i=$((i + 1))
+		sleep 0.5
+	done
+	for pid in "$lighttpd_pid" "$fpm_pid" "$log_pid"; do
+		[ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
+		[ -z "$pid" ] || wait "$pid" 2>/dev/null || true
+	done
+	rm -f "$WORKDIR/php-fpm.sock"
+	[ -z "$site_root" ] || rm -rf "$site_root"
+}
+
+[ -x "$PHP_FPM_BIN" ] || die "PHP-FPM is not installed: $PHP_FPM_BIN"
+[ -x "$LIGHTTPD_BIN" ] || die "lighttpd is not installed: $LIGHTTPD_BIN"
+port=$(number PORT "${PORT:-8080}")
+[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "PORT must be between 1024 and 65535"
+
+mkdir -p "$WORKDIR"
+chmod 0700 "$WORKDIR"
+rm -f "$WORKDIR/php-fpm.sock" "$WORKDIR/php-fpm.log"
+mkfifo "$WORKDIR/php-fpm.log"
+run_user=$(id -un)
+run_group=$(id -gn)
+
+pm=${PHP_FPM_PM_CONTROL:-ondemand}
+case $pm in
+static | ondemand | dynamic) ;;
+*) die "PHP_FPM_PM_CONTROL must be static, ondemand or dynamic: $pm" ;;
+esac
+
+max_children=$(number PHP_FPM_PM_MAX_CHILDREN "${PHP_FPM_PM_MAX_CHILDREN:-5}")
+start_servers=$(number PHP_FPM_PM_START_SERVERS "${PHP_FPM_PM_START_SERVERS:-2}")
+min_spare=$(number PHP_FPM_PM_MIN_SPARE_SERVERS "${PHP_FPM_PM_MIN_SPARE_SERVERS:-2}")
+max_spare=$(number PHP_FPM_PM_MAX_SPARE_SERVERS "${PHP_FPM_PM_MAX_SPARE_SERVERS:-3}")
+error_reporting=${PHP_ERROR_REPORTING:-E_ALL}
+display_errors=${PHP_DISPLAY_ERRORS:-Off}
+memory_limit=${PHP_MEMORY_LIMIT:-128M}
+max_execution_time=$(number PHP_MAX_EXECUTION_TIME "${PHP_MAX_EXECUTION_TIME:-30}")
+request_timeout=$(number PHP_FPM_REQUEST_TIMEOUT "${PHP_FPM_REQUEST_TIMEOUT:-0}")
+opcache_enable=${PHP_OPCACHE_ENABLE:-1}
+case $opcache_enable in
+0 | 1) ;;
+*) die "PHP_OPCACHE_ENABLE must be 0 or 1" ;;
+esac
+opcache_validate_timestamps=${PHP_OPCACHE_VALIDATE_TIMESTAMPS:-1}
+case $opcache_validate_timestamps in
+0 | 1) ;;
+*) die "PHP_OPCACHE_VALIDATE_TIMESTAMPS must be 0 or 1" ;;
+esac
+opcache_revalidate_freq=$(number PHP_OPCACHE_REVALIDATE_FREQ "${PHP_OPCACHE_REVALIDATE_FREQ:-120}")
+# One limit for the request body, PHP uploads and PHP POST data. M or G suffix;
+# a bare number is megabytes.
+upload_size=${WORDPRESS_MAX_UPLOAD_SIZE:-64M}
+upload_mb=${upload_size%[MmGg]}
+case $upload_mb in
+'' | 0* | *[!0-9]*) die "WORDPRESS_MAX_UPLOAD_SIZE must look like 64M or 1G: $upload_size" ;;
+esac
+[ "${#upload_mb}" -le 5 ] || die "WORDPRESS_MAX_UPLOAD_SIZE must be at most 4G: $upload_size"
+case ${upload_size#"$upload_mb"} in
+'' | M | m) ;;
+G | g) upload_mb=$((upload_mb * 1024)) ;;
+esac
+[ "$upload_mb" -le 4096 ] || die "WORDPRESS_MAX_UPLOAD_SIZE must be at most 4G: $upload_size"
+session_path=${PHP_SESSION_SAVE_PATH:-$WORKDIR/sessions}
+upload_path=${PHP_UPLOAD_TMP_DIR:-$WORKDIR/uploads}
+mkdir -p "$session_path" "$upload_path" || die "cannot create the PHP session and upload directories"
+
+{
+	echo "[global]"
+	echo "pid = $WORKDIR/php-fpm.pid"
+	echo "error_log = $WORKDIR/php-fpm.log"
+	echo "log_limit = 8192"
+	echo "daemonize = no"
+	echo ""
+	echo "[www]"
+	echo "listen = $WORKDIR/php-fpm.sock"
+	echo "listen.owner = $run_user"
+	echo "listen.group = $run_group"
+	echo "listen.mode = 0660"
+	echo "pm = $pm"
+	echo "pm.max_children = $max_children"
+	case $pm in
+	dynamic)
+		echo "pm.start_servers = $start_servers"
+		echo "pm.min_spare_servers = $min_spare"
+		echo "pm.max_spare_servers = $max_spare"
+		;;
+	ondemand)
+		echo "pm.process_idle_timeout = ${PHP_FPM_PM_PROCESS_IDLE_TIMEOUT:-10s}"
+		;;
+	esac
+	echo "pm.max_requests = ${PHP_FPM_MAX_REQUESTS:-500}"
+	echo "request_terminate_timeout = $request_timeout"
+	echo "clear_env = no"
+	echo "catch_workers_output = yes"
+	echo "php_admin_value[error_reporting] = $error_reporting"
+	echo "php_admin_flag[display_errors] = $display_errors"
+	echo "php_admin_value[memory_limit] = $memory_limit"
+	echo "php_admin_value[max_execution_time] = $max_execution_time"
+	echo "php_admin_value[log_errors] = 1"
+	echo "php_admin_value[error_log] = php://stdout"
+	echo "php_admin_value[session.save_path] = $session_path"
+	echo "php_admin_value[upload_tmp_dir] = $upload_path"
+	echo "php_admin_value[upload_max_filesize] = ${upload_mb}M"
+	echo "php_admin_value[post_max_size] = ${upload_mb}M"
+} >"$WORKDIR/php-fpm.conf"
+
+lighttpd_pid=""
+fpm_pid=""
+log_pid=""
+site_root=""
+trap stop EXIT
+trap 'exit 0' TERM INT HUP
+
+# Map the public prefix to read-only core without rewriting the URI seen by PHP.
+docroot=/usr/local/share/wordpress
+if [ -n "$prefix" ]; then
+	site_root=$(mktemp -d "$WORKDIR/site.XXXXXX")
+	mkdir -p "$site_root${prefix%/*}"
+	ln -s "$docroot" "$site_root$prefix"
+	docroot=$site_root
+fi
+
+assets=/usr/local/share/angelbase/wordpress
+sed -e "s|@WP_ROOT@|$docroot|g" -e "s|@WP_PORT@|$port|g" \
+	-e "s|@WP_MAX_REQUEST_KB@|$((upload_mb * 1024))|g" \
+	"$assets/lighttpd.conf" >"$WORKDIR/lighttpd.conf"
+# The helper restricts the prefix to slash-separated letters, digits, _ and -.
+sed "s|@WP_PREFIX@|$prefix|g" "$assets/routes.lua" >"$WORKDIR/routes.lua"
+ln -sf "$LIGHTTPD_MIME" "$WORKDIR/mime.conf"
+"$LIGHTTPD_BIN" -tt -f "$WORKDIR/lighttpd.conf"
+
+echo "$PROG: serving WordPress on port $port" >&2
+dd if="$WORKDIR/php-fpm.log" bs=4096 2>/dev/null &
+log_pid=$!
+
+# Set OPcache at PHP startup, before shared memory is initialized. PHP 8.5
+# includes OPcache; do not try to load a separate opcache.so extension.
+"$PHP_FPM_BIN" -d "opcache.enable=$opcache_enable" \
+	-d "opcache.validate_timestamps=$opcache_validate_timestamps" \
+	-d "opcache.revalidate_freq=$opcache_revalidate_freq" \
+	-F -y "$WORKDIR/php-fpm.conf" &
+fpm_pid=$!
+
+i=0
+while [ ! -S "$WORKDIR/php-fpm.sock" ]; do
+	if ! running "$fpm_pid"; then
+		die "PHP-FPM stopped. Its log is above."
+	fi
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || die "PHP-FPM did not create its socket in 15 seconds"
+	sleep 0.5
+done
+
+"$LIGHTTPD_BIN" -D -f "$WORKDIR/lighttpd.conf" &
+lighttpd_pid=$!
+
+while running "$fpm_pid" && running "$lighttpd_pid"; do
+	sleep 1
+done
+
+if running "$fpm_pid"; then
+	die "lighttpd stopped. Its log is above."
+fi
+die "PHP-FPM stopped. Its log is above."

@@ -20,8 +20,8 @@ from update_versions import package_entry
 ROOT=Path(__file__).resolve().parent
 TREE=ROOT/'catalog/wordpress'
 LUA_SDK = lua_sdk_path('wordpress')
-IMAGE=os.environ.get('ANGELCLOUD_WORDPRESS_IMAGE')
-ARTIFACTS=Path(os.environ.get('ANGELCLOUD_WORDPRESS_ARTIFACTS','/tmp/angelcloud-wordpress-artifacts'))
+IMAGE=os.environ.get('ANGELBASE_WORDPRESS_IMAGE')
+ARTIFACTS=Path(os.environ.get('ANGELBASE_WORDPRESS_ARTIFACTS','/tmp/angelbase-wordpress-artifacts'))
 PASSWORD="test-only '\" \\ $() admin12!"
 DB_PASSWORD='test-only database12!'
 
@@ -41,7 +41,7 @@ class WordPressManifestTest(unittest.TestCase):
         self.assertEqual(wp['runtime']['required_mount_path'],'wp-content')
         self.assertIsNone(wp['runtime']['required_envs'])
         self.assertEqual(wp['runtime']['envs']['WORDPRESS_SUB_PATH'],'/')
-        d=json.loads((TREE/'rootfs/usr/local/share/angelcloud/wordpress/descriptor.json').read_text())
+        d=json.loads((TREE/'rootfs/usr/local/share/angelbase/wordpress/descriptor.json').read_text())
         connect=d['operations']['site.configure']
         self.assertTrue(connect['post_install'])
         self.assertEqual(connect['fields']['database']['type'],'service')
@@ -56,7 +56,7 @@ class WordPressManifestTest(unittest.TestCase):
         self.assertTrue(d['operations']['site.install']['post_install'])
         self.assertEqual(d['operations']['dashboard.open']['link']['path'],'/wp-admin/')
         for key in ['user.create','password.change','user.delete']:self.assertTrue(d['operations'][key]['hidden'])
-        config=(TREE/'rootfs/usr/local/share/angelcloud/wordpress/wp-config.php').read_text()
+        config=(TREE/'rootfs/usr/local/share/angelbase/wordpress/wp-config.php').read_text()
         self.assertNotIn('AUTOMATIC_UPDATER_DISABLED',config)
         self.assertNotIn('DISALLOW_FILE_MODS',config)
 
@@ -64,7 +64,7 @@ class WordPressManifestTest(unittest.TestCase):
 class WordPressSettingsTest(unittest.TestCase):
     def php(self, code, env=None):
         with tempfile.TemporaryDirectory() as tmp:
-            source=(TREE/'rootfs/usr/local/share/angelcloud/wordpress/common.php').read_text()
+            source=(TREE/'rootfs/usr/local/share/angelbase/wordpress/common.php').read_text()
             source=source.replace("const AC_CONTENT = '/srv/wp-content';",'const AC_CONTENT = '+json.dumps(tmp)+';')
             helper=Path(tmp)/'common.php';helper.write_text(source)
             script='<?php require '+json.dumps(str(helper))+';'+code
@@ -123,7 +123,7 @@ echo json_encode(['legacy'=>$legacy['database'],'saved'=>$read===$saved,'private
         self.assertEqual(result['legacy'],'legacy.default.internal:3306')
         self.assertTrue(result['saved']);self.assertTrue(result['private']);self.assertTrue(result['refused_symlink'])
 
-@unittest.skipUnless(IMAGE and shutil.which('docker'),'Set ANGELCLOUD_WORDPRESS_IMAGE for native checks')
+@unittest.skipUnless(IMAGE and shutil.which('docker'),'Set ANGELBASE_WORDPRESS_IMAGE for native checks')
 class WordPressLifecycleTest(unittest.TestCase):
     subpath=''
 
@@ -149,19 +149,19 @@ class WordPressLifecycleTest(unittest.TestCase):
         cls.addClassCleanup(subprocess.run,['docker','rm','-f',cls.container],capture_output=True)
         sdk = f"/angel-src/{LUA_SDK.relative_to(ROOT)}"
         cls.exec_cmd(['sh', '-ec', '''
-mkdir -p /usr/local/share/angelcloud /usr/local/share/wordpress-seed /usr/local/libexec
-ln -s "$1" /usr/local/share/angelcloud/lua
-ln -s /angel-src/catalog/wordpress/rootfs/usr/local/share/angelcloud/wordpress /usr/local/share/angelcloud/wordpress
+mkdir -p /usr/local/share/angelbase /usr/local/share/wordpress-seed /usr/local/libexec
+ln -s "$1" /usr/local/share/angelbase/lua
+ln -s /angel-src/catalog/wordpress/rootfs/usr/local/share/angelbase/wordpress /usr/local/share/angelbase/wordpress
 tar -xzf /angel-artifacts/wordpress-7.1.5.tar.gz -C /usr/local/share
 mv /usr/local/share/wordpress/wp-content /usr/local/share/wordpress-seed/
 ln -s /srv/wp-content /usr/local/share/wordpress/wp-content
-cp /angel-src/catalog/wordpress/rootfs/usr/local/share/angelcloud/wordpress/wp-config.php /usr/local/share/wordpress/wp-config.php
+cp /angel-src/catalog/wordpress/rootfs/usr/local/share/angelbase/wordpress/wp-config.php /usr/local/share/wordpress/wp-config.php
 ln -s /angel-artifacts/wp-cli-2.12.0.phar /usr/local/libexec/wp-cli.phar
-ln -s /angel-src/catalog/wordpress/rootfs/usr/local/libexec/angelcloud-wordpress-rpc.php /usr/local/libexec/angelcloud-wordpress-rpc.php
+ln -s /angel-src/catalog/wordpress/rootfs/usr/local/libexec/angelbase-wordpress-rpc.php /usr/local/libexec/angelbase-wordpress-rpc.php
 chmod 755 /usr/local/share/wordpress
 ''', 'setup', sdk], root=True, timeout=40)
         cls.exec_cmd(['lua5.4','-e','require("posix.unistd")'])
-        cls.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','prepare'])
+        cls.exec_cmd(['php','/usr/local/libexec/angelbase-wordpress-rpc.php','prepare'])
 
     @classmethod
     def exec_cmd(cls,args,body=None,root=False,check=True,timeout=30):
@@ -174,8 +174,8 @@ chmod 755 /usr/local/share/wordpress
         if check and result.returncode:raise AssertionError(result.stderr)
         return result
     def rpc(self,method,request=None):
-        code='arg={'+json.dumps(method)+'};dofile("/angel-src/catalog/wordpress/rootfs/usr/local/libexec/angelcloud-svc-rpc")'
-        r=self.exec_cmd(['env','LUA_PATH=/usr/local/share/angelcloud/lua/?.lua;;','lua5.4','-e',code],body=json.dumps(request or {}),check=False,timeout=90)
+        code='arg={'+json.dumps(method)+'};dofile("/angel-src/catalog/wordpress/rootfs/usr/local/libexec/angelbase-svc-rpc")'
+        r=self.exec_cmd(['env','LUA_PATH=/usr/local/share/angelbase/lua/?.lua;;','lua5.4','-e',code],body=json.dumps(request or {}),check=False,timeout=90)
         self.assertNotIn(PASSWORD,r.stdout+r.stderr);self.assertNotIn(DB_PASSWORD,r.stdout+r.stderr)
         try:return json.loads(r.stdout.splitlines()[-1])
         except (ValueError,IndexError):self.fail(r.stdout+r.stderr)
@@ -232,8 +232,8 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
                 for path,content in files.items():z.writestr(path,content)
             self.exec_cmd(['php','-r',"file_put_contents('/tmp/"+name+"',base64_decode(stream_get_contents(STDIN)));"],body=base64.b64encode(out.getvalue()).decode())
         for version in (1,2):
-            upload_zip('ac-plugin-%s.zip'%version,{'ac-fixture/ac-fixture.php':"<?php\n/*\nPlugin Name: Angelcloud Fixture\nVersion: %s.0\n*/\nfunction ac_fixture_version(){return '%s.0';}\n"%(version,version)})
-            upload_zip('ac-theme-%s.zip'%version,{'ac-fixture-theme/style.css':'/*\nTheme Name: Angelcloud Fixture\nVersion: %s.0\n*/'%version,'ac-fixture-theme/index.php':'<?php echo "fixture theme";'} )
+            upload_zip('ac-plugin-%s.zip'%version,{'ac-fixture/ac-fixture.php':"<?php\n/*\nPlugin Name: Angelbase Fixture\nVersion: %s.0\n*/\nfunction ac_fixture_version(){return '%s.0';}\n"%(version,version)})
+            upload_zip('ac-theme-%s.zip'%version,{'ac-fixture-theme/style.css':'/*\nTheme Name: Angelbase Fixture\nVersion: %s.0\n*/'%version,'ac-fixture-theme/index.php':'<?php echo "fixture theme";'} )
         def request(action):
             response=self.exec_cmd(['curl','-sS','-H','Host: wordpress.example.test','-H','X-Forwarded-Proto: https','http://127.0.0.1:8080'+self.subpath+'/wp-content/plugins/ac-test-bridge.php?action='+action])
             result=json.loads(response.stdout);self.assertTrue(result.get('ok'),result);return result
@@ -252,7 +252,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
     def test_full_lifecycle(self):
         self.sql("SET GLOBAL general_log_file='/tmp/wordpress-queries.log'; SET GLOBAL general_log=ON")
         inspect=self.rpc('inspect');self.assertTrue(inspect['operations']['site.configure']['available']);self.assertFalse(inspect['operations']['site.install']['available']);self.assertFalse(inspect['tables']['users']['available'])
-        config_path='/srv/wp-content/.angelcloud-wordpress.json'
+        config_path='/srv/wp-content/.angelbase-wordpress.json'
         self.assertNotEqual(self.exec_cmd(['test','-f',config_path],check=False).returncode,0)
         self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.configure'})['values'],{})
         connection={'database':'mariadb.default.internal:3306','database_name':'wordpress','database_user':'wordpress','database_password':DB_PASSWORD}
@@ -306,16 +306,16 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertEqual(self.invoke('user.delete',{},writer)['code'],'stale_row')
         # Content and installed settings survive a fresh launcher preparation.
         self.exec_cmd(['sh','-c','printf media > /srv/wp-content/uploads/survives.txt; mkdir -p /srv/wp-content/plugins/persistent; printf plugin > /srv/wp-content/plugins/persistent/file.txt'])
-        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','prepare'])
+        self.exec_cmd(['php','/usr/local/libexec/angelbase-wordpress-rpc.php','prepare'])
         self.exec_cmd(['rm','-rf','/tmp/wordpress'])
-        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','prepare'])
+        self.exec_cmd(['php','/usr/local/libexec/angelbase-wordpress-rpc.php','prepare'])
         self.assertEqual(json.loads(self.exec_cmd(['cat',config_path]).stdout)['salts'],private['salts'])
         self.assertEqual(self.exec_cmd(['cat','/srv/wp-content/uploads/survives.txt']).stdout,'media')
         self.assertEqual(self.rpc('read',{'protocol':1,'operation':'site.settings'})['values']['title'],'Updated site')
         self.assertNotEqual(self.exec_cmd(['touch','/usr/local/share/wordpress/not-writable'],check=False).returncode,0)
         # The explicit no-field action upgrades a prior schema marker and opens the gate.
         self.sql("UPDATE wp_options SET option_value=CAST(option_value AS UNSIGNED)-1 WHERE option_name='db_version'")
-        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','gate'])
+        self.exec_cmd(['php','/usr/local/libexec/angelbase-wordpress-rpc.php','gate'])
         self.assertNotEqual(self.exec_cmd(['test','-f','/tmp/wordpress/ready'],check=False).returncode,0)
         self.assertTrue(self.rpc('inspect')['operations']['database.upgrade']['available'])
         result=self.invoke('database.upgrade');self.assertTrue(result.get('success'),result)
@@ -342,8 +342,8 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertEqual(self.rpc('inspect')['operations']['dashboard.open']['available'],True)
         # An existing database without a saved address can be repaired from Site
         # settings; traffic stays gated until the address is configured.
-        self.exec_cmd(['php','-r',"$p='/srv/wp-content/.angelcloud-wordpress.json';$s=json_decode(file_get_contents($p),true);unset($s['site_url']);file_put_contents($p,json_encode($s));"])
-        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','gate'])
+        self.exec_cmd(['php','-r',"$p='/srv/wp-content/.angelbase-wordpress.json';$s=json_decode(file_get_contents($p),true);unset($s['site_url']);file_put_contents($p,json_encode($s));"])
+        self.exec_cmd(['php','/usr/local/libexec/angelbase-wordpress-rpc.php','gate'])
         inspect=self.rpc('inspect');self.assertTrue(inspect['operations']['site.settings']['available']);self.assertFalse(inspect['operations']['dashboard.open']['available'])
         self.assertNotIn('site_url',self.rpc('read',{'protocol':1,'operation':'site.settings'})['values'])
         self.assertTrue(self.invoke('site.settings',settings).get('success'))
@@ -355,7 +355,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         # Move from one version ahead to one behind before exercising the startup gate.
         self.sql("UPDATE wp_options SET option_value=CAST(option_value AS UNSIGNED)-2 WHERE option_name='db_version'")
         # Let the launcher detect the older schema on startup.
-        subprocess.run(['docker','exec','-d','-u','1000',self.container,'sh','-c','exec sh /angel-src/catalog/wordpress/rootfs/usr/local/bin/angelcloud-wordpress >/tmp/wordpress.log 2>&1'],check=True,capture_output=True)
+        subprocess.run(['docker','exec','-d','-u','1000',self.container,'sh','-c','exec sh /angel-src/catalog/wordpress/rootfs/usr/local/bin/angelbase-wordpress >/tmp/wordpress.log 2>&1'],check=True,capture_output=True)
         for _ in range(100):
             if self.exec_cmd(['test','-S','/tmp/wordpress/web/php-fpm.sock'],check=False).returncode==0:break
             time.sleep(.1)
@@ -369,7 +369,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertEqual(http('/wp-login.php'),'503')
         self.assertTrue(self.invoke('database.upgrade').get('success'))
         self.assertEqual(http('/wp-content/uploads/survives.txt'),'200')
-        self.assertEqual(http('/angelcloud-maintenance.html'),'404')
+        self.assertEqual(http('/angelbase-maintenance.html'),'404')
         if self.subpath:
             def external(path):
                 return self.exec_cmd(['curl','-sS','-o','/dev/null','-w','%{http_code} %{redirect_url}','http://127.0.0.1:8080'+path]).stdout.strip()
@@ -392,7 +392,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
             '/wp-content/uploads/denied.php','/wp-content/uploads/denied.php/extra',
             '/wp-content/uploads/.htaccess','/wp-content/upgrade/private.txt',
             '/wp-content/upgrade-temp-backup/private.txt','/wp-config.php',
-            '/wp-content/.angelcloud.lock','/wp-content/.angelcloud-wordpress.json',
+            '/wp-content/.angelbase.lock','/wp-content/.angelbase-wordpress.json',
             '/wp-admin/includes/admin.php','/wp-includes/version.php',
             '/wp-includes/js/tinymce/langs/wp-langs.php','/wp-includes/theme-compat/header.php',
         ]
@@ -434,7 +434,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertEqual(http('/a-pretty-permalink/'),'404')
         self.extension_and_media_checks()
         self.sql("UPDATE wp_options SET option_value=CAST(option_value AS UNSIGNED)-1 WHERE option_name='db_version'")
-        self.exec_cmd(['php','/usr/local/libexec/angelcloud-wordpress-rpc.php','gate'])
+        self.exec_cmd(['php','/usr/local/libexec/angelbase-wordpress-rpc.php','gate'])
         self.assertEqual(http('/'),'503')
         self.assertTrue(self.invoke('database.upgrade').get('success'))
         self.assertEqual(http('/'),'200')
@@ -442,7 +442,7 @@ ob_end_clean();header('Content-Type: application/json');echo json_encode($result
         self.assertNotIn(PASSWORD,log);self.assertNotIn(DB_PASSWORD,log);self.assertNotIn('changed password12!',log);self.assertNotIn('test-only',log)
         # A deployment from the previous adapter imports existing environment
         # secrets once. Subsequent processes need none of those environment values.
-        migrate=r"""require '/usr/local/share/angelcloud/wordpress/common.php';
+        migrate=r"""require '/usr/local/share/angelbase/wordpress/common.php';
 $s=json_decode(stream_get_contents(STDIN),true);
 foreach(['database'=>'DB_HOST','database_name'=>'DB_NAME','database_user'=>'DB_USER','database_password'=>'DB_PASSWORD','site_url'=>'SITE_URL'] as $key=>$env){putenv('WORDPRESS_'.$env.'='.$s[$key]);}
 foreach(ac_salt_names() as $key){putenv('WORDPRESS_'.$key.'='.$s['salts'][$key]);}

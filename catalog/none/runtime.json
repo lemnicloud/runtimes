@@ -22,7 +22,7 @@
     "min_memory_mb": 0,
     "name": "none",
     "packages": null,
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -32,7 +32,7 @@
     "required_mount_path": "",
     "requirements": null,
     "service_user": "",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": null,
     "sort_order": 99,
     "target_binary_example": "",

@@ -2,7 +2,7 @@
 # Node with the npm `workerd` package redirected to /usr/local/bin/workerd
 # (npm-hooks.cjs): that package has no FreeBSD build and fails to install.
 # NODE_OPTIONS carries the hook to child processes, such as npm's install scripts.
-hooks=/usr/local/libexec/angelcloud-workerd/npm-hooks.cjs
+hooks=/usr/local/libexec/angelbase-workerd/npm-hooks.cjs
 case " ${NODE_OPTIONS:-} " in
 *" --require=$hooks "*) ;;
 *) NODE_OPTIONS="--require=$hooks${NODE_OPTIONS:+ $NODE_OPTIONS}"; export NODE_OPTIONS ;;

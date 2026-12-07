@@ -1,0 +1,46 @@
+#!/usr/local/bin/lua54
+package.path='/usr/local/share/angelbase/lua/?.lua;'..package.path
+local rpc=require('angelbase.rpc')
+local process=require('angelbase.process')
+local php='/usr/local/bin/php'
+local helper='/usr/local/libexec/angelbase-wordpress-rpc.php'
+local descriptor='/usr/local/share/angelbase/wordpress/descriptor.json'
+if arg[1]=='describe' then
+    -- The helper validates the service's prefix and enforces UID 1000.
+    local prefix=assert(process.capture({php,helper,'subpath'},'',128))
+    local data=rpc.load(descriptor)
+    data.operations['dashboard.open'].link.path=prefix..'/wp-admin/'
+    print(assert(rpc.json.encode(data)))
+    return
+end
+local function call(method,request)
+    local out=process.capture({php,helper,method},assert(rpc.json.encode(request or {})),262144)
+    local value=out and rpc.decode(out)
+    assert(type(value)=='table','invalid application response')
+    return value
+end
+local function inspect()
+    local s=call('status');local ready=s.state=='current' and s.site_configured==true
+    local result={protocol=1,status='ready',tables={users={available=ready,reason=ready and '' or s.reason}},operations={}}
+    for _,key in ipairs({'dashboard.open','user.create','password.change','user.delete'}) do result.operations[key]={available=ready,reason=ready and '' or s.reason} end
+    result.operations['site.settings']={available=s.state=='current',reason=s.state=='current' and '' or s.reason}
+    result.operations['site.configure']={available=true}
+    result.operations['site.install']={available=s.state=='empty',reason=s.state=='current' and 'WordPress is already installed.' or s.reason}
+    result.operations['database.upgrade']={available=s.state=='upgrade',reason=s.state=='current' and 'The WordPress database is already current.' or s.reason}
+    return result
+end
+local handlers={}
+local labels={['site.configure']='Connecting database',['site.install']='Installing WordPress',['site.settings']='Saving site settings',['database.upgrade']='Upgrading WordPress database',['user.create']='Creating WordPress user',['password.change']='Changing user password',['user.delete']='Deleting WordPress user'}
+for key,label in pairs(labels) do
+    handlers[key]=function(values,_,context)
+        rpc.progress(label)
+        local result=call(key,{values=values,context=context})
+        if not result.ok then return rpc.failure(result.code or 'operation_failed',result.message or 'The WordPress operation could not complete.') end
+        return rpc.success(result.message or 'Operation completed.')
+    end
+end
+rpc.main({
+    descriptor=descriptor,inspect=inspect,
+    read={['site.install']=function() return call('installation.read') end,['site.configure']=function() return call('connection.read') end,['site.settings']=function() return call('settings.read') end},
+    tables={users=function(query) return call('users',query) end},invoke=handlers
+})

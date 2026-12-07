@@ -36,7 +36,7 @@ Read the runtime's tiers and examples first. **Defaults:** the smallest tier (li
 When `--start` is omitted, the repository root is served, even with `--root-dir`. For any other document root, pass the start command with a path relative to the working directory, such as `public`, or `.` for the `--root-dir` directory itself:
 
 ```json
-["service", "create", "web", "--runtime", "php-8-apache", "--tier", "<tier>", "--repo", "<url>", "--start", "angelcloud-php-apache public"]
+["service", "create", "web", "--runtime", "php-8-apache", "--tier", "<tier>", "--repo", "<url>", "--start", "angelbase-php-apache public"]
 ```
 
 ```json
@@ -80,7 +80,7 @@ Memory limit, execution time, error display, and error reporting (`PHP_ERROR_REP
 ## Troubleshooting
 
 - 500 on every request: `.htaccess` uses an unsupported directive, such as `php_value`, `Order`, `Require ip`, or `AuthType Basic`. The error appears in `service logs web`. Remove the directive or wrap it in `<IfModule>`.
-- 404 for every route except `/`: there are no rewrite rules, or the wrong directory is served. Serve `public` with `--start "angelcloud-php-apache public"` and add `FallbackResource /index.php` if the framework has no `.htaccess`.
+- 404 for every route except `/`: there are no rewrite rules, or the wrong directory is served. Serve `public` with `--start "angelbase-php-apache public"` and add `FallbackResource /index.php` if the framework has no `.htaccess`.
 - 403 for a URL containing `/.` (except `/.well-known/`), or for `.inc`, `.phtml`, `.phar`, `.phps`, or `.php5`-style files: these are never served. Keep such files outside the document root.
 - Users are logged out after a deploy or sleep: sessions are temporary by default. Set `PHP_SESSION_SAVE_PATH` as above.
 - Empty `$_FILES` or `$_POST` for large uploads: the request exceeds PHP's upload limits (2 MB per file, 8 MB per request). Keep uploads within them.

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 umask 022
-work=$(mktemp -d /tmp/angelcloud-wordpress-build.XXXXXX)
+work=$(mktemp -d /tmp/angelbase-wordpress-build.XXXXXX)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 fetch -q -o "$work/wordpress.tar.gz" "https://downloads.wordpress.org/release/wordpress-${VERSION}.tar.gz"
 sha256 -c "$VERSION_SHA256" "$work/wordpress.tar.gz"
@@ -20,6 +20,6 @@ mkdir -p /usr/local/share/wordpress-seed /usr/local/libexec
 tar -xzf "$work/wordpress.tar.gz" -C /usr/local/share
 mv /usr/local/share/wordpress/wp-content /usr/local/share/wordpress-seed/wp-content
 ln -s /srv/wp-content /usr/local/share/wordpress/wp-content
-cp /usr/local/share/angelcloud/wordpress/wp-config.php /usr/local/share/wordpress/wp-config.php
+cp /usr/local/share/angelbase/wordpress/wp-config.php /usr/local/share/wordpress/wp-config.php
 cp "$work/wp-cli.phar" /usr/local/libexec/wp-cli.phar
 chmod 0644 /usr/local/libexec/wp-cli.phar

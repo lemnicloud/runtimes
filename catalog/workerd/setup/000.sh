@@ -10,7 +10,7 @@ sha256 -c "$VERSION_SHA256" "/tmp/${name}.tar.zst"
 rm -rf "/tmp/${name}"
 tar -xf "/tmp/${name}.tar.zst" -C /tmp
 
-mkdir -p /usr/local/bin /usr/local/libexec/angelcloud-workerd
+mkdir -p /usr/local/bin /usr/local/libexec/angelbase-workerd
 install -m 755 "/tmp/${name}/workerd" /usr/local/bin/workerd
 
 # The default compatibility date and the version the npm `workerd` shim reports
@@ -21,7 +21,7 @@ case "$date" in
 *) echo "unexpected workerd --version output: $date" >&2; exit 1 ;;
 esac
 printf '{"version":"%s","compatibilityDate":"%s"}\n' "$VERSION" "$date" \
-    > /usr/local/libexec/angelcloud-workerd/workerd.json
-chmod 644 /usr/local/libexec/angelcloud-workerd/workerd.json
+    > /usr/local/libexec/angelbase-workerd/workerd.json
+chmod 644 /usr/local/libexec/angelbase-workerd/workerd.json
 
 rm -rf "/tmp/${name}" "/tmp/${name}.tar.zst"

@@ -1,7 +1,7 @@
 """Opt-in PostgreSQL 18 / real Lua-posix integration tests.
 
 Build tests/postgresql-tables/Dockerfile, then set
-ANGELCLOUD_POSTGRES_TABLES_IMAGE to that image. Only a fresh disposable container
+ANGELBASE_POSTGRES_TABLES_IMAGE to that image. Only a fresh disposable container
 is touched; no external database or service credentials are used.
 """
 import json
@@ -15,7 +15,7 @@ import unittest
 from runtime_test_support import lua_sdk_path
 
 ROOT = Path(__file__).resolve().parent
-IMAGE = os.environ.get('ANGELCLOUD_POSTGRES_TABLES_IMAGE')
+IMAGE = os.environ.get('ANGELBASE_POSTGRES_TABLES_IMAGE')
 PASSWORD = 'test-only \'" \\ $() symbols12!'
 
 
@@ -27,10 +27,10 @@ class PostgreSQLTablesTest(unittest.TestCase):
         cls.addClassCleanup(subprocess.run, ['docker', 'rm', '-f', cls.container], capture_output=True)
         sdk = f"/angel-src/{lua_sdk_path('postgresql').relative_to(ROOT)}"
         cls.shell('''
-mkdir -p /usr/local/share/angelcloud /tmp/postgres
+mkdir -p /usr/local/share/angelbase /tmp/postgres
 chown 1000:1000 /tmp/postgres
-ln -sfn "$1" /usr/local/share/angelcloud/lua
-ln -sfn /angel-src/catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql /usr/local/share/angelcloud/postgresql
+ln -sfn "$1" /usr/local/share/angelbase/lua
+ln -sfn /angel-src/catalog/postgresql/rootfs/usr/local/share/angelbase/postgresql /usr/local/share/angelbase/postgresql
 ln -sfn /usr/lib/postgresql/18/bin/psql /usr/local/bin/psql
 ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
 ''', sdk, root=True)
@@ -51,9 +51,9 @@ ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
 
     @classmethod
     def lua_command(cls, method, prefix=''):
-        source = '/angel-src/catalog/postgresql/rootfs/usr/local/libexec/angelcloud-svc-rpc'
+        source = '/angel-src/catalog/postgresql/rootfs/usr/local/libexec/angelbase-svc-rpc'
         code = prefix + 'arg={' + json.dumps(method) + '}; dofile(' + json.dumps(source) + ')'
-        return cls.command('env', 'PGDATA=/srv/data/pgdata', 'LUA_PATH=/usr/local/share/angelcloud/lua/?.lua;;', 'lua5.4', '-e', code)
+        return cls.command('env', 'PGDATA=/srv/data/pgdata', 'LUA_PATH=/usr/local/share/angelbase/lua/?.lua;;', 'lua5.4', '-e', code)
 
     def rpc(self, method, request, prefix=''):
         result = subprocess.run(self.lua_command(method, prefix), input=json.dumps(request), capture_output=True, text=True, timeout=15)
@@ -80,8 +80,8 @@ ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
     def ident(value): return '"' + value.replace('"', '""') + '"'
 
     def test_process_capture_is_bounded_and_handles_concurrent_stdin(self):
-        code = "local p=require('angelcloud.process');local s=string.rep('x',65536);assert(p.capture({'/bin/cat'},s,65536)==s);assert(p.capture({'/bin/cat'},s,1024)==nil);assert(p.capture({'/bin/sh','-c','printf secret >&2;exit 1'},'',1024)==nil);print('capture verified')"
-        result = subprocess.check_output(self.command('env', 'LUA_PATH=/usr/local/share/angelcloud/lua/?.lua;;', 'lua5.4', '-e', code), text=True, timeout=15)
+        code = "local p=require('angelbase.process');local s=string.rep('x',65536);assert(p.capture({'/bin/cat'},s,65536)==s);assert(p.capture({'/bin/cat'},s,1024)==nil);assert(p.capture({'/bin/sh','-c','printf secret >&2;exit 1'},'',1024)==nil);print('capture verified')"
+        result = subprocess.check_output(self.command('env', 'LUA_PATH=/usr/local/share/angelbase/lua/?.lua;;', 'lua5.4', '-e', code), text=True, timeout=15)
         self.assertEqual(result.strip(), 'capture verified')
 
     def test_create_database_checkbox_and_quoted_identifiers(self):
@@ -167,22 +167,22 @@ ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
         self.assertEqual(self.create('existing_database', True)['code'], 'database_exists')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_roles WHERE rolname='existing_database'"), '0')
         # Inject command failures only; PostgreSQL executes the actual cleanup.
-        prefix = "local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^CREATE DATABASE ') then return nil end end return original(a,...) end;"
+        prefix = "local p=require('angelbase.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^CREATE DATABASE ') then return nil end end return original(a,...) end;"
         self.assertEqual(self.create('db_fail_cleanup', True, prefix)['code'], 'database_create_failed')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_roles WHERE rolname='db_fail_cleanup'"), '0')
-        prefix = "local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^ALTER ROLE .* LOGIN;') then return nil end end return original(a,...) end;"
+        prefix = "local p=require('angelbase.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^ALTER ROLE .* LOGIN;') then return nil end end return original(a,...) end;"
         self.assertEqual(self.create('login_fail_cleanup', True, prefix)['code'], 'execution_unknown')
         self.assertEqual(self.sql("SELECT rolcanlogin FROM pg_roles WHERE rolname='login_fail_cleanup'"), 'f')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname='login_fail_cleanup'"), '1')
         # A failure assigning the password rolls the CREATE ROLE transaction back.
-        prefix = "local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,input,...) for i,s in ipairs(a) do if s=='\\\\password' then a[i]='SELECT 1/0;' end end return original(a,input,...) end;"
+        prefix = "local p=require('angelbase.process');local original=p.capture;p.capture=function(a,input,...) for i,s in ipairs(a) do if s=='\\\\password' then a[i]='SELECT 1/0;' end end return original(a,input,...) end;"
         self.assertEqual(self.create('password_fail_rollback', False, prefix)['type'], 'error')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_roles WHERE rolname='password_fail_rollback'"), '0')
 
     def test_catalog_lock_blocks_rename_until_mutation_commits(self):
         self.assertTrue(self.create('race_target')['success'])
         context = self.context('race_target', 'password.change')
-        prefix = "local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for i,s in ipairs(a) do if s:match('^DO ') then table.insert(a,i+1,'SELECT pg_sleep(1);');table.insert(a,i+1,'-c');break end end return original(a,...) end;"
+        prefix = "local p=require('angelbase.process');local original=p.capture;p.capture=function(a,...) for i,s in ipairs(a) do if s:match('^DO ') then table.insert(a,i+1,'SELECT pg_sleep(1);');table.insert(a,i+1,'-c');break end end return original(a,...) end;"
         change = subprocess.Popen(self.lua_command('invoke', prefix), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         change.stdin.write(json.dumps({'protocol': 1, 'operation': 'password.change', 'context': context, 'values': {'password': PASSWORD}}));change.stdin.close();change.stdin=None
         for _ in range(100):
@@ -237,7 +237,7 @@ ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
         self.assertEqual(self.db_create('default_owner')['code'],'database_exists')
         self.assertEqual(self.db_create('no_owner','missing-role')['code'],'owner_not_found')
         self.assertEqual(self.db_create('é'*32)['code'],'validation_failed')
-        self.assertEqual(self.db_create('angelcloud_drop_reserved')['code'],'validation_failed')
+        self.assertEqual(self.db_create('angelbase_drop_reserved')['code'],'validation_failed')
 
     def test_database_stale_identity_and_active_connections(self):
         self.assertTrue(self.db_create('db_rename_target')['success'])
@@ -263,12 +263,12 @@ ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
         self.assertTrue(self.db_create('db_drop_failure')['success'])
         self.sql('CREATE TABLE db_data_marker(value integer); INSERT INTO db_data_marker VALUES (42);','db_drop_failure')
         # Fail only top-level DROP; guarded rename and restoration execute in PG.
-        prefix="local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then return '55006\\n' end end return original(a,...) end;"
+        prefix="local p=require('angelbase.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then return '55006\\n' end end return original(a,...) end;"
         self.assertEqual(self.db_delete('db_drop_failure',prefix=prefix)['code'],'active_connections')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname='db_drop_failure'"),'1')
         self.assertEqual(self.sql('SELECT value FROM db_data_marker','db_drop_failure'),'42')
         # A same-named database appearing after staging is never the drop target.
-        prefix="local p=require('angelcloud.process');local original=p.capture;local utility='/usr/local/bin/psql';p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then assert(original({utility,'-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_drop_failure;'},'',1024)) end end return original(a,...) end;"
+        prefix="local p=require('angelbase.process');local original=p.capture;local utility='/usr/local/bin/psql';p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then assert(original({utility,'-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_drop_failure;'},'',1024)) end end return original(a,...) end;"
         original_oid=self.db_context('db_drop_failure')['row_key']
         self.assertTrue(self.db_delete('db_drop_failure',prefix=prefix)['success'])
         new_oid=self.db_context('db_drop_failure')['row_key']
@@ -292,19 +292,19 @@ ln -sfn /usr/lib/postgresql/18/bin/pg_isready /usr/local/bin/pg_isready
     def test_database_guard_rechecks_after_sdk_read(self):
         self.assertTrue(self.db_create('db_guard_race')['success'])
         context=self.db_context('db_guard_race')
-        prefix="local p=require('angelcloud.process');local original=p.capture;local raced=false;p.capture=function(a,...) for _,s in ipairs(a) do if not raced and s:match('^DO ') then raced=true;assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','ALTER DATABASE db_guard_race RENAME TO db_guard_renamed;'},'',1024));assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_guard_race;'},'',1024)) end end return original(a,...) end;"
+        prefix="local p=require('angelbase.process');local original=p.capture;local raced=false;p.capture=function(a,...) for _,s in ipairs(a) do if not raced and s:match('^DO ') then raced=true;assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','ALTER DATABASE db_guard_race RENAME TO db_guard_renamed;'},'',1024));assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_guard_race;'},'',1024)) end end return original(a,...) end;"
         self.assertEqual(self.db_delete('db_guard_race',context=context,prefix=prefix)['code'],'stale_row')
         self.assertEqual(self.sql("SELECT count(*) FROM pg_database WHERE datname IN ('db_guard_race','db_guard_renamed')"),'2')
 
     def test_database_unknown_restoration_preserves_both_databases(self):
         self.assertTrue(self.db_create('db_restore_conflict')['success'])
         original_oid=self.db_context('db_restore_conflict')['row_key']
-        prefix="local p=require('angelcloud.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_restore_conflict;'},'',1024));return '55006\\n' end end return original(a,...) end;"
+        prefix="local p=require('angelbase.process');local original=p.capture;p.capture=function(a,...) for _,s in ipairs(a) do if s:match('^DROP DATABASE ') then assert(original({'/usr/local/bin/psql','-X','-w','-h','/tmp/postgres','-U','postgres','-d','postgres','-c','CREATE DATABASE db_restore_conflict;'},'',1024));return '55006\\n' end end return original(a,...) end;"
         self.assertEqual(self.db_delete('db_restore_conflict',prefix=prefix)['code'],'execution_unknown')
         self.assertEqual(self.sql('SELECT count(*) FROM pg_database WHERE oid='+original_oid),'1')
         self.assertNotEqual(self.db_context('db_restore_conflict')['row_key'],original_oid)
         row=self.db_rows({'row_key':original_oid})['rows'][0]
-        self.assertTrue(row['values']['database'].startswith('angelcloud_drop_'))
+        self.assertTrue(row['values']['database'].startswith('angelbase_drop_'))
         self.assertFalse(row['actions']['database.delete']['available'])
 
     def test_database_deletion_unblocks_owner_user_deletion(self):

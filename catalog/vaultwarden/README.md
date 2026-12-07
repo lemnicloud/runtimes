@@ -2,7 +2,7 @@
 
 `setup/000.sh` downloads the pinned FreeBSD amd64 build from `lemnicloud/vaultwarden-freebsd-build`, verifies the manifest's SHA-256 digest, installs `/usr/local/bin/vaultwarden`, and copies `web-vault` to `/usr/local/share/web-vault`.
 
-`angelcloud-vaultwarden` sets `ROCKET_ADDRESS` to `0.0.0.0` and `ROCKET_PORT` from `PORT`. When `PORT` is unset, the port is 8080.
+`angelbase-vaultwarden` sets `ROCKET_ADDRESS` to `0.0.0.0` and `ROCKET_PORT` from `PORT`. When `PORT` is unset, the port is 8080.
 
 ## Environment
 

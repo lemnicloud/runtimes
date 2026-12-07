@@ -32,7 +32,7 @@ PKG_VERSION = rf'({DOTTED_VERSION})(?:_[0-9]+)?(?:,[0-9]+)?'
 
 
 def fetch(url):
-    return urlopen(Request(url, headers={'User-Agent': 'angelcloud-runtime-updates'}), timeout=60)
+    return urlopen(Request(url, headers={'User-Agent': 'angelbase-runtime-updates'}), timeout=60)
 
 
 def fetch_json(url):

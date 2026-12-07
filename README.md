@@ -43,14 +43,14 @@ python3 runtime.py plan catalog/php-8-apache
 python3 runtime.py apply catalog/php-8-apache --write
 
 # Refresh into a NEW directory; compare with catalog before replacing it.
-python3 runtime.py pull /tmp/angelcloud-runtime-refresh
+python3 runtime.py pull /tmp/angelbase-runtime-refresh
 ```
 
 Repoint every non-base runtime in a local catalog to an enabled local base:
 
 ```sh
-python3 runtime.py rebase catalog base-15-1-r7 --dry-run
-python3 runtime.py rebase catalog base-15-1-r7
+python3 runtime.py rebase catalog base-15-1-r9 --dry-run
+python3 runtime.py rebase catalog base-15-1-r9
 ```
 
 `rebase` updates only `runtime.parent` in non-base manifests, including disabled
@@ -64,7 +64,7 @@ directory containing `runtime.json`. When selecting one runtime, its parent must
 already exist on the target.
 
 The superuser email defaults to `syahrial@lemniskett.moe`; use `--email` to
-override it. Use `--url` for another backend. Automation can supply `ANGELCLOUD_TOKEN` or
+override it. Use `--url` for another backend. Automation can supply `ANGELBASE_TOKEN` or
 `--password-file /private/path`. Without either override, `../passwd` relative to
 the current working directory is used when present; otherwise the CLI prompts
 privately. An explicit password-file path takes precedence over the default, and
@@ -103,9 +103,9 @@ the committed catalog through PocketBase. It checks the remote plan even if Git
 has no changes, so another run can finish an interrupted sync.
 
 Deploy the backend migration for `runtimes.version` before enabling the workflow.
-Set the repository variables `ANGELCLOUD_URL` and `FREEBSD_PORTS_BRANCH` (`latest`
+Set the repository variables `ANGELBASE_URL` and `FREEBSD_PORTS_BRANCH` (`latest`
 or `quarterly`, matching the FreeBSD 15.1 amd64 runners), and set the
-`ANGELCLOUD_TOKEN` secret to a PocketBase superuser token for that backend. The
+`ANGELBASE_TOKEN` secret to a PocketBase superuser token for that backend. The
 workflow token needs permission to push commits to the default branch.
 
 Package discovery runs the upstream `pkg` client on Ubuntu. The workflow builds
@@ -177,7 +177,7 @@ setup timeline; it does not assert that account setup completed in Pocket ID.
 This message has no fields or invoke handler and creates no RPC execution record.
 
 Deploy the message-capable backend, rebuilt runner and frontend first, then
-apply/build `catalog/pocketid` and redeploy. The existing r7 base is sufficient.
+apply/build `catalog/pocketid` and redeploy. The existing r9 base is sufficient.
 See [RPC.md](RPC.md#message-operations-and-application-setup-links) for authoring.
 
 ## PostgreSQL Actions tables
@@ -204,8 +204,8 @@ table contract; see below.
 Local contract tests run with `python3 -m unittest test_lua_rpc_tables test_postgresql_rpc`. For native PostgreSQL 18 and Lua-posix tests:
 
 ```sh
-docker build -t angelcloud-postgres-tables-test:18 tests/postgresql-tables
-ANGELCLOUD_POSTGRES_TABLES_IMAGE=angelcloud-postgres-tables-test:18 python3 -m unittest -v test_postgresql_tables
+docker build -t angelbase-postgres-tables-test:18 tests/postgresql-tables
+ANGELBASE_POSTGRES_TABLES_IMAGE=angelbase-postgres-tables-test:18 python3 -m unittest -v test_postgresql_tables
 ```
 
 The suite creates and removes its own container and temporary database. It covers
@@ -228,7 +228,7 @@ the requested literal database. User deletion retains database data; database
 deletion retains accounts. Existing unmarked objects are listed read-only.
 
 Only apply/build `catalog/mariadb --write` and redeploy to install this addition;
-the table-capable backend, runner, frontend and r7 need no changes. See the
+the table-capable backend, runner, frontend and r9 need no changes. See the
 [MariaDB guide](catalog/mariadb/README.md#users-and-databases) for identity markers,
 partial-failure behavior and native MariaDB 11.8 table tests.
 
@@ -246,5 +246,5 @@ a users table and a manual no-field database-upgrade action. Plugin/theme update
 and deployment rollback retain their existing behavior. Full native PHP 8.5/FPM,
 lighttpd, WordPress and MariaDB checks are documented in the runtime guide.
 
-Deploy backend, **rebuild/restart runner**, then frontend. Apply/build r7 ready,
+Deploy backend, **rebuild/restart runner**, then frontend. Apply/build r9 ready,
 then apply/build WordPress and deploy. No production sync is performed by local implementation/tests.

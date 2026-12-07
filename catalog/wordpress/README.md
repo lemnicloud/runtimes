@@ -34,7 +34,7 @@ installation additionally checks existing site/user metadata before accepting a
 retry as already complete. Passwords may contain quotes/backslashes; the adapter applies WordPress’s native
 password escaping for installation, user creation and changes. Leading/trailing
 whitespace and line breaks are rejected. General WordPress email requires your own outbound
-mail configuration; installation uses --skip-email, and angelcloud does not email
+mail configuration; installation uses --skip-email, and angelbase does not email
 initial credentials.
 
 ## Files and persistence
@@ -45,7 +45,7 @@ initial credentials.
 | `/usr/local/share/wordpress/wp-content` | Absolute symlink to `/srv/wp-content` |
 | `/usr/local/share/wordpress-seed/wp-content/themes` | Read-only bundled default themes, outside DocumentRoot |
 | `/srv/wp-content` | Persistent plugins, themes, media, languages and native extension update staging |
-| `/srv/wp-content/.angelcloud-wordpress.json` | Private mode-0600 connection, canonical URL and stable keys/salts, written by the setup Action |
+| `/srv/wp-content/.angelbase-wordpress.json` | Private mode-0600 connection, canonical URL and stable keys/salts, written by the setup Action |
 | `/tmp/wordpress` | Disposable, private runtime workspace and database-upgrade gate |
 | `/tmp/wordpress/web` | lighttpd and PHP-FPM configuration, socket, and temporary files |
 
@@ -82,7 +82,7 @@ available in Actions for later database connection/password changes:
 | Database password | Existing site database password; never prefilled or returned |
 
 The action validates connectivity and database state before atomically saving
-mode-0600 JSON to `.angelcloud-wordpress.json` on the content volume. Failed
+mode-0600 JSON to `.angelbase-wordpress.json` on the content volume. Failed
 connection checks preserve the previous working configuration. Non-secret inputs
 are prefilled on later visits. No environment release or redeploy is needed.
 The runtime defaults to `WORDPRESS_TABLE_PREFIX=wp_` and `WORDPRESS_SUB_PATH=/`.
@@ -163,9 +163,9 @@ recovery points with the core version and configuration.
 python3 runtime.py validate catalog
 python3 -m unittest -v test_service_field test_wordpress
 # Opt-in real PHP 8.5/FPM, lighttpd, WordPress and separate MariaDB:
-docker build -t angelcloud-wordpress-test:lighttpd tests/wordpress
-# Place wordpress-7.1.5.tar.gz and wp-cli-2.12.0.phar (the test fixtures) in /tmp/angelcloud-wordpress-artifacts.
-ANGELCLOUD_WORDPRESS_IMAGE=angelcloud-wordpress-test:lighttpd python3 -m unittest -v test_wordpress
+docker build -t angelbase-wordpress-test:lighttpd tests/wordpress
+# Place wordpress-7.1.5.tar.gz and wp-cli-2.12.0.phar (the test fixtures) in /tmp/angelbase-wordpress-artifacts.
+ANGELBASE_WORDPRESS_IMAGE=angelbase-wordpress-test:lighttpd python3 -m unittest -v test_wordpress
 ```
 
 Native tests cover setup without required environment variables, manual credentials,
@@ -187,7 +187,7 @@ Template smoke tests check the lighttpd binary and package configuration files.
 The launcher runs `lighttpd -tt` against its generated configuration before starting
 PHP-FPM and lighttpd as UID 1000 in the jail.
 
-The service-field foundation requires base-15-1-r7 built and ready. Automatic
+The service-field foundation requires base-15-1-r9 built and ready. Automatic
 `{url}` prefill additionally requires the updated backend, a rebuilt/restarted
 runner and the updated frontend before applying/building the WordPress runtime
 and redeploying it. No other base change is needed.

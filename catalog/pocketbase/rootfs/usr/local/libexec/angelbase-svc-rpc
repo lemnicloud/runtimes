@@ -1,0 +1,46 @@
+#!/usr/local/bin/lua54
+package.path='/usr/local/share/angelbase/lua/?.lua;' .. package.path
+local rpc=require('angelbase.rpc')
+local process=require('angelbase.process')
+-- A descriptor can be newer than the base snapshot this template cloned.
+-- Detect that before the older SDK turns a supported UI field into a generic
+-- validation failure. The probe contains no application inputs or credentials.
+if arg[1]=='invoke' then
+    local code, message
+    if require('posix.unistd').geteuid()~=1000 then
+        code, message='wrong_uid', 'Management operations must run as UID 1000.'
+    elseif not rpc.validate({password={type='password_random'}}, {password='sdk-compatibility-probe'}) then
+        code, message='rpc_sdk_outdated', 'This service uses an older management library. Apply base r9, rebuild the PocketBase runtime, then redeploy this service.'
+    end
+    if code then
+        io.write(assert(rpc.json.encode(rpc.failure(code,message))), '\n'); io.flush()
+        os.exit(1)
+    end
+end
+rpc.main({
+    descriptor='/usr/local/share/angelbase/pocketbase/descriptor.json',
+    inspect=function()
+        local f=io.open('/srv/data/pb_data/data.db','rb')
+        local ready=f~=nil; if f then f:close() end
+        return {protocol=1,status=ready and 'ready' or 'starting',operations={
+            ['superuser.create']={available=ready,reason=ready and '' or 'Waiting for PocketBase data initialization.'}
+        }}
+    end,
+    invoke={
+        ['superuser.create']=function(values)
+            rpc.progress('Creating administrator')
+            -- Native PocketBase requires positional credentials. Pass literal
+            -- arguments to exec, never a shell command; child output is discarded.
+            local ok=process.run({
+                '/usr/local/bin/pocketbase',
+                '--dir=/srv/data/pb_data',
+                '--hooksDir=/usr/local/share/angelbase/pocketbase/hooks',
+                '--migrationsDir=/usr/local/share/angelbase/pocketbase/migrations',
+                '--automigrate=false',
+                'superuser', 'create', '--', values.email, values.password
+            }, '')
+            if not ok then return rpc.failure('create_failed','Administrator could not be created. The email may already exist, or the credentials may be invalid.') end
+            return rpc.success('Administrator created')
+        end
+    }
+})

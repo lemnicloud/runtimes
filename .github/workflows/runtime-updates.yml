@@ -75,9 +75,9 @@ jobs:
           git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
       - name: Sync committed pins and wait for builds
         env:
-          ANGELCLOUD_TOKEN: ${{ secrets.ANGELCLOUD_TOKEN }}
-          ANGELCLOUD_URL: ${{ vars.ANGELCLOUD_URL }}
+          ANGELBASE_TOKEN: ${{ secrets.ANGELBASE_TOKEN }}
+          ANGELBASE_URL: ${{ vars.ANGELBASE_URL }}
         run: |
-          : "${ANGELCLOUD_TOKEN:?Set the ANGELCLOUD_TOKEN secret}"
-          : "${ANGELCLOUD_URL:?Set the ANGELCLOUD_URL variable}"
-          python3 runtime.py sync catalog --url "$ANGELCLOUD_URL" --write
+          : "${ANGELBASE_TOKEN:?Set the ANGELBASE_TOKEN secret}"
+          : "${ANGELBASE_URL:?Set the ANGELBASE_URL variable}"
+          python3 runtime.py sync catalog --url "$ANGELBASE_URL" --write

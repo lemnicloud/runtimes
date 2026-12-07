@@ -9,7 +9,7 @@
     "description": "A general purpose open source relational database management system.",
     "display_name": "MariaDB",
     "enabled": true,
-    "entrypoint": "/usr/local/bin/angelcloud-mariadb",
+    "entrypoint": "/usr/local/bin/angelbase-mariadb",
     "env_reference": "",
     "envs": null,
     "example_build_script": "",
@@ -26,7 +26,7 @@
       "mariadb118-server-11.8.10_1",
       "openssl"
     ],
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -36,19 +36,19 @@
     "required_mount_path": "data",
     "requirements": null,
     "service_user": "mariadb",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": [
       "/usr/local/libexec/mariadbd --version",
       "/usr/local/bin/openssl version",
       "test -x /usr/bin/lockf",
       "command -v mkfifo",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); assert(type(require(\"angelcloud.process\").capture)==\"function\"); assert(type(rpc.read_table)==\"function\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local m=dofile(\"/usr/local/share/angelcloud/mariadb/management.lua\"); assert(type(m.users)==\"function\" and type(m.databases)==\"function\"); assert(type(m.invoke[\"database.delete\"])==\"function\")'"
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelbase/lua/?.lua;\"..package.path; local rpc=require(\"angelbase.rpc\"); assert(type(require(\"angelbase.process\").capture)==\"function\"); assert(type(rpc.read_table)==\"function\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelbase/lua/?.lua;\"..package.path; local m=dofile(\"/usr/local/share/angelbase/mariadb/management.lua\"); assert(type(m.users)==\"function\" and type(m.databases)==\"function\"); assert(type(m.invoke[\"database.delete\"])==\"function\")'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
+    "rpc": "/usr/local/libexec/angelbase-svc-rpc",
     "version": "11.8.10"
   },
   "files": [
@@ -60,8 +60,8 @@
     },
     {
       "mode": "0755",
-      "path": "/usr/local/bin/angelcloud-mariadb",
-      "source": "rootfs/usr/local/bin/angelcloud-mariadb"
+      "path": "/usr/local/bin/angelbase-mariadb",
+      "source": "rootfs/usr/local/bin/angelbase-mariadb"
     },
     {
       "mode": "0644",
@@ -70,23 +70,23 @@
     },
     {
       "mode": "0755",
-      "path": "/usr/local/libexec/angelcloud-mariadb-password",
-      "source": "rootfs/usr/local/libexec/angelcloud-mariadb-password"
+      "path": "/usr/local/libexec/angelbase-mariadb-password",
+      "source": "rootfs/usr/local/libexec/angelbase-mariadb-password"
     },
     {
       "mode": "0755",
-      "path": "/usr/local/libexec/angelcloud-svc-rpc",
-      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc"
+      "path": "/usr/local/libexec/angelbase-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelbase-svc-rpc"
     },
     {
       "mode": "0644",
-      "path": "/usr/local/share/angelcloud/mariadb/descriptor.json",
-      "source": "rootfs/usr/local/share/angelcloud/mariadb/descriptor.json"
+      "path": "/usr/local/share/angelbase/mariadb/descriptor.json",
+      "source": "rootfs/usr/local/share/angelbase/mariadb/descriptor.json"
     },
     {
       "mode": "0644",
-      "path": "/usr/local/share/angelcloud/mariadb/management.lua",
-      "source": "rootfs/usr/local/share/angelcloud/mariadb/management.lua"
+      "path": "/usr/local/share/angelbase/mariadb/management.lua",
+      "source": "rootfs/usr/local/share/angelbase/mariadb/management.lua"
     }
   ],
   "setup_commands": null,

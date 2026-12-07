@@ -15,9 +15,9 @@ from runtime_test_support import lua_sdk_path
 ROOT = Path(__file__).parent
 TREE = ROOT / 'catalog/mariadb'
 LIB = lua_sdk_path('mariadb')
-SCRIPT = TREE / 'rootfs/usr/local/libexec/angelcloud-svc-rpc'
-HELPER = TREE / 'rootfs/usr/local/libexec/angelcloud-mariadb-password'
-DESC = TREE / 'rootfs/usr/local/share/angelcloud/mariadb/descriptor.json'
+SCRIPT = TREE / 'rootfs/usr/local/libexec/angelbase-svc-rpc'
+HELPER = TREE / 'rootfs/usr/local/libexec/angelbase-mariadb-password'
+DESC = TREE / 'rootfs/usr/local/share/angelbase/mariadb/descriptor.json'
 
 
 def native_hash(password):
@@ -29,7 +29,7 @@ class MariaDBManifestTest(unittest.TestCase):
         manifest = json.loads((TREE / 'runtime.json').read_text())
         self.assertIsNone(manifest['runtime']['required_envs'])
         self.assertIn('openssl', manifest['runtime']['packages'])
-        self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelcloud-svc-rpc')
+        self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelbase-svc-rpc')
         op = json.loads(DESC.read_text())['operations']['admin.password']
         self.assertTrue(op['post_install'])
         self.assertEqual(set(op['fields']), {'password'})
@@ -55,25 +55,25 @@ class MariaDBManifestTest(unittest.TestCase):
         self.assertTrue(descriptor['operations']['user.create']['fields']['create_database']['default'])
         self.assertFalse(descriptor['operations']['database.delete']['fields']['confirm']['default'])
         manifest = json.loads((TREE / 'runtime.json').read_text())
-        self.assertIn('/usr/local/share/angelcloud/mariadb/management.lua', [f['path'] for f in manifest['files']])
+        self.assertIn('/usr/local/share/angelbase/mariadb/management.lua', [f['path'] for f in manifest['files']])
 
     @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
     def test_same_action_before_and_after_setup_and_safe_diagnostics(self):
         with tempfile.TemporaryDirectory(prefix='acmdb-rpc-') as tmp:
             root = Path(tmp)
             (root / 'awaiting-setup').touch()
-            source = SCRIPT.read_text().replace('/usr/local/share/angelcloud/mariadb/management.lua', str(TREE/'rootfs/usr/local/share/angelcloud/mariadb/management.lua')).split('\n', 1)[1].replace('/tmp/mariadb', str(root)).replace("descriptor='/usr/local/share/angelcloud/mariadb/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
+            source = SCRIPT.read_text().replace('/usr/local/share/angelbase/mariadb/management.lua', str(TREE/'rootfs/usr/local/share/angelbase/mariadb/management.lua')).split('\n', 1)[1].replace('/tmp/mariadb', str(root)).replace("descriptor='/usr/local/share/angelbase/mariadb/descriptor.json'", 'descriptor=' + json.dumps(str(DESC)))
             for initial, phase, expected in [(True, None, None), (False, None, None), (False, 'local_auth', 'local_admin_unavailable'), (False, 'untrusted_diagnostic_canary', 'password_save_failed')]:
                 if not initial:
                     (root / 'awaiting-setup').unlink(missing_ok=True)
                 setup = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path; '
                 setup += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end; "
-                boundary = "if argv[1]=='/usr/local/bin/mariadb' then assert(input=='');return true end;assert(#argv==6);assert(argv[#argv]=='/usr/local/libexec/angelcloud-mariadb-password');assert(input==" + json.dumps("literal '\" $() password\n") + ');'
+                boundary = "if argv[1]=='/usr/local/bin/mariadb' then assert(input=='');return true end;assert(#argv==6);assert(argv[#argv]=='/usr/local/libexec/angelbase-mariadb-password');assert(input==" + json.dumps("literal '\" $() password\n") + ');'
                 if phase:
                     boundary += 'local f=assert(io.open(' + json.dumps(str(root / 'setup-phase')) + ",'w'));f:write(" + json.dumps(phase + '\n') + ');f:close();return false'
                 else:
                     boundary += 'return true'
-                setup += "package.preload['angelcloud.process']=function() return {run=function(argv,input) " + boundary + ' end} end; '
+                setup += "package.preload['angelbase.process']=function() return {run=function(argv,input) " + boundary + ' end} end; '
                 setup += 'arg={"invoke"};assert(load(' + json.dumps(source) + '))()'
                 body = json.dumps({'protocol': 1, 'operation': 'admin.password', 'values': {'password': "literal '\" $() password"}})
                 result = subprocess.run(['lua', '-e', setup], input=body, text=True, capture_output=True)
@@ -117,16 +117,16 @@ class MariaDBManifestTest(unittest.TestCase):
                 tool.unlink()
 
 
-@unittest.skipUnless(os.getenv('ANGELCLOUD_MARIADB_IMAGE') and shutil.which('docker'), 'Set ANGELCLOUD_MARIADB_IMAGE=mariadb:11.8 with a running Docker engine for native tests')
+@unittest.skipUnless(os.getenv('ANGELBASE_MARIADB_IMAGE') and shutil.which('docker'), 'Set ANGELBASE_MARIADB_IMAGE=mariadb:11.8 with a running Docker engine for native tests')
 class MariaDBContainerTest(unittest.TestCase):
     def test_setup_rotation_and_legacy_upgrade_preserve_data_and_credentials(self):
-        image = os.environ['ANGELCLOUD_MARIADB_IMAGE']
+        image = os.environ['ANGELBASE_MARIADB_IMAGE']
         with tempfile.TemporaryDirectory(prefix='acmdb-container-') as tmp:
             root = Path(tmp); root.chmod(0o755)
-            for name, path in [('start.sh', TREE / 'rootfs/usr/local/bin/angelcloud-mariadb'), ('password.sh', HELPER), ('profile.sh', TREE / 'rootfs/home/svc/.profile.d/mariadb.sh')]:
+            for name, path in [('start.sh', TREE / 'rootfs/usr/local/bin/angelbase-mariadb'), ('password.sh', HELPER), ('profile.sh', TREE / 'rootfs/home/svc/.profile.d/mariadb.sh')]:
                 source = path.read_text().replace('/usr/local/libexec/mariadbd', '/usr/sbin/mariadbd').replace('/usr/local/bin/mariadb', '/usr/bin/mariadb').replace('--basedir=/usr/local', '--basedir=/usr')
                 (root / name).write_text(source)
-            cid = subprocess.check_output(['docker', 'run', '-d', '--rm', '--entrypoint', '/bin/sh', '--mount', 'type=bind,source=' + str(root) + ',target=/angel-tests,readonly', '--tmpfs', '/srv/data:uid=1000,gid=1000,mode=0700', '--tmpfs', '/tmp:mode=1777', image, '-c', 'getent passwd 1000 >/dev/null || useradd -u 1000 -M angelcloud; exec sleep infinity'], text=True).strip()
+            cid = subprocess.check_output(['docker', 'run', '-d', '--rm', '--entrypoint', '/bin/sh', '--mount', 'type=bind,source=' + str(root) + ',target=/angel-tests,readonly', '--tmpfs', '/srv/data:uid=1000,gid=1000,mode=0700', '--tmpfs', '/tmp:mode=1777', image, '-c', 'getent passwd 1000 >/dev/null || useradd -u 1000 -M angelbase; exec sleep infinity'], text=True).strip()
             def run(args, body=None, timeout=15, root_user=False):
                 return subprocess.run(['docker', 'exec', '-i', '--user', '0' if root_user else '1000:1000', cid] + args, input=body, capture_output=True, text=True, timeout=timeout)
             def query(sql, password=None, host=None):

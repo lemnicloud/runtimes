@@ -2,14 +2,14 @@
 
 `setup/000.sh` downloads the pinned FreeBSD amd64 build from `lemnicloud/pocketbase-freebsd-build`, verifies the manifest's SHA-256 digest, and installs `/usr/local/bin/pocketbase`.
 
-`angelcloud-pocketbase` requires `PORT`. It creates `/srv/data/pb_data`, `/srv/data/pb_hooks`, and `/srv/data/pb_public`, then serves on `0.0.0.0:$PORT`.
+`angelbase-pocketbase` requires `PORT`. It creates `/srv/data/pb_data`, `/srv/data/pb_hooks`, and `/srv/data/pb_public`, then serves on `0.0.0.0:$PORT`.
 
 Attach a volume at `/srv/data` when the data should outlive the cell. The script creates those directories either way.
 
 ## Actions operations
 
-`runtime.rpc` points to `/usr/local/libexec/angelcloud-svc-rpc`, an interpreted
-Lua script using the shared modules from `base-15-1-r7`. `superuser.create` appears
+`runtime.rpc` points to `/usr/local/libexec/angelbase-svc-rpc`, an interpreted
+Lua script using the shared modules from `base-15-1-r9`. `superuser.create` appears
 in Actions and the post-install setup page. All RPC commands run as UID 1000.
 
 The handler invokes the bundled PocketBase command directly:
@@ -35,6 +35,6 @@ account, because it is cleared after the action completes.
 `random_length: 20` sets the exact generated length; manually typed passwords only
 need to meet the ordinary min/max constraints. The adapter and build smoke test
 probe for `password_random` support so a child cloned from an older SDK snapshot
-fails with a compatibility diagnostic. Apply r7 and wait for its build, then
+fails with a compatibility diagnostic. Apply r9 and wait for its build, then
 apply/rebuild PocketBase and redeploy the service; existing clones do not change
 when their base definition is updated.

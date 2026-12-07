@@ -9,7 +9,7 @@
     "description": "Unofficial Bitwarden compatible server written in Rust",
     "display_name": "Vaultwarden",
     "enabled": true,
-    "entrypoint": "angelcloud-vaultwarden",
+    "entrypoint": "angelbase-vaultwarden",
     "env_reference": "https://github.com/dani-garcia/vaultwarden/blob/main/.env.template",
     "envs": {
       "DATA_FOLDER": "/srv/data",
@@ -27,7 +27,7 @@
     "min_memory_mb": 0,
     "name": "vaultwarden",
     "packages": null,
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -44,7 +44,7 @@
     "required_mount_path": "data",
     "requirements": null,
     "service_user": "vaultwarden",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": [
       "vaultwarden --version"
     ],
@@ -57,8 +57,8 @@
   "files": [
     {
       "mode": "0755",
-      "path": "/usr/local/bin/angelcloud-vaultwarden",
-      "source": "rootfs/usr/local/bin/angelcloud-vaultwarden"
+      "path": "/usr/local/bin/angelbase-vaultwarden",
+      "source": "rootfs/usr/local/bin/angelbase-vaultwarden"
     }
   ],
   "setup_commands": [

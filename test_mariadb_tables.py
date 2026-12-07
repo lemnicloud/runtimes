@@ -11,7 +11,7 @@ import unittest
 from runtime_test_support import lua_sdk_path
 
 ROOT=Path(__file__).resolve().parent
-IMAGE=os.environ.get('ANGELCLOUD_MARIADB_TABLES_IMAGE')
+IMAGE=os.environ.get('ANGELBASE_MARIADB_TABLES_IMAGE')
 PASSWORD="test-only '\" \\ $() unicode界12!"
 
 @unittest.skipUnless(IMAGE and shutil.which('docker'),'Opt-in MariaDB table test image not configured')
@@ -20,16 +20,16 @@ class MariaDBTablesTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp=tempfile.TemporaryDirectory(prefix='acmdb-tables-');cls.addClassCleanup(cls.tmp.cleanup)
         root=Path(cls.tmp.name);root.chmod(0o755)
-        for name,source in [('start.sh','rootfs/usr/local/bin/angelcloud-mariadb'),('password.sh','rootfs/usr/local/libexec/angelcloud-mariadb-password')]:
+        for name,source in [('start.sh','rootfs/usr/local/bin/angelbase-mariadb'),('password.sh','rootfs/usr/local/libexec/angelbase-mariadb-password')]:
             data=(ROOT/'catalog/mariadb'/source).read_text().replace('/usr/local/libexec/mariadbd','/usr/sbin/mariadbd').replace('/usr/local/bin/mariadb','/usr/bin/mariadb').replace('--basedir=/usr/local','--basedir=/usr')
             (root/name).write_text(data)
         cls.container=subprocess.check_output(['docker','run','-d','--rm','--entrypoint','sleep','--tmpfs','/srv/data:uid=1000,gid=1000,mode=0700','--tmpfs','/tmp:mode=1777','-v',f'{ROOT}:/angel-src:ro','-v',f'{root}:/angel-tests:ro',IMAGE,'infinity'],text=True).strip()
         cls.addClassCleanup(subprocess.run,['docker','rm','-f',cls.container],capture_output=True)
         sdk = f"/angel-src/{lua_sdk_path('mariadb').relative_to(ROOT)}"
         cls.run_cmd(['sh', '-ec', '''
-mkdir -p /usr/local/share/angelcloud /usr/local/libexec
-ln -sfn "$1" /usr/local/share/angelcloud/lua
-ln -sfn /angel-src/catalog/mariadb/rootfs/usr/local/share/angelcloud/mariadb /usr/local/share/angelcloud/mariadb
+mkdir -p /usr/local/share/angelbase /usr/local/libexec
+ln -sfn "$1" /usr/local/share/angelbase/lua
+ln -sfn /angel-src/catalog/mariadb/rootfs/usr/local/share/angelbase/mariadb /usr/local/share/angelbase/mariadb
 ln -sfn /usr/bin/mariadb /usr/local/bin/mariadb
 ln -sfn /usr/bin/openssl /usr/local/bin/openssl
 ''', 'setup', sdk], root=True)
@@ -52,8 +52,8 @@ ln -sfn /usr/bin/openssl /usr/local/bin/openssl
     def sql(cls,sql):
         return cls.run_cmd(['/usr/bin/mariadb','--no-defaults','--protocol=socket','--socket=/tmp/mariadb/mariadb.sock','--user=root','--skip-password','--batch','--raw','--skip-column-names','-e',sql]).stdout.strip()
     def rpc(self,method,request,prefix=''):
-        code=prefix+'arg={'+json.dumps(method)+'};dofile("/angel-src/catalog/mariadb/rootfs/usr/local/libexec/angelcloud-svc-rpc")'
-        result=self.run_cmd(['env','LUA_PATH=/usr/local/share/angelcloud/lua/?.lua;;','lua5.4','-e',code],body=json.dumps(request),check=False)
+        code=prefix+'arg={'+json.dumps(method)+'};dofile("/angel-src/catalog/mariadb/rootfs/usr/local/libexec/angelbase-svc-rpc")'
+        result=self.run_cmd(['env','LUA_PATH=/usr/local/share/angelbase/lua/?.lua;;','lua5.4','-e',code],body=json.dumps(request),check=False)
         self.assertNotIn(PASSWORD,result.stdout+result.stderr)
         try:return json.loads(result.stdout.splitlines()[-1])
         except (ValueError,IndexError):self.fail(result.stderr+result.stdout)
@@ -197,7 +197,7 @@ ln -sfn /usr/bin/openssl /usr/local/bin/openssl
 
     def injected_create(self,name,statement):
         # Inject a server-side exception at one DDL boundary; run real cleanup SQL.
-        prefix="local p=require('angelcloud.process');local old=p.capture;p.capture=function(a,b,c) if a[1]=='/usr/bin/env' then b=b:gsub("+json.dumps(statement)+",function(x) return x..\" SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO=60007; \" end,1) end;return old(a,b,c) end;"
+        prefix="local p=require('angelbase.process');local old=p.capture;p.capture=function(a,b,c) if a[1]=='/usr/bin/env' then b=b:gsub("+json.dumps(statement)+",function(x) return x..\" SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO=60007; \" end,1) end;return old(a,b,c) end;"
         return self.rpc('invoke',{'protocol':1,'operation':'user.create','context':{'table':'users','action':'user.create'},'values':{'username':name,'password':PASSWORD,'create_database':True}},prefix)
 
     def test_failure_cleanup_and_partial_creation_preserve_data(self):
@@ -224,7 +224,7 @@ ln -sfn /usr/bin/openssl /usr/local/bin/openssl
             ('databases','database.delete',db,{'confirm':True},'DROP DATABASE late_replaced_db; CREATE DATABASE late_replaced_db;'),
         ]:
             # Interpose between the SDK row lookup and the helper's DDL guard.
-            prefix="local p=require('angelcloud.process');local old=p.capture;local fired=false;p.capture=function(a,b,c) if not fired and a[1]=='/usr/bin/env' and b:find('BEGIN NOT ATOMIC',1,true) then fired=true;assert(old(a,"+json.dumps(ddl)+",c)) end;return old(a,b,c) end;"
+            prefix="local p=require('angelbase.process');local old=p.capture;local fired=false;p.capture=function(a,b,c) if not fired and a[1]=='/usr/bin/env' and b:find('BEGIN NOT ATOMIC',1,true) then fired=true;assert(old(a,"+json.dumps(ddl)+",c)) end;return old(a,b,c) end;"
             result=self.rpc('invoke',{'protocol':1,'operation':action,'context':{'table':table,'action':action,'row_key':row['id'],'row_revision':row['revision']},'values':values},prefix)
             self.assertEqual(result['code'],'stale_row')
         self.assertEqual(self.sql("SELECT COUNT(*) FROM mysql.global_priv WHERE User='late_replaced_user' AND Host='%'"),'1')

@@ -1,6 +1,6 @@
 # workerd
 
-`setup/000.sh` downloads the pinned FreeBSD amd64 build from `lemnicloud/workerd-freebsd-build` (release `v<version>`), verifies the manifest's SHA-256 digest, installs `/usr/local/bin/workerd`, and records its version and compatibility date in `/usr/local/libexec/angelcloud-workerd/workerd.json` for the npm shim.
+`setup/000.sh` downloads the pinned FreeBSD amd64 build from `lemnicloud/workerd-freebsd-build` (release `v<version>`), verifies the manifest's SHA-256 digest, installs `/usr/local/bin/workerd`, and records its version and compatibility date in `/usr/local/libexec/angelbase-workerd/workerd.json` for the npm shim.
 
 Packages: `node24` and `npm-node24` (builds, and the start script's config filter), `esbuild` (the native binary, for projects without their own).
 
@@ -11,19 +11,19 @@ workerd reads `wrangler.json` and `wrangler.jsonc` itself (not `wrangler.toml`),
 - It rejects top-level fields it doesn't know, and new projects carry deploy-only ones such as `observability` and `upload_source_maps`.
 - It writes the bundle to `.wrangler/tmp` next to the config, and `/srv` is read-only.
 
-So `angelcloud-workerd`:
+So `angelbase-workerd`:
 
-1. runs `wrangler-config.mjs`, which copies the accepted fields of the project's config to `/tmp/angelcloud-workerd/wrangler.json`, warns about the dropped ones, and makes `main` and `assets.directory` absolute. It refuses Python Workers (`main` ending in `.py`, or the `python_workers` compatibility flag), which would make workerd download Pyodide at start. Without `wrangler.json`, `wrangler.jsonc` or `wrangler.toml`, a directory with exactly one `.js`, `.mjs`, `.ts` or `.mts` file (a code editor service) gets a generated config instead: `name` from `ANGEL_SERVICE_NAME` (else `worker`), that file as `main`, workerd's compatibility date from `workerd.json`;
+1. runs `wrangler-config.mjs`, which copies the accepted fields of the project's config to `/tmp/angelbase-workerd/wrangler.json`, warns about the dropped ones, and makes `main` and `assets.directory` absolute. It refuses Python Workers (`main` ending in `.py`, or the `python_workers` compatibility flag), which would make workerd download Pyodide at start. Without `wrangler.json`, `wrangler.jsonc` or `wrangler.toml`, a directory with exactly one `.js`, `.mjs`, `.ts` or `.mts` file (a code editor service) gets a generated config instead: `name` from `ANGEL_SERVICE_NAME` (else `worker`), that file as `main`, workerd's compatibility date from `workerd.json`;
 2. sets `WORKERD_ESBUILD` to `node_modules/.bin/esbuild` when the project has it (wrangler projects do), else `/usr/local/bin/esbuild`, since workerd looks for `node_modules` next to the config;
-3. `exec`s `workerd serve --experimental --data-dir <state> --socket-addr "http=*:$PORT" /tmp/angelcloud-workerd/wrangler.json` (8787 without `PORT`).
+3. `exec`s `workerd serve --experimental --data-dir <state> --socket-addr "http=*:$PORT" /tmp/angelbase-workerd/wrangler.json` (8787 without `PORT`).
 
-State (Durable Objects, KV, D1, R2, Queues, Workflows, caches) goes to `/srv/.wrangler/state/workerd` when a volume is mounted at `.wrangler` (`required_mount_path`, so always `/srv/.wrangler`, whatever `root_dir` is); otherwise to `/tmp/angelcloud-workerd/state`, lost when the cell stops.
+State (Durable Objects, KV, D1, R2, Queues, Workflows, caches) goes to `/srv/.wrangler/state/workerd` when a volume is mounted at `.wrangler` (`required_mount_path`, so always `/srv/.wrangler`, whatever `root_dir` is); otherwise to `/tmp/angelbase-workerd/state`, lost when the cell stops.
 
 Accepted top-level fields, from `struct Wrangler` in workerd's `src/workerd/server/cli/wrangler.rs`: `$schema`, `name`, `main`, `compatibility_date`, `compatibility_flags`, `vars`, `durable_objects`, `exports`, `migrations`, `kv_namespaces`, `r2_buckets`, `triggers`, `queues`, `workflows`, `d1_databases`, `secrets_store_secrets`, `ratelimits`, `no_bundle`, `assets`. Update `ACCEPTED` in `wrangler-config.mjs` when a workerd release changes them.
 
 ## npm `workerd` package
 
-The npm `workerd` package (a dependency of `miniflare` and `wrangler`) has no FreeBSD binary: `lib/main.js` and its `install.js` postinstall throw "Unsupported platform", so `require("workerd")` and `npx wrangler` fail. `PATH` starts with `/usr/local/workerd/bin`, whose `node` wrapper adds `--require=/usr/local/libexec/angelcloud-workerd/npm-hooks.cjs` to `NODE_OPTIONS` (keeping a tier's) and runs `/usr/local/bin/node`. `npm` and `npx` run through it (`#!/usr/bin/env node`). `npm-hooks.cjs` uses `module.registerHooks` to replace three files of that package, wherever it is installed:
+The npm `workerd` package (a dependency of `miniflare` and `wrangler`) has no FreeBSD binary: `lib/main.js` and its `install.js` postinstall throw "Unsupported platform", so `require("workerd")` and `npx wrangler` fail. `PATH` starts with `/usr/local/workerd/bin`, whose `node` wrapper adds `--require=/usr/local/libexec/angelbase-workerd/npm-hooks.cjs` to `NODE_OPTIONS` (keeping a tier's) and runs `/usr/local/bin/node`. `npm` and `npx` run through it (`#!/usr/bin/env node`). `npm-hooks.cjs` uses `module.registerHooks` to replace three files of that package, wherever it is installed:
 
 | File | Replacement |
 |---|---|

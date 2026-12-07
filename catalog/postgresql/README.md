@@ -1,6 +1,6 @@
 # postgresql
 
-PostgreSQL 18 uses `base-15-1-r7` and runs as the service account (UID 1000).
+PostgreSQL 18 uses `base-15-1-r9` and runs as the service account (UID 1000).
 Mount a volume at `/srv/data`. `PGDATA` defaults to `/srv/data/pgdata`.
 
 ## Administrator password
@@ -28,9 +28,9 @@ so `/dev/stdin` and `/dev/fd` are not required. FIFO/writer cleanup covers ordin
 failure and success. Phase diagnostics use fixed messages, not raw application
 stderr.
 
-`runtime.rpc` points to `/usr/local/libexec/angelcloud-svc-rpc`. Commands run as
+`runtime.rpc` points to `/usr/local/libexec/angelbase-svc-rpc`. Commands run as
 UID 1000; changes are serialized with FreeBSD `lockf`. The internal helper
-`angelcloud-postgres-init` handles both first setup and later password changes.
+`angelbase-postgres-init` handles both first setup and later password changes.
 Actions and Shell may attach while the cell is starting. Deployment readiness
 still depends on the database port accepting connections.
 
@@ -66,7 +66,7 @@ memory uses `sysv`.
 | `PGDATABASE` | `postgres` | Default shell database |
 
 Apply/build the updated PostgreSQL runtime and redeploy to install the password
-action and local peer rules. The shared r7 base and operation protocol support
+action and local peer rules. The shared r9 base and operation protocol support
 this descriptor. Native lifecycle tests verify initial setup, password rotation,
 old-password rejection, peer socket access, TCP authentication, plaintext absence
 from statement logs, and data/configuration preservation across restart.
@@ -86,7 +86,7 @@ Creation takes a database name and an existing owner role (default `postgres`).
 It creates only the database, not a new user. Duplicate names are rejected rather
 than adopted or overwritten. Names and owners are correctly quoted SQL identifiers;
 empty names, NUL/line breaks and names exceeding PostgreSQL's 63-byte limit are
-rejected. The `angelcloud_drop_` prefix is reserved for deletion coordination.
+rejected. The `angelbase_drop_` prefix is reserved for deletion coordination.
 
 Deletion permanently removes the selected database and all its contents. The form
 shows the immutable selected name, a data-loss description and an explicit
@@ -106,7 +106,7 @@ than the original name, so a same-named replacement is preserved.
 If DROP fails, restore the original name only for the captured OID still under
 its reserved name. A conflicting replacement, interrupted command or unsafe
 restoration reports `execution_unknown` and preserves remaining data for manual
-inspection. Inspect `pg_database` for `angelcloud_drop_` names before retrying;
+inspection. Inspect `pg_database` for `angelbase_drop_` names before retrying;
 do not initialize over them or delete a replacement. An unresolved staged database
 remains visible with its delete action disabled. Runtime creation refuses that
 reserved prefix. Concurrent out-of-band superuser DDL still requires operator

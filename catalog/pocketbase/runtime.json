@@ -9,7 +9,7 @@
     "description": "Open Source backend in 1 file",
     "display_name": "PocketBase",
     "enabled": true,
-    "entrypoint": "angelcloud-pocketbase",
+    "entrypoint": "angelbase-pocketbase",
     "env_reference": "",
     "envs": null,
     "example_build_script": "",
@@ -23,7 +23,7 @@
     "min_memory_mb": 0,
     "name": "pocketbase",
     "packages": null,
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -33,31 +33,31 @@
     "required_mount_path": "data",
     "requirements": null,
     "service_user": "pocketbase",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": [
       "pocketbase --version",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); require(\"posix.unistd\"); require(\"angelcloud.process\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}),\"Outdated base RPC library: apply r7 and rebuild PocketBase\")'"
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelbase/lua/?.lua;\"..package.path; local rpc=require(\"angelbase.rpc\"); require(\"posix.unistd\"); require(\"angelbase.process\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}),\"Outdated base RPC library: apply r9 and rebuild PocketBase\")'"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
+    "rpc": "/usr/local/libexec/angelbase-svc-rpc",
     "version": "0.42.3"
   },
   "files": [
     {
       "mode": "0755",
-      "path": "/usr/local/bin/angelcloud-pocketbase",
-      "source": "rootfs/usr/local/bin/angelcloud-pocketbase"
+      "path": "/usr/local/bin/angelbase-pocketbase",
+      "source": "rootfs/usr/local/bin/angelbase-pocketbase"
     },
     {
-      "path": "/usr/local/libexec/angelcloud-svc-rpc",
-      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc",
+      "path": "/usr/local/libexec/angelbase-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelbase-svc-rpc",
       "mode": "0755"
     },
     {
-      "path": "/usr/local/share/angelcloud/pocketbase/descriptor.json",
-      "source": "rootfs/usr/local/share/angelcloud/pocketbase/descriptor.json",
+      "path": "/usr/local/share/angelbase/pocketbase/descriptor.json",
+      "source": "rootfs/usr/local/share/angelbase/pocketbase/descriptor.json",
       "mode": "0644"
     }
   ],

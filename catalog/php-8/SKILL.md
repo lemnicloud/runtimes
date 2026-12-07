@@ -35,7 +35,7 @@ Read the runtime's tiers and examples first. **Defaults:** the smallest tier (li
 When `--start` is omitted, the repository root is served, even with `--root-dir`. For any other document root, pass the start command with a path relative to the working directory, such as `public`, or `.` for the `--root-dir` directory itself:
 
 ```json
-["service", "create", "web", "--runtime", "php-8", "--tier", "<tier>", "--repo", "<url>", "--start", "angelcloud-php-lighttpd public"]
+["service", "create", "web", "--runtime", "php-8", "--tier", "<tier>", "--repo", "<url>", "--start", "angelbase-php-lighttpd public"]
 ```
 
 ```json
@@ -77,7 +77,7 @@ Memory limit, execution time, error display, and error reporting (`PHP_ERROR_REP
 
 ## Troubleshooting
 
-- 404 for every route except `/`: the document root has no `index.php`. Serve `public` with `--start "angelcloud-php-lighttpd public"`.
+- 404 for every route except `/`: the document root has no `index.php`. Serve `public` with `--start "angelbase-php-lighttpd public"`.
 - 403 for a URL containing `/.`, including `/.well-known/`: hidden paths are always refused. Use `php-8-apache` if the app must serve `/.well-known/`.
 - 403 for `.inc`, `.phtml`, `.phar`, `.phps`, or `.php5`-style files: these are never served. Rename them to `.php` or keep them outside the document root.
 - Rewrite rules in `.htaccess` are ignored: this runtime doesn't read `.htaccess`. Rely on the `index.php` fallback, or use `php-8-apache`.

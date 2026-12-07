@@ -1,6 +1,6 @@
 # php-8-apache
 
-`angelcloud-php-apache <docroot>` serves a PHP application with Apache and PHP-FPM.
+`angelbase-php-apache <docroot>` serves a PHP application with Apache and PHP-FPM.
 
 The docroot is resolved against the current directory, which is the service's `/srv/<root_dir>`. Apache listens on `PORT` and hands `.php` to PHP-FPM over a unix socket. Both configuration files are written in the work directory, so a service never touches `/usr/local/etc`, and every service gets its own.
 
@@ -36,7 +36,7 @@ its own defaults.
 
 ## Work directory
 
-Default `/tmp/.angelcloud-php-apache`. Override with `ANGEL_PHP_WORKDIR`.
+Default `/tmp/.angelbase-php-apache`. Override with `ANGEL_PHP_WORKDIR`.
 
 The script writes only there:
 
@@ -72,7 +72,7 @@ The script writes only there:
 | `ANGEL_HTTPD` | `/usr/local/sbin/httpd` | the httpd binary |
 | `ANGEL_APACHE_MODDIR` | `/usr/local/libexec/apache24` | Apache modules |
 | `ANGEL_APACHE_SERVERROOT` | `/usr/local/etc/apache24` | Apache `ServerRoot` |
-| `ANGEL_PHP_WORKDIR` | `/tmp/.angelcloud-php-apache` | the work directory |
+| `ANGEL_PHP_WORKDIR` | `/tmp/.angelbase-php-apache` | the work directory |
 | `ANGEL_APACHE_INCLUDE` | | a file Included inside the vhost |
 | `ANGEL_SERVER_NAME` | `localhost` | `ServerName` |
 | `ANGEL_SERVER_ADMIN` | `admin@localhost` | `ServerAdmin` |
@@ -82,4 +82,4 @@ The script writes only there:
 
 Pool directives that do not apply to the selected mode are left out, so PHP-FPM does not warn.
 
-This tree does not install packages. It expects `php-fpm` and `httpd` on the paths above. Entrypoint: `angelcloud-php-apache public`.
+This tree does not install packages. It expects `php-fpm` and `httpd` on the paths above. Entrypoint: `angelbase-php-apache public`.

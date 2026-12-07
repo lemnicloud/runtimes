@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+# Serves the Workers project in the working directory with workerd on *:$PORT.
+#
+# workerd reads the wrangler config itself, but rejects fields it doesn't know,
+# and bundles `main` with esbuild next to the config, which /srv doesn't allow.
+# So the accepted part of wrangler.json or wrangler.jsonc is copied to /tmp
+# (wrangler-config.mjs) and served from there, bundled with the project's own
+# esbuild (node_modules/.bin/esbuild) or else the system one.
+#
+# State (Durable Objects, KV, D1, ...) is kept in /srv/.wrangler/state/workerd when
+# a volume is mounted at .wrangler, else in /tmp, lost when the cell stops.
+#
+# workerd runs with --experimental, which KV, R2, D1, Queues, cron triggers,
+# Workflows and assets need.
+
+out=/tmp/angelbase-workerd
+rm -rf "$out"
+mkdir -p "$out"
+/usr/local/bin/node /usr/local/libexec/angelbase-workerd/wrangler-config.mjs "$out"
+
+if [ -x node_modules/.bin/esbuild ]; then
+    WORKERD_ESBUILD="$PWD/node_modules/.bin/esbuild"
+else
+    WORKERD_ESBUILD=/usr/local/bin/esbuild
+fi
+export WORKERD_ESBUILD
+
+# The volume mounts at /srv/.wrangler whatever the working directory (root_dir) is.
+data="$out/state"
+if [ -d /srv/.wrangler ] && [ -w /srv/.wrangler ]; then
+    data=/srv/.wrangler/state/workerd
+fi
+
+exec /usr/local/bin/workerd serve --experimental --data-dir "$data" \
+    --socket-addr "http=*:${PORT:-8787}" "$out/wrangler.json"

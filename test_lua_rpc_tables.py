@@ -10,14 +10,14 @@ from runtime_test_support import lua_sdk_path
 
 ROOT = Path(__file__).parent
 LIB = lua_sdk_path('postgresql')
-DESC = ROOT / 'catalog/postgresql/rootfs/usr/local/share/angelcloud/postgresql/descriptor.json'
+DESC = ROOT / 'catalog/postgresql/rootfs/usr/local/share/angelbase/postgresql/descriptor.json'
 
 @unittest.skipUnless(shutil.which('lua'), 'Lua unavailable')
 class LuaTableContractTest(unittest.TestCase):
     def run_rpc(self, method, body):
         code = 'package.path=' + json.dumps(str(LIB / '?.lua')) + '..";"..package.path;'
         code += "package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end;"
-        code += 'local r=require("angelcloud.rpc");arg={' + json.dumps(method) + '};r.main({descriptor=' + json.dumps(str(DESC))
+        code += 'local r=require("angelbase.rpc");arg={' + json.dumps(method) + '};r.main({descriptor=' + json.dumps(str(DESC))
         code += ",tables={users=function(q) return {protocol=1,rows={{id='123',revision='revision-one',values={username='fixed-target',superuser=false},actions={['password.change']={available=true},['user.delete']={available=false,reason='Protected'}}}}} end},invoke={['password.change']=function(v) assert(v.username=='fixed-target');return r.success('Changed.') end,['user.create']=function(v) return r.success('Created.') end}})"
         result = subprocess.run(['lua', '-e', code], input=body if isinstance(body, str) else json.dumps(body), capture_output=True, text=True, timeout=5)
         return json.loads(result.stdout.splitlines()[-1])

@@ -4,7 +4,7 @@
 pull exports to a NEW directory. plan is read-only. apply and sync require --write.
 sync applies in dependency order and waits for runtime template builds.
 rebase CATALOG BASE updates all local non-base parents; --dry-run previews it.
-Credentials: ANGELCLOUD_TOKEN, --password-file, ../passwd, or a hidden password prompt.
+Credentials: ANGELBASE_TOKEN, --password-file, ../passwd, or a hidden password prompt.
 Default superuser email: syahrial@lemniskett.moe; override with --email.
 """
 import argparse
@@ -35,7 +35,7 @@ TEXT = {'example_source_code': 'examples/source.txt', 'example_build_script': 'e
 NAME = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
 VERSION = r'[A-Za-z0-9][A-Za-z0-9._+,-]{0,127}'
 SHA256 = r'[0-9a-f]{64}'
-SETUP_PIN = re.compile(rf"\A# angelcloud runtime pin\nexport VERSION='({VERSION})'\n(?:export VERSION_SHA256='({SHA256})'\n)?")
+SETUP_PIN = re.compile(rf"\A# angelbase runtime pin\nexport VERSION='({VERSION})'\n(?:export VERSION_SHA256='({SHA256})'\n)?")
 
 
 class ConfigError(Exception):
@@ -120,10 +120,10 @@ class API:
         parsed = urllib.parse.urlsplit(self.url)
         if parsed.scheme != 'https' and not (parsed.scheme == 'http' and parsed.hostname in ('localhost', '127.0.0.1', '::1')):
             raise ConfigError('use HTTPS, or HTTP on localhost')
-        self.token = os.environ.get('ANGELCLOUD_TOKEN', '')
+        self.token = os.environ.get('ANGELBASE_TOKEN', '')
         if not self.token:
             if not email:
-                raise ConfigError('--email is required without ANGELCLOUD_TOKEN')
+                raise ConfigError('--email is required without ANGELBASE_TOKEN')
             password_path = Path(password_file) if password_file else Path('../passwd')
             if password_file or password_path.is_file():
                 password = password_path.read_text().rstrip('\r\n')
@@ -132,7 +132,7 @@ class API:
             self.token = self.request('POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password})['token']
 
     def request(self, method, path, data=None, raw=False, icon=None):
-        headers = {'Origin': self.url, 'User-Agent': 'angelcloud-runtime-config/1'}
+        headers = {'Origin': self.url, 'User-Agent': 'angelbase-runtime-config/1'}
         if self.token:
             headers['Authorization'] = self.token
         body = None
@@ -141,7 +141,7 @@ class API:
                 body = json.dumps(data).encode()
                 headers['Content-Type'] = 'application/json'
             else:
-                boundary = 'angelcloud-' + os.urandom(16).hex()
+                boundary = 'angelbase-' + os.urandom(16).hex()
                 chunks = []
                 for key, value in data.items():
                     value = json.dumps(value) if isinstance(value, (dict, list, bool)) or value is None else str(value)
@@ -299,7 +299,7 @@ def load_record(tree):
         raise ConfigError(f'{tree}: render_version must be a boolean')
     if 'sha256' in manifest and (not render or not version or not commands or not isinstance(sha256, str) or not re.fullmatch(SHA256, sha256)):
         raise ConfigError(f'{tree}: sha256 requires a version, a setup script and a lowercase SHA-256 digest')
-    preamble = f"# angelcloud runtime pin\nexport VERSION='{version}'\n" if version and render else ''
+    preamble = f"# angelbase runtime pin\nexport VERSION='{version}'\n" if version and render else ''
     if sha256:
         preamble += f"export VERSION_SHA256='{sha256}'\n"
     runtime['setup_commands'] = None if commands is None else [preamble + local_path(tree, source).read_bytes().decode('utf-8') for source in commands]

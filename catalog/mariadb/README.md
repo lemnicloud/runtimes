@@ -1,6 +1,6 @@
 # mariadb
 
-MariaDB 11.8 uses `base-15-1-r7` and runs as the service account (UID 1000).
+MariaDB 11.8 uses `base-15-1-r9` and runs as the service account (UID 1000).
 Mount a volume at `/srv/data`. `MARIADB_DATADIR` defaults to `/srv/data/mysql`
 and must stay under `/srv/data`, without `..` in the path.
 
@@ -27,7 +27,7 @@ network clients. The local root account also retains socket authentication for
 the service account. MariaDB's install tool creates a local socket-authenticated
 service-account administrator for bootstrap access as well.
 
-`runtime.rpc` is `/usr/local/libexec/angelcloud-svc-rpc`. It invokes the password
+`runtime.rpc` is `/usr/local/libexec/angelbase-svc-rpc`. It invokes the password
 helper under FreeBSD `lockf`, always as UID 1000. Password input travels through
 stdin, then OpenSSL computes MariaDB's native password verifier. A private FIFO
 carries the intermediate binary digest, so neither `/dev/stdin` nor `/dev/fd` is
@@ -120,8 +120,8 @@ remain separate from submitted credentials:
 | `MARIADB_DATADIR` | `/srv/data/mysql` | Persistent data directory under `/srv/data` |
 | `PORT` | `3306` | TCP listen port |
 
-Apply/build r7 first if necessary, then apply/build this runtime and redeploy the
-service. The existing table-capable backend, runner, frontend and r7 support this descriptor;
+Apply/build r9 first if necessary, then apply/build this runtime and redeploy the
+service. The existing table-capable backend, runner, frontend and r9 support this descriptor;
 this change only needs a new MariaDB runtime build and service redeployment.
 
 ## Validation
@@ -129,10 +129,10 @@ this change only needs a new MariaDB runtime build and service redeployment.
 ```sh
 python3 -m unittest -v test_mariadb_rpc.py
 # Optional real MariaDB 11.8 checks; requires an available image and Docker engine:
-ANGELCLOUD_MARIADB_IMAGE=mariadb:11.8 python3 -m unittest -v test_mariadb_rpc.py
+ANGELBASE_MARIADB_IMAGE=mariadb:11.8 python3 -m unittest -v test_mariadb_rpc.py
 # Real table lifecycle and failure recovery, using Lua-posix as UID 1000:
-docker build -t angelcloud-mariadb-tables-test:11.8 tests/mariadb-tables
-ANGELCLOUD_MARIADB_TABLES_IMAGE=angelcloud-mariadb-tables-test:11.8 python3 -m unittest -v test_mariadb_tables
+docker build -t angelbase-mariadb-tables-test:11.8 tests/mariadb-tables
+ANGELBASE_MARIADB_TABLES_IMAGE=angelbase-mariadb-tables-test:11.8 python3 -m unittest -v test_mariadb_tables
 ```
 
 The opt-in integration test creates and removes an isolated container with

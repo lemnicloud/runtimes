@@ -10,13 +10,13 @@ from runtime_test_support import lua_sdk_path
 
 ROOT=Path(__file__).parent
 TREE=ROOT/'catalog/pocketid'
-DESC=TREE/'rootfs/usr/local/share/angelcloud/pocketid/descriptor.json'
-SCRIPT=TREE/'rootfs/usr/local/libexec/angelcloud-svc-rpc'
+DESC=TREE/'rootfs/usr/local/share/angelbase/pocketid/descriptor.json'
+SCRIPT=TREE/'rootfs/usr/local/libexec/angelbase-svc-rpc'
 LIB = lua_sdk_path('pocketid')
 class PocketIDMessageTest(unittest.TestCase):
     def test_manifest(self):
         manifest=json.loads((TREE/'runtime.json').read_text())
-        self.assertEqual(manifest['runtime']['rpc'],'/usr/local/libexec/angelcloud-svc-rpc')
+        self.assertEqual(manifest['runtime']['rpc'],'/usr/local/libexec/angelbase-svc-rpc')
         files={f['path']:f for f in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'],'0755')
         op=json.loads(DESC.read_text())['operations']['setup.open']
@@ -25,11 +25,11 @@ class PocketIDMessageTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('lua'),'Lua unavailable')
     def test_discovery_readiness_and_no_invoke(self):
-        source=SCRIPT.read_text().split('\n',1)[1].replace('/usr/local/share/angelcloud/pocketid/descriptor.json',str(DESC))
+        source=SCRIPT.read_text().split('\n',1)[1].replace('/usr/local/share/angelbase/pocketid/descriptor.json',str(DESC))
         setup='package.path='+json.dumps(str(LIB/'?.lua'))+'..";"..package.path;'
         setup+="package.preload['posix.unistd']=function() return {geteuid=function() return 1000 end} end;"
         for ready in (False,True):
-            mock="package.preload['angelcloud.process']=function() return {run=function(a,input) assert(a[1]=='/usr/bin/fetch' and a[7]=='http://127.0.0.1:1411/' and input=='');return "+str(ready).lower()+" end} end;"
+            mock="package.preload['angelbase.process']=function() return {run=function(a,input) assert(a[1]=='/usr/bin/fetch' and a[7]=='http://127.0.0.1:1411/' and input=='');return "+str(ready).lower()+" end} end;"
             for method in ('describe','inspect','read','invoke'):
                 code=setup+mock+'arg={'+json.dumps(method)+'};assert(load('+json.dumps(source)+'))()'
                 request=json.dumps({'protocol':1,'operation':'setup.open','values':{}})

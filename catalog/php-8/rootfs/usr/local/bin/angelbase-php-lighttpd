@@ -1,0 +1,211 @@
+#!/bin/sh
+set -eu
+umask 077
+
+PROG=angelbase-php-lighttpd
+WORKDIR=${ANGEL_PHP_WORKDIR:-/tmp/.angelbase-php-lighttpd}
+PHP_FPM_BIN=${ANGEL_PHP_FPM:-/usr/local/sbin/php-fpm}
+LIGHTTPD_BIN=${ANGEL_LIGHTTPD:-/usr/local/sbin/lighttpd}
+LIGHTTPD_MIME=${ANGEL_LIGHTTPD_MIME:-/usr/local/etc/lighttpd/conf.d/mime.conf.sample}
+
+die() {
+	echo "$PROG: $*" >&2
+	exit 1
+}
+
+number() {
+	case $2 in
+	'' | *[!0-9]*) die "$1 must be a number: $2" ;;
+	esac
+	echo "$2"
+}
+
+running() {
+	[ -n "$1" ] && kill -0 "$1" 2>/dev/null
+}
+
+stop() {
+	trap '' TERM INT HUP
+	[ -z "$lighttpd_pid" ] || kill -INT "$lighttpd_pid" 2>/dev/null || true
+	[ -z "$fpm_pid" ] || kill -QUIT "$fpm_pid" 2>/dev/null || true
+	i=0
+	while running "$lighttpd_pid" || running "$fpm_pid"; do
+		[ "$i" -lt 20 ] || break
+		i=$((i + 1))
+		sleep 0.5
+	done
+	for pid in "$lighttpd_pid" "$fpm_pid" "$log_pid"; do
+		[ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
+		[ -z "$pid" ] || wait "$pid" 2>/dev/null || true
+	done
+	rm -f "$WORKDIR/php-fpm.sock"
+}
+
+[ "$#" -eq 1 ] || die "usage: $PROG <docroot>"
+# Prefix relative paths so cd does not interpret them as options.
+case $1 in
+/*) docroot=$1 ;;
+*) docroot=$PWD/$1 ;;
+esac
+docroot=$(cd "$docroot" && pwd -P) || die "cannot open the document root: $1"
+[ -r "$docroot" ] || die "the document root is not readable: $docroot"
+
+[ -x "$PHP_FPM_BIN" ] || die "PHP-FPM is not installed: $PHP_FPM_BIN"
+[ -x "$LIGHTTPD_BIN" ] || die "lighttpd is not installed: $LIGHTTPD_BIN"
+[ -n "${PORT:-}" ] || die "PORT is not set"
+port=$(number PORT "$PORT")
+[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "PORT must be between 1024 and 65535"
+
+mkdir -p "$WORKDIR"
+WORKDIR=$(cd "$WORKDIR" && pwd -P)
+chmod 0700 "$WORKDIR"
+rm -f "$WORKDIR/php-fpm.sock" "$WORKDIR/php-fpm.log"
+mkfifo "$WORKDIR/php-fpm.log"
+run_user=$(id -un)
+run_group=$(id -gn)
+
+pm=${PHP_FPM_PM_CONTROL:-ondemand}
+case $pm in
+static | ondemand | dynamic) ;;
+*) die "PHP_FPM_PM_CONTROL must be static, ondemand or dynamic: $pm" ;;
+esac
+
+max_children=$(number PHP_FPM_PM_MAX_CHILDREN "${PHP_FPM_PM_MAX_CHILDREN:-5}")
+start_servers=$(number PHP_FPM_PM_START_SERVERS "${PHP_FPM_PM_START_SERVERS:-2}")
+min_spare=$(number PHP_FPM_PM_MIN_SPARE_SERVERS "${PHP_FPM_PM_MIN_SPARE_SERVERS:-2}")
+max_spare=$(number PHP_FPM_PM_MAX_SPARE_SERVERS "${PHP_FPM_PM_MAX_SPARE_SERVERS:-3}")
+error_reporting=${PHP_ERROR_REPORTING:-E_ALL}
+display_errors=${PHP_DISPLAY_ERRORS:-Off}
+memory_limit=${PHP_MEMORY_LIMIT:-128M}
+max_execution_time=$(number PHP_MAX_EXECUTION_TIME "${PHP_MAX_EXECUTION_TIME:-30}")
+request_timeout=$(number PHP_FPM_REQUEST_TIMEOUT "${PHP_FPM_REQUEST_TIMEOUT:-0}")
+opcache_enable=${PHP_OPCACHE_ENABLE:-1}
+case $opcache_enable in
+0 | 1) ;;
+*) die "PHP_OPCACHE_ENABLE must be 0 or 1" ;;
+esac
+opcache_validate_timestamps=${PHP_OPCACHE_VALIDATE_TIMESTAMPS:-1}
+case $opcache_validate_timestamps in
+0 | 1) ;;
+*) die "PHP_OPCACHE_VALIDATE_TIMESTAMPS must be 0 or 1" ;;
+esac
+opcache_revalidate_freq=$(number PHP_OPCACHE_REVALIDATE_FREQ "${PHP_OPCACHE_REVALIDATE_FREQ:-120}")
+session_path=${PHP_SESSION_SAVE_PATH:-$WORKDIR/sessions}
+upload_path=${PHP_UPLOAD_TMP_DIR:-$WORKDIR/uploads}
+mkdir -p "$session_path" "$upload_path" || die "cannot create the PHP session and upload directories"
+
+{
+	echo "[global]"
+	echo "pid = $WORKDIR/php-fpm.pid"
+	echo "error_log = $WORKDIR/php-fpm.log"
+	echo "log_limit = 8192"
+	echo "daemonize = no"
+	echo ""
+	echo "[www]"
+	echo "listen = $WORKDIR/php-fpm.sock"
+	echo "listen.owner = $run_user"
+	echo "listen.group = $run_group"
+	echo "listen.mode = 0660"
+	echo "pm = $pm"
+	echo "pm.max_children = $max_children"
+	case $pm in
+	dynamic)
+		echo "pm.start_servers = $start_servers"
+		echo "pm.min_spare_servers = $min_spare"
+		echo "pm.max_spare_servers = $max_spare"
+		;;
+	ondemand)
+		echo "pm.process_idle_timeout = ${PHP_FPM_PM_PROCESS_IDLE_TIMEOUT:-10s}"
+		;;
+	esac
+	echo "pm.max_requests = ${PHP_FPM_MAX_REQUESTS:-500}"
+	echo "request_terminate_timeout = $request_timeout"
+	echo "clear_env = no"
+	echo "catch_workers_output = yes"
+	echo "php_admin_value[error_reporting] = $error_reporting"
+	echo "php_admin_flag[display_errors] = $display_errors"
+	echo "php_admin_value[memory_limit] = $memory_limit"
+	echo "php_admin_value[max_execution_time] = $max_execution_time"
+	echo "php_admin_value[log_errors] = 1"
+	echo "php_admin_value[error_log] = php://stdout"
+	echo "php_admin_value[session.save_path] = $session_path"
+	echo "php_admin_value[upload_tmp_dir] = $upload_path"
+} >"$WORKDIR/php-fpm.conf"
+
+lighttpd_pid=""
+fpm_pid=""
+log_pid=""
+trap stop EXIT
+trap 'exit 0' TERM INT HUP
+
+# Pass paths through lighttpd's environment lookup to keep them literal.
+export ANGELBASE_PHP_DOCROOT="$docroot" ANGELBASE_PHP_MIME="$LIGHTTPD_MIME"
+export ANGELBASE_PHP_WORKDIR="$WORKDIR" ANGELBASE_PHP_SOCKET="$WORKDIR/php-fpm.sock"
+cat > "$WORKDIR/lighttpd.conf" <<EOF
+server.port = $port
+EOF
+cat >> "$WORKDIR/lighttpd.conf" <<'EOF'
+server.modules = ("mod_access", "mod_rewrite", "mod_fastcgi")
+server.document-root = env.ANGELBASE_PHP_DOCROOT
+server.bind = "0.0.0.0"
+server.upload-dirs = (env.ANGELBASE_PHP_WORKDIR)
+include env.ANGELBASE_PHP_MIME
+
+index-file.names = ("index.php", "index.html")
+static-file.disable-pathinfo = "enable"
+static-file.exclude-extensions = (".php")
+
+$HTTP["url"] =~ "/[.]|[.](?!php(?:/|$))(?i:php[0-9]*|phtml|phar|phps|inc)(?:/|$)" {
+    url.access-deny = ("")
+}
+
+fastcgi.server = (
+    ".php" => ((
+        "socket" => env.ANGELBASE_PHP_SOCKET,
+        "check-local" => "enable",
+    )),
+)
+EOF
+if [ -f "$docroot/index.php" ]; then
+	cat >> "$WORKDIR/lighttpd.conf" <<'EOF'
+url.rewrite-if-not-file = (
+    "^/index[.]php(?:[/?]|$)" => "",
+    "" => "/index.php${qsa}",
+)
+EOF
+fi
+"$LIGHTTPD_BIN" -tt -f "$WORKDIR/lighttpd.conf"
+
+echo "$PROG: serving $docroot on port $port" >&2
+dd if="$WORKDIR/php-fpm.log" bs=4096 2>/dev/null &
+log_pid=$!
+
+# Set OPcache at PHP startup, before shared memory is initialized. PHP 8.5
+# includes OPcache; do not try to load a separate opcache.so extension.
+"$PHP_FPM_BIN" -d "opcache.enable=$opcache_enable" \
+	-d "opcache.validate_timestamps=$opcache_validate_timestamps" \
+	-d "opcache.revalidate_freq=$opcache_revalidate_freq" \
+	-F -y "$WORKDIR/php-fpm.conf" &
+fpm_pid=$!
+
+i=0
+while [ ! -S "$WORKDIR/php-fpm.sock" ]; do
+	if ! running "$fpm_pid"; then
+		die "PHP-FPM stopped. Its log is above."
+	fi
+	i=$((i + 1))
+	[ "$i" -lt 30 ] || die "PHP-FPM did not create its socket in 15 seconds"
+	sleep 0.5
+done
+
+"$LIGHTTPD_BIN" -D -f "$WORKDIR/lighttpd.conf" &
+lighttpd_pid=$!
+
+while running "$fpm_pid" && running "$lighttpd_pid"; do
+	sleep 1
+done
+
+if running "$fpm_pid"; then
+	die "lighttpd stopped. Its log is above."
+fi
+die "PHP-FPM stopped. Its log is above."

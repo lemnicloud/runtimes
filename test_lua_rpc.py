@@ -9,14 +9,14 @@ from runtime_test_support import lua_sdk_path
 
 ROOT = Path(__file__).parent
 LIB = lua_sdk_path('pocketbase')
-DESC = ROOT / "catalog/pocketbase/rootfs/usr/local/share/angelcloud/pocketbase/descriptor.json"
+DESC = ROOT / "catalog/pocketbase/rootfs/usr/local/share/angelbase/pocketbase/descriptor.json"
 
 @unittest.skipUnless(shutil.which("lua"), "Lua interpreter unavailable")
 class LuaRPCTest(unittest.TestCase):
     def call(self, method, body="", uid=1000):
         script = "package.path=" + json.dumps(str(LIB / "?.lua")) + "..';'..package.path; "
         script += "package.preload['posix.unistd']=function() return {geteuid=function() return " + str(uid) + " end} end; "
-        script += "arg={" + json.dumps(method) + "}; local rpc=require('angelcloud.rpc'); rpc.main({descriptor=" + json.dumps(str(DESC)) + ",invoke={['superuser.create']=function(v) rpc.progress('Saving'); return rpc.success('Saved') end}})"
+        script += "arg={" + json.dumps(method) + "}; local rpc=require('angelbase.rpc'); rpc.main({descriptor=" + json.dumps(str(DESC)) + ",invoke={['superuser.create']=function(v) rpc.progress('Saving'); return rpc.success('Saved') end}})"
         return subprocess.run(["lua", "-e", script], input=body, text=True, capture_output=True)
 
     def test_describe_keyed_operations_and_post_install(self):

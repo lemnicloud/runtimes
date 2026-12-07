@@ -9,7 +9,7 @@
     "description": "A powerful, open-source object-relational database management system.",
     "display_name": "PostgreSQL",
     "enabled": true,
-    "entrypoint": "angelcloud-postgres",
+    "entrypoint": "angelbase-postgres",
     "env_reference": "",
     "envs": null,
     "example_build_script": "",
@@ -25,7 +25,7 @@
     "packages": [
       "postgresql18-server-18.7"
     ],
-    "parent": "base-15-1-r8",
+    "parent": "base-15-1-r9",
     "pools": [
       "x"
     ],
@@ -35,17 +35,17 @@
     "required_mount_path": "data",
     "requirements": null,
     "service_user": "postgresql",
-    "shell": "/usr/local/bin/angelcloud-shell",
+    "shell": "/usr/local/bin/angelbase-shell",
     "smoke_tests": [
       "postgres --version",
-      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelcloud/lua/?.lua;\"..package.path; local rpc=require(\"angelcloud.rpc\"); assert(type(require(\"angelcloud.process\").capture)==\"function\"); assert(type(rpc.read_table)==\"function\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelbase/lua/?.lua;\"..package.path; local rpc=require(\"angelbase.rpc\"); assert(type(require(\"angelbase.process\").capture)==\"function\"); assert(type(rpc.read_table)==\"function\"); require(\"posix.unistd\"); assert(rpc.validate({password={type=\"password_random\"}},{password=\"sdk-compatibility-probe\"}))'",
       "test -x /usr/bin/lockf",
       "command -v mkfifo"
     ],
     "sort_order": 0,
     "target_binary_example": "",
     "target_binary_example_editor": "",
-    "rpc": "/usr/local/libexec/angelcloud-svc-rpc",
+    "rpc": "/usr/local/libexec/angelbase-svc-rpc",
     "version": "18.7"
   },
   "files": [
@@ -57,33 +57,33 @@
     },
     {
       "mode": "0755",
-      "path": "/usr/local/bin/angelcloud-postgres",
-      "source": "rootfs/usr/local/bin/angelcloud-postgres"
+      "path": "/usr/local/bin/angelbase-postgres",
+      "source": "rootfs/usr/local/bin/angelbase-postgres"
     },
     {
       "mode": "0755",
-      "path": "/usr/local/libexec/angelcloud-postgres-init",
-      "source": "rootfs/usr/local/libexec/angelcloud-postgres-init"
+      "path": "/usr/local/libexec/angelbase-postgres-init",
+      "source": "rootfs/usr/local/libexec/angelbase-postgres-init"
     },
     {
       "mode": "0755",
-      "path": "/usr/local/libexec/angelcloud-svc-rpc",
-      "source": "rootfs/usr/local/libexec/angelcloud-svc-rpc"
+      "path": "/usr/local/libexec/angelbase-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelbase-svc-rpc"
     },
     {
       "mode": "0644",
-      "path": "/usr/local/share/angelcloud/postgresql/descriptor.json",
-      "source": "rootfs/usr/local/share/angelcloud/postgresql/descriptor.json"
+      "path": "/usr/local/share/angelbase/postgresql/descriptor.json",
+      "source": "rootfs/usr/local/share/angelbase/postgresql/descriptor.json"
     },
     {
-      "path": "/usr/local/share/angelcloud/postgresql/users.lua",
-      "source": "rootfs/usr/local/share/angelcloud/postgresql/users.lua",
+      "path": "/usr/local/share/angelbase/postgresql/users.lua",
+      "source": "rootfs/usr/local/share/angelbase/postgresql/users.lua",
       "mode": "0644"
     },
     {
       "mode": "0644",
-      "path": "/usr/local/share/angelcloud/postgresql/databases.lua",
-      "source": "rootfs/usr/local/share/angelcloud/postgresql/databases.lua"
+      "path": "/usr/local/share/angelbase/postgresql/databases.lua",
+      "source": "rootfs/usr/local/share/angelbase/postgresql/databases.lua"
     }
   ],
   "setup_commands": null,

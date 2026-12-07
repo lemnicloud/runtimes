@@ -1,9 +1,0 @@
-#!/bin/sh
-# The console's Shell and abcli's service shell start this with no arguments: an interactive
-# login shell. abcli's service exec runs a command through it, angelcloud-shell -c '<command>',
-# in a plain sh: a login shell's profile could print a greeting into the command's output.
-# The service's variables are already set by the runner either way.
-if [ "$#" -gt 0 ]; then
-	exec /bin/sh "$@"
-fi
-exec /bin/sh -l

@@ -77,7 +77,7 @@ class RuntimeTest(unittest.TestCase):
         version = 'v0.41.1'
         digest = 'a' * 64
         script = 'printf "%s\\n" "$VERSION"\r\n'
-        command = (f"# angelcloud runtime pin\nexport VERSION='{version}'\n"
+        command = (f"# angelbase runtime pin\nexport VERSION='{version}'\n"
                    f"export VERSION_SHA256='{digest}'\n" + script)
         tree = self.export(record(version=version, setup_commands=[command, command]))
         self.assertEqual((tree / 'setup/000.sh').read_bytes(), script.encode())
@@ -308,7 +308,7 @@ class RuntimeTest(unittest.TestCase):
         work = self.root/'work'; work.mkdir()
         default = self.root/'passwd'; default.write_text('default-canary\n')
         override = work/'explicit'; override.write_text('override-canary\n')
-        with patch.dict('runtime.os.environ', {'ANGELCLOUD_TOKEN': ''}), patch('runtime.Path', side_effect=lambda value: work/value), patch.object(runtime.API, 'request', return_value={'token':'auth-token'}) as request, patch('runtime.getpass.getpass', return_value='prompt-canary') as prompt:
+        with patch.dict('runtime.os.environ', {'ANGELBASE_TOKEN': ''}), patch('runtime.Path', side_effect=lambda value: work/value), patch.object(runtime.API, 'request', return_value={'token':'auth-token'}) as request, patch('runtime.getpass.getpass', return_value='prompt-canary') as prompt:
             runtime.API('https://example.com', 'user@example.com')
             self.assertEqual(request.call_args.args[2]['password'], 'default-canary')
             prompt.assert_not_called()
@@ -321,7 +321,7 @@ class RuntimeTest(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 runtime.API('https://example.com', 'user@example.com', 'missing')
             self.assertEqual(prompt.call_count, 1)
-        with patch.dict('runtime.os.environ', {'ANGELCLOUD_TOKEN':'existing-token'}), patch('runtime.Path', side_effect=AssertionError('token auth must not read password files')), patch.object(runtime.API, 'request') as request:
+        with patch.dict('runtime.os.environ', {'ANGELBASE_TOKEN':'existing-token'}), patch('runtime.Path', side_effect=AssertionError('token auth must not read password files')), patch.object(runtime.API, 'request') as request:
             self.assertEqual(runtime.API('https://example.com').token, 'existing-token')
             request.assert_not_called()
 
