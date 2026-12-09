@@ -41,7 +41,7 @@
     "target_binary_example": "./target",
     "target_binary_example_editor": "./target",
     "rpc": "",
-    "version": "1.27.4"
+    "version": "1.27.5"
   },
   "files": null,
   "setup_commands": [
@@ -53,5 +53,5 @@
     "skill": "SKILL.md"
   },
   "icon": "icon.webp",
-  "sha256": "063e079bf195da4bc2a1f424be26f20a57d64e0b7cc951cab943e6341a4ec0d3"
+  "sha256": "b1df1ca97048c895fd50b3948847fc48a291f7dad477067d2f2ef612411ae368"
 }
