@@ -1,6 +1,6 @@
 # workerd
 
-`setup/000.sh` downloads the pinned FreeBSD amd64 build from `lemnicloud/workerd-freebsd-build` (release `v<version>`), verifies the manifest's SHA-256 digest, installs `/usr/local/bin/workerd`, and records its version and compatibility date in `/usr/local/libexec/angelbase-workerd/workerd.json` for the npm shim.
+`setup/000.sh` downloads the pinned FreeBSD amd64 build from the companion [`workerd-freebsd-build`](../../../workerd-freebsd-build) repository (release `v<version>`), verifies the manifest's SHA-256 digest, installs `/usr/local/bin/workerd`, and records its version and compatibility date in `/usr/local/libexec/angelbase-workerd/workerd.json` for the npm shim.
 
 Packages: `node24` and `npm-node24` (builds, and the start script's config filter), `esbuild` (the native binary, for projects without their own).
 
@@ -35,7 +35,7 @@ npm 12 blocks dependency install scripts unless approved, so `npm install` warns
 
 ## Proxy headers
 
-The workerd build (`lemnicloud/workerd-freebsd-build` patch `0005`) makes `workerd serve` on a wrangler config take the request's scheme from `X-Forwarded-Proto`, so `request.url` is `https://` behind kproxy's TLS. `client_ip_header` `CF-Connecting-IP` in `runtime.json` has kproxy set that header to the client address on every request to these services, overwriting the client's own.
+The workerd build (patch `0005` in [`workerd-freebsd-build`](../../../workerd-freebsd-build)) makes `workerd serve` on a wrangler config take the request's scheme from `X-Forwarded-Proto`, so `request.url` is `https://` behind kproxy's TLS. `client_ip_header` `CF-Connecting-IP` in `runtime.json` has kproxy set that header to the client address on every request to these services, overwriting the client's own.
 
 ## Environment
 
