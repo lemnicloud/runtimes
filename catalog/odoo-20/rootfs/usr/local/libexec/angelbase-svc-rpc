@@ -30,6 +30,7 @@ local function inspect()
     local reason=ready and '' or (configured and 'Waiting for Odoo to start.' or 'Complete Connect database first.')
     return {protocol=1,status='ready',operations={
         ['database.configure']={available=true},
+        ['server.configure']={available=true},
         ['database.manager.open']={available=ready,reason=reason},
         ['dashboard.open']={available=ready,reason=reason}
     }}
@@ -41,7 +42,8 @@ rpc.main({
     read={
         -- The helper answers with JSON objects, even for empty values/fields;
         -- rereading them through dkjson keeps that shape for the runner.
-        ['database.configure']=function() return call('read') end
+        ['database.configure']=function() return call('read') end,
+        ['server.configure']=function() return call('read_server') end
     },
     invoke={
         ['database.configure']=function(values)
@@ -51,6 +53,14 @@ rpc.main({
                 return rpc.failure(result.code or 'operation_failed',result.message or 'The database connection could not be saved.')
             end
             return rpc.success(result.message or 'Database connection saved.')
+        end,
+        ['server.configure']=function(values)
+            rpc.progress('Saving server settings')
+            local result=call('configure_server',{values=values})
+            if not result.ok then
+                return rpc.failure(result.code or 'operation_failed',result.message or 'The server settings could not be saved.')
+            end
+            return rpc.success(result.message or 'Server settings saved.')
         end
     }
 })

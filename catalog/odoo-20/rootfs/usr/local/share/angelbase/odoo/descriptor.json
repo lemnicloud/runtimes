@@ -45,6 +45,26 @@
       ],
       "submit_label": "Connect database"
     },
+    "server.configure": {
+      "title": "Server settings",
+      "description": "Set how long Odoo may spend on one request. Long reports can exceed the default.",
+      "read": true,
+      "fields": {
+        "limit_time_real": {
+          "type": "integer",
+          "label": "Request timeout (seconds)",
+          "required": true,
+          "default": 120,
+          "minimum": 0,
+          "maximum": 86400,
+          "description": "Set 0 to disable the limit. CPU time is capped at 86400 seconds; cron jobs are allowed 86400 seconds."
+        }
+      },
+      "field_order": [
+        "limit_time_real"
+      ],
+      "submit_label": "Save settings"
+    },
     "database.manager.open": {
       "type": "message",
       "title": "Open Odoo database manager",
@@ -68,6 +88,7 @@
   "operation_order": [
     "database.configure",
     "database.manager.open",
-    "dashboard.open"
+    "dashboard.open",
+    "server.configure"
   ]
 }
