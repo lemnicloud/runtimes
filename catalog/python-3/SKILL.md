@@ -20,17 +20,17 @@ Runs Python 3.14 apps, with packages installed by `pip`. Pick it for Flask, Djan
 Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["runtime", "show", "python-3"]
+["--namespace", "<slug>", "runtime", "show", "python-3"]
 ```
 
 From a repository, pass the build yourself. When `--start` is omitted, the start command is `python3 main.py`. For a web framework, pass a production server:
 
 ```json
-["service", "create", "web", "--runtime", "python-3", "--tier", "<tier>", "--repo", "<url>", "--build", "pip install -r requirements.txt", "--start", "gunicorn -b 0.0.0.0:$PORT app:app"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "python-3", "--tier", "<tier>", "--repo", "<url>", "--build", "pip install -r requirements.txt", "--start", "gunicorn -b 0.0.0.0:$PORT app:app"]
 ```
 
 ```json
-["service", "deploy", "web"]
+["--namespace", "<slug>", "service", "deploy", "web"]
 ```
 
 Other start commands: an ASGI app `uvicorn app:app --host 0.0.0.0 --port $PORT`; Django `gunicorn -b 0.0.0.0:$PORT mysite.wsgi`. The server must be listed in `requirements.txt`. For Django, add `python3 manage.py collectstatic --noinput` to the build and set `ALLOWED_HOSTS` to the service's host name.
@@ -38,7 +38,7 @@ Other start commands: an ASGI app `uvicorn app:app --host 0.0.0.0 --port $PORT`;
 For a single file in the Code editor, use `main.py`; the start command is filled in. The editor can't install packages, so use only the standard library. Start from the example source that `runtime show` returns.
 
 ```json
-["service", "create", "web", "--runtime", "python-3", "--tier", "<tier>", "--source-filename", "main.py", "--source-code", "<code>"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "python-3", "--tier", "<tier>", "--source-filename", "main.py", "--source-code", "<code>"]
 ```
 
 A background process with no HTTP server, such as a queue consumer, is a worker: add `"--type", "worker"` and keep it in the foreground.
@@ -49,7 +49,7 @@ A background process with no HTTP server, such as a queue consumer, is a worker:
 - Keep a SQLite database or uploads on a volume, at the absolute path `/srv/data`:
 
 ```json
-["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+["--namespace", "<slug>", "volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
 ```
 
 - Read logs with `service logs web` and build output with `release log web`.

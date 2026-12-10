@@ -29,23 +29,23 @@ if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') { $_SERVER['HTTPS'] 
 Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["runtime", "show", "php-8"]
+["--namespace", "<slug>", "runtime", "show", "php-8"]
 ```
 
 When `--start` is omitted, the repository root is served, even with `--root-dir`. For any other document root, pass the start command with a path relative to the working directory, such as `public`, or `.` for the `--root-dir` directory itself:
 
 ```json
-["service", "create", "web", "--runtime", "php-8", "--tier", "<tier>", "--repo", "<url>", "--start", "angelbase-php-lighttpd public"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "php-8", "--tier", "<tier>", "--repo", "<url>", "--start", "angelbase-php-lighttpd public"]
 ```
 
 ```json
-["service", "deploy", "web"]
+["--namespace", "<slug>", "service", "deploy", "web"]
 ```
 
 For a single file in the Code editor, use `index.php`; the start command is filled in. Start from the example source that `runtime show` returns.
 
 ```json
-["service", "create", "web", "--runtime", "php-8", "--tier", "<tier>", "--source-filename", "index.php", "--source-code", "<code>"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "php-8", "--tier", "<tier>", "--source-filename", "index.php", "--source-code", "<code>"]
 ```
 
 ## Everyday tasks
@@ -54,7 +54,7 @@ For a single file in the Code editor, use `index.php`; the start command is fill
 - Keep uploads and files the app writes on a volume, at the absolute path `/srv/storage`:
 
 ```json
-["volume", "create", "web-storage", "--service", "web", "--mount", "storage", "--size", "1024"]
+["--namespace", "<slug>", "volume", "create", "web-storage", "--service", "web", "--mount", "storage", "--size", "1024"]
 ```
 
 - Keep sessions across restarts: set `PHP_SESSION_SAVE_PATH` to a writable directory on a volume, such as `/srv/storage/sessions`. With several cells, use the framework's Redis or database session driver instead.

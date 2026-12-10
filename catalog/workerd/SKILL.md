@@ -24,23 +24,23 @@ Runs Cloudflare Workers projects with workerd, Cloudflare's open-source Workers 
 Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["runtime", "show", "workerd"]
+["--namespace", "<slug>", "runtime", "show", "workerd"]
 ```
 
 From a repository, pass the build yourself; the start command is filled in. If the project builds assets, use `--build "npm install && npm run build"`.
 
 ```json
-["service", "create", "web", "--runtime", "workerd", "--tier", "<tier>", "--repo", "<url>", "--build", "npm install"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "workerd", "--tier", "<tier>", "--repo", "<url>", "--build", "npm install"]
 ```
 
 ```json
-["service", "deploy", "web"]
+["--namespace", "<slug>", "service", "deploy", "web"]
 ```
 
 For a single Worker script in the Code editor, use `index.js` (or `.mjs`, `.ts`, `.mts`). It needs no config, but it can't import npm packages or declare bindings; use a repository for those. Start from the example source that `runtime show` returns.
 
 ```json
-["service", "create", "web", "--runtime", "workerd", "--tier", "<tier>", "--source-filename", "index.js", "--source-code", "<code>"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "workerd", "--tier", "<tier>", "--source-filename", "index.js", "--source-code", "<code>"]
 ```
 
 ## Everyday tasks
@@ -48,13 +48,13 @@ For a single Worker script in the Code editor, use `index.js` (or `.mjs`, `.ts`,
 - Keep KV, D1, R2, Durable Objects, Queues, and Workflows data across restarts and deploys with a volume. Its path, `.wrangler`, is filled in. Without a volume, the data is lost whenever the service restarts, sleeps, or is replaced.
 
 ```json
-["volume", "create", "web-state", "--service", "web", "--size", "1024"]
+["--namespace", "<slug>", "volume", "create", "web-state", "--service", "web", "--size", "1024"]
 ```
 
 - Add a secret: declare it in `secrets_store_secrets` with a `secret_name`, then set the variable `WORKERD_SECRET_<NAME>`, with the name uppercased and dashes changed to underscores. For `secret_name` `api-key`:
 
 ```json
-["env", "set", "web", "WORKERD_SECRET_API_KEY=...", "--secret", "WORKERD_SECRET_API_KEY"]
+["--namespace", "<slug>", "env", "set", "web", "WORKERD_SECRET_API_KEY=...", "--secret", "WORKERD_SECRET_API_KEY"]
 ```
 
   The Worker reads it with `await env.<binding>.get()`.

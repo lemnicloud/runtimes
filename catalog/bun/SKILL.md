@@ -21,17 +21,17 @@ Runs JavaScript and TypeScript directly with Bun, which also installs packages a
 Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["runtime", "show", "bun"]
+["--namespace", "<slug>", "runtime", "show", "bun"]
 ```
 
 From a repository, pass the build yourself. When `--start` is omitted, the start command is `bun src/index.ts`; pass `--start` if the entry point is elsewhere.
 
 ```json
-["service", "create", "web", "--runtime", "bun", "--tier", "<tier>", "--repo", "<url>", "--build", "bun install"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "bun", "--tier", "<tier>", "--repo", "<url>", "--build", "bun install"]
 ```
 
 ```json
-["service", "deploy", "web"]
+["--namespace", "<slug>", "service", "deploy", "web"]
 ```
 
 To bundle first, build with `bun install && bun build ./src/index.ts --outdir dist --target bun` and start with `--start "bun dist/index.js"`. Always give `bun build` an entry point.
@@ -39,7 +39,7 @@ To bundle first, build with `bun install && bun build ./src/index.ts --outdir di
 For a single file in the Code editor, the start command `bun index.ts` is filled in. The editor can't install packages, so use only Bun's built-in APIs. Start from the example source that `runtime show` returns.
 
 ```json
-["service", "create", "web", "--runtime", "bun", "--tier", "<tier>", "--source-filename", "index.ts", "--source-code", "<code>"]
+["--namespace", "<slug>", "service", "create", "web", "--runtime", "bun", "--tier", "<tier>", "--source-filename", "index.ts", "--source-code", "<code>"]
 ```
 
 A background process with no HTTP server is a worker: add `"--type", "worker"` and keep it in the foreground.
@@ -50,7 +50,7 @@ A background process with no HTTP server is a worker: add `"--type", "worker"` a
 - Keep an embedded database such as SQLite on a volume, and open it at `/srv/data/app.db`:
 
 ```json
-["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+["--namespace", "<slug>", "volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
 ```
 
 - Read logs with `service logs web` and build output with `release log web`.

@@ -15,13 +15,13 @@ An open-source backend in one file: database, sign-in, file storage, and an admi
 
 1. Create the service, attach a volume (without one, data is lost on redeploy), and deploy. If the deploy returns early, run the `next` command it prints.
 ```json
-["service", "create", "pb", "--runtime", "pocketbase", "--tier", "<tier>"]
-["volume", "create", "pb-data", "--service", "pb", "--size", "<MB>"]
-["service", "deploy", "pb"]
+["--namespace", "<slug>", "service", "create", "pb", "--runtime", "pocketbase", "--tier", "<tier>"]
+["--namespace", "<slug>", "volume", "create", "pb-data", "--service", "pb", "--size", "<MB>"]
+["--namespace", "<slug>", "service", "deploy", "pb"]
 ```
 2. Create the first administrator. It becomes available once PocketBase has initialized its data after the deploy; if it says it is waiting, retry shortly. The password is generated and printed once: show it to the user once.
 ```json
-["action", "run", "pb", "superuser.create", "--email", "<email>"]
+["--namespace", "<slug>", "action", "run", "pb", "superuser.create", "--email", "<email>"]
 ```
 3. Give the user `<url>/_/`, the admin dashboard, with `url` from `service show pb`.
 
@@ -36,10 +36,10 @@ An open-source backend in one file: database, sign-in, file storage, and an admi
 
 A snapshot holds the database, hooks, and static files. To restore, confirm with the user, restore into a new volume, detach the old one, and attach the new one. The service restarts by itself. Keep the old volume until the user confirms.
 ```json
-["snapshot", "create", "pb-data", "<snapshot name>"]
-["snapshot", "restore", "pb-data", "<snapshot name>", "--name", "pb-data-restored"]
-["volume", "update", "pb-data", "--service", ""]
-["volume", "update", "pb-data-restored", "--service", "pb", "--mount", "data"]
+["--namespace", "<slug>", "snapshot", "create", "pb-data", "<snapshot name>"]
+["--namespace", "<slug>", "snapshot", "restore", "pb-data", "<snapshot name>", "--name", "pb-data-restored"]
+["--namespace", "<slug>", "volume", "update", "pb-data", "--service", ""]
+["--namespace", "<slug>", "volume", "update", "pb-data-restored", "--service", "pb", "--mount", "data"]
 ```
 
 ## Troubleshooting
