@@ -20,6 +20,14 @@ def record(name='base', **extra):
     return row
 
 
+class Response(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exception):
+        return False
+
+
 class FakeAPI:
     def __init__(self, rows):
         self.rows, self.writes = copy.deepcopy(rows), []
@@ -277,6 +285,41 @@ class RuntimeTest(unittest.TestCase):
     def test_non_json_http_error_remains_safe(self):
         error = urllib.error.HTTPError('https://example.com', 403, 'Forbidden', {}, io.BytesIO(b'<html>secret_canary</html>'))
         self.assertEqual(runtime.validation_details(error), '')
+
+    def test_get_retries_a_transient_gateway_error(self):
+        api = object.__new__(runtime.API)
+        api.url, api.token = 'https://example.com', 'token'
+        error = urllib.error.HTTPError(api.url, 502, 'Bad Gateway', {}, io.BytesIO(b'<html>bad gateway</html>'))
+        ok = Response(b'{"items": [], "totalPages": 1}')
+        with patch('runtime.urllib.request.urlopen', side_effect=[error, ok]) as urlopen, \
+                patch('runtime.time.sleep') as sleep:
+            self.assertEqual(api.records('runtime_versions', sort='-version,id'), [])
+        self.assertEqual(urlopen.call_count, 2)
+        sleep.assert_called_once_with(runtime.RETRY_DELAYS[0])
+
+    def test_get_gives_up_after_transient_gateway_errors(self):
+        api = object.__new__(runtime.API)
+        api.url, api.token = 'https://example.com', 'token'
+        error = urllib.error.HTTPError(api.url, 503, 'Service Unavailable', {}, io.BytesIO(b''))
+        with patch('runtime.urllib.request.urlopen', side_effect=error) as urlopen, \
+                patch('runtime.time.sleep') as sleep:
+            with self.assertRaises(runtime.ConfigError) as caught:
+                api.request('GET', '/api/collections/runtimes/records')
+        self.assertEqual(urlopen.call_count, 1 + len(runtime.RETRY_DELAYS))
+        self.assertEqual(sleep.call_count, len(runtime.RETRY_DELAYS))
+        self.assertIn('HTTP 503', str(caught.exception))
+        self.assertNotIn('authentication', str(caught.exception))
+
+    def test_writes_do_not_retry_a_transient_gateway_error(self):
+        api = object.__new__(runtime.API)
+        api.url, api.token = 'https://example.com', 'token'
+        error = urllib.error.HTTPError(api.url, 502, 'Bad Gateway', {}, io.BytesIO(b''))
+        with patch('runtime.urllib.request.urlopen', side_effect=error) as urlopen, \
+                patch('runtime.time.sleep') as sleep:
+            with self.assertRaises(runtime.ConfigError):
+                api.request('PATCH', '/api/collections/runtimes/records/runtimeid', {'name': 'base'})
+        self.assertEqual(urlopen.call_count, 1)
+        sleep.assert_not_called()
 
     def test_rebase_updates_all_children_and_preserves_bases_and_assets(self):
         old = self.export(record())

@@ -87,7 +87,7 @@ Applying writes through the existing PocketBase record API, so validation hooks,
 
 A configuration rollback is an earlier Git checkout followed by `plan` and `apply`. It does **not** roll back deployed services or restore historical `runtime_versions` records.
 
-Apply is sequential, not transactional across the catalog: if a request fails, earlier writes remain. Rerun `plan` to see what is left. A changed definition queues a new template build; it never modifies an existing version or a running release.
+Apply is sequential, not transactional across the catalog: if a request fails, earlier writes remain. Rerun `plan` to see what is left. A changed definition queues a new template build; it never modifies an existing version or a running release. Reads retry `502`, `503` and `504` for about a minute, because a proxy in front of the backend can briefly fail while it restarts; writes never retry. If a gateway error outlasts the retries, the backend is down or the proxy is misconfigured.
 
 `sync` applies in dependency order and waits for the resulting template builds:
 

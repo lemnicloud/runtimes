@@ -40,6 +40,10 @@ ROUTE_PATH = re.compile(r'^(/[A-Za-z0-9._~-]+)+$')
 RESERVED_ROUTE_PATHS = ('/.well-known/angelbase', '/.well-known/acme-challenge')
 MAX_DEFAULT_PORTS = 9
 MAX_DEFAULT_ROUTES = 20
+# A proxy in front of PocketBase answers 502/503/504 while the backend restarts.
+# Reads are safe to repeat, so sync can ride out a minute of gateway errors.
+TRANSIENT_STATUS = frozenset({502, 503, 504})
+RETRY_DELAYS = (5, 10, 20, 30, 30)
 
 
 def normalize_route_path(raw, exact):
@@ -209,15 +213,30 @@ class API:
                 chunks.append(f'--{boundary}--\r\n'.encode())
                 body = b''.join(chunks)
                 headers['Content-Type'] = 'multipart/form-data; boundary=' + boundary
-        try:
-            with urllib.request.urlopen(urllib.request.Request(self.url + path, data=body, headers=headers, method=method), timeout=60) as response:
-                result = response.read()
-                return result if raw else json.loads(result)
-        except urllib.error.HTTPError as error:
-            # Server messages may include submitted values. Show only known
-            # field names and diagnostic codes, never raw error bodies.
-            details = validation_details(error)
-            raise ConfigError(f'{method} {path}: HTTP {error.code}{details}; check authentication/schema/record validation') from None
+        # GET is safe to repeat, and a short gateway or backend restart must not
+        # end a sync that is waiting minutes for a template build.
+        attempts = 1 + len(RETRY_DELAYS) if method == 'GET' else 1
+        for attempt in range(attempts):
+            final = attempt + 1 == attempts
+            try:
+                with urllib.request.urlopen(urllib.request.Request(self.url + path, data=body, headers=headers, method=method), timeout=60) as response:
+                    result = response.read()
+                    return result if raw else json.loads(result)
+            except urllib.error.HTTPError as error:
+                if error.code in TRANSIENT_STATUS:
+                    error.close()
+                    if final:
+                        retried = f' after {attempts} attempts' if attempts > 1 else ''
+                        raise ConfigError(f'{method} {path}: HTTP {error.code}; no response from the backend{retried}; retry later') from None
+                else:
+                    # Server messages may include submitted values. Show only known
+                    # field names and diagnostic codes, never raw error bodies.
+                    details = validation_details(error)
+                    raise ConfigError(f'{method} {path}: HTTP {error.code}{details}; check authentication/schema/record validation') from None
+            except (urllib.error.URLError, TimeoutError):
+                if final:
+                    raise
+            time.sleep(RETRY_DELAYS[attempt])
 
     def records(self, collection, sort='name'):
         result, page = [], 1
