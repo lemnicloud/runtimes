@@ -134,6 +134,8 @@
   "setup_commands": [
     "setup/000.sh"
   ],
-  "text": {},
+  "text": {
+    "skill": "SKILL.md"
+  },
   "icon": "icon.png"
 }

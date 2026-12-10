@@ -1,0 +1,74 @@
+---
+name: use-runtime-odoo-20
+description: Odoo 20 Community.
+---
+
+# Odoo 20
+
+A business app suite with its own web and database manager. It runs as a public web service on PostgreSQL, keeps its data on the `.odoo` volume, and lets Odoo create its own database and administrator.
+
+## Before you start
+
+- **Defaults:** a name from the request (here `odoo`), the smallest tier from `runtime show odoo-20`, a 1024 MB `.odoo` volume, and an existing PostgreSQL service on a private network, or a new one named after the app (network `odoo`, service `odoo-db`) set up with the use-runtime-postgresql skill. `network services <network> --runtime postgresql` shows existing ones. The examples use `odoo` and `odoo-db`.
+- **Ask once, up front,** only for the custom addons repository. Use the repository the user names; it is mounted at `/srv` and loaded as an addons path. If they have none, ask for one; do not invent a URL. For a technical user, add the defaults you will use in the same message.
+- **No database name, Odoo administrator email, or Odoo administrator password.** Odoo's database manager collects those in the browser. Do not ask for them.
+- **The database manager password is generated.** Leave out `--manager-password` and abcli prints one once. Keep it for the next step and show it to the user.
+- **The websocket port and route are defaults.** A new service starts with additional port slot 1 on `8072` and `/websocket` routed to it. Do not add them; to omit them, pass `--no-additional-ports` at create.
+
+## Create and set up
+
+1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Set its administrator password and save the generated value; Odoo uses it to create its database. A dedicated role with `CREATEDB` works too, for a technical user.
+```json
+["action", "run", "odoo-db", "admin.password"]
+```
+2. Create the Odoo service on the same network and attach the `.odoo` volume.
+```json
+["service", "create", "odoo", "--runtime", "odoo-20", "--tier", "<tier>", "--network", "<network>", "--repo", "<addons repository>", "--start", "angelbase-odoo", "--port", "8069"]
+["volume", "create", "odoo-data", "--service", "odoo", "--size", "<MB>"]
+```
+3. Deploy without waiting. The service waits without a listener until both setup steps are saved; that is expected.
+```json
+["service", "deploy", "odoo", "--detach"]
+```
+4. Connect the database. Use the PostgreSQL service and its `postgres` administrator:
+```json
+["action", "run", "odoo", "database.configure", "--database", "odoo-db", "--database-user", "postgres", "--database-password", "<saved PostgreSQL password>"]
+```
+5. Set the database manager password. Leave out the flag to generate it; the run prints it once. Show it to the user and keep it for the next step.
+```json
+["action", "run", "odoo", "manager.password"]
+```
+6. Wait until `database.manager.open` is available, then follow the deploy to completion.
+```json
+["action", "list", "odoo"]
+["deployment", "show", "odoo", "--wait"]
+```
+7. `database.manager.open` is instructions only. Tell the user the address from `service show odoo` plus `/web/database/manager`, the saved manager password, and that they create the database and administrator in Odoo. Do not run the action or ask for the Odoo login. When they finish, Odoo redirects to `/odoo`.
+
+## Everyday tasks
+
+- **Server settings:** the request timeout is in seconds, default `120`; `0` disables it. The CPU and cron limits are fixed at `86400` seconds.
+```json
+["action", "run", "odoo", "server.configure", "--limit-time-real", "120"]
+```
+- **New database password or moved database:** run `database.configure` again; other fields keep their current values. Redeploy or restart to apply.
+```json
+["action", "run", "odoo", "database.configure", "--database-password", "<new password>"]
+```
+- **Lost database manager password:** run `manager.password` again, show the new one once, and redeploy or restart to apply.
+- **Custom addons:** deploy the repository after a push. The addons path is `/srv`, so modules at the repository root load directly.
+- **Websocket troubleshooting:** `service show odoo` lists additional ports and `route list odoo` lists routes. If slot 1 or `/websocket` was removed, restore them and deploy; this is for a technical user.
+```json
+["service", "update", "odoo", "--additional-port-1", "8072:websocket"]
+["route", "add", "odoo", "/websocket", "--to", "odoo", "--port-slot", "1"]
+["service", "deploy", "odoo"]
+```
+- **Database isolation:** use a PostgreSQL service dedicated to this Odoo instance. Odoo starts with `list_db = True` and no `db_name` or `dbfilter`, so the manager may see other databases on a shared service.
+
+## Troubleshooting
+
+- **Service stays starting and serves nothing:** the database connection or manager password isn't saved yet. `action list odoo` shows the next step.
+- **Database connection fails:** both services must share the network, the PostgreSQL version must be 12 or newer, and the user and password must match. The runtime checks the connection but not database privileges.
+- **Database manager refuses to create or restore:** the PostgreSQL account lacks the needed privilege. Use the `postgres` administrator, or a role with `CREATEDB`, for a technical user.
+- **`/websocket` returns 503 or 502:** the additional port or route is missing, or the deploy hasn't applied it. Check `service show` and `route list`, then redeploy.
+- **Manager password lost:** generate a new one with `manager.password` and restart; the old one stops working.
