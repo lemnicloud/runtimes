@@ -9,7 +9,7 @@ A business app suite with its own web and database manager. It runs as a public 
 
 ## Before you start
 
-- **Defaults:** a name from the request (here `odoo`), the smallest tier from `runtime show odoo-20`, a 1024 MB `.odoo` volume, and an existing PostgreSQL service on a private network, or a new one named after the app (network `odoo`, service `odoo-db`) set up with the use-runtime-postgresql skill. `network services <network> --runtime postgresql` shows existing ones. The examples use `odoo` and `odoo-db`.
+- **Defaults:** a name from the request (here `odoo`), the smallest tier from `runtime show odoo-20`, a 1024 MB `.odoo` volume, and an existing PostgreSQL service on a private network, or a new one named after the app (network `odoo`, service `odoo-db`) set up with the use-runtime-postgresql skill. Both PostgreSQL and Odoo need at least 1024 MB of memory; the runtime minimums enforce that in the tier choice. `network services <network> --runtime postgresql` shows existing ones. The examples use `odoo` and `odoo-db`.
 - **Ask once, up front,** only for the custom addons repository. Use the repository the user names; it is mounted at `/srv` and loaded as an addons path. If they have none, ask for one; do not invent a URL. For a technical user, add the defaults you will use in the same message.
 - **No database name, Odoo administrator email, or Odoo administrator password.** Odoo's database manager collects those in the browser. Do not ask for them.
 - **The database manager password is generated.** Leave out `--manager-password` and abcli prints one once. Keep it for the next step and show it to the user.
@@ -17,7 +17,7 @@ A business app suite with its own web and database manager. It runs as a public 
 
 ## Create and set up
 
-1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Set its administrator password and save the generated value; Odoo uses it to create its database. A dedicated role with `CREATEDB` works too, for a technical user.
+1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password and save the generated value; Odoo uses it to create its database. A dedicated role with `CREATEDB` works too, for a technical user.
 ```json
 ["action", "run", "odoo-db", "admin.password"]
 ```

@@ -20,7 +20,7 @@
     "example_source_filename": "",
     "freebsd_release": "",
     "min_cpu": 0,
-    "min_memory_mb": 0,
+    "min_memory_mb": 1024,
     "name": "postgresql",
     "packages": [
       "postgresql18-server-18.7",
