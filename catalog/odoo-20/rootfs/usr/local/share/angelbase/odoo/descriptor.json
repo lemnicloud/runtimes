@@ -1,0 +1,73 @@
+{
+  "protocol": 1,
+  "operations": {
+    "database.configure": {
+      "title": "Connect database",
+      "description": "Choose your PostgreSQL service and enter its credentials. Odoo's database manager will create the database and administrator.",
+      "post_install": true,
+      "read": true,
+      "fields": {
+        "database": {
+          "type": "service",
+          "runtime": "postgresql",
+          "label": "Database host",
+          "required": true
+        },
+        "database_user": {
+          "type": "text",
+          "label": "Database user",
+          "required": true,
+          "max_length": 63
+        },
+        "database_password": {
+          "type": "password",
+          "label": "Database password",
+          "required": true,
+          "max_length": 1024,
+          "description": "The password saved for the PostgreSQL account."
+        },
+        "manager_password": {
+          "type": "password_random",
+          "label": "Database manager password",
+          "required": true,
+          "min_length": 8,
+          "max_length": 1024,
+          "random_length": 20,
+          "password_charset": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}:,.?",
+          "description": "Save this password. Enter it in Odoo's database manager to create the database and administrator."
+        }
+      },
+      "field_order": [
+        "database",
+        "database_user",
+        "database_password",
+        "manager_password"
+      ],
+      "submit_label": "Connect database"
+    },
+    "database.manager.open": {
+      "type": "message",
+      "title": "Open Odoo database manager",
+      "description": "Enter the database manager password you saved, then create the database and first administrator in Odoo, or restore a backup.",
+      "post_install": true,
+      "link": {
+        "label": "Open database manager",
+        "path": "/web/database/manager"
+      }
+    },
+    "dashboard.open": {
+      "type": "message",
+      "title": "Open Odoo",
+      "description": "Open the Odoo dashboard.",
+      "link": {
+        "label": "Open Odoo",
+        "path": "/odoo"
+      }
+    }
+  },
+  "operation_order": [
+    "database.configure",
+    "database.manager.open",
+    "dashboard.open"
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "runtime": {
+    "application": false,
+    "base": false,
+    "base_packages": [
+      "FreeBSD-clang",
+      "FreeBSD-clang-dev",
+      "FreeBSD-clibs-dev",
+      "FreeBSD-runtime-dev",
+      "FreeBSD-toolchain",
+      "FreeBSD-audit-dev",
+      "FreeBSD-libexecinfo-dev",
+      "FreeBSD-utilities-dev",
+      "FreeBSD-openssl-dev",
+      "FreeBSD-zlib-dev",
+      "FreeBSD-bzip2-dev"
+    ],
+    "compiled_default": false,
+    "default_additional_ports": [
+      {
+        "port": 8072,
+        "label": "websocket",
+        "routes": [
+          {
+            "path": "/websocket"
+          }
+        ]
+      }
+    ],
+    "default_port": 8069,
+    "description": "Open-source business apps: CRM, sales, accounting, inventory and more.",
+    "display_name": "Odoo 20",
+    "enabled": true,
+    "entrypoint": "",
+    "env_reference": "",
+    "envs": {
+      "LD_LIBRARY_PATH": "/usr/local/lib",
+      "PATH": "/usr/local/odoo-20/venv/bin:/usr/local/bin:/usr/bin:/bin",
+      "PYTHONUNBUFFERED": "1",
+      "TZ": "UTC"
+    },
+    "example_build_script": "",
+    "example_build_script_prefill": false,
+    "example_entrypoint": "angelbase-odoo",
+    "example_entrypoint_editor": "",
+    "example_source_code": "",
+    "example_source_filename": "",
+    "freebsd_release": "",
+    "min_cpu": 0.5,
+    "min_memory_mb": 1024,
+    "name": "odoo-20",
+    "packages": [
+      "python312",
+      "uv",
+      "node24",
+      "npm-node24",
+      "pkgconf",
+      "libxml2",
+      "libxslt",
+      "openldap26-client",
+      "libffi",
+      "libmaxminddb",
+      "libev",
+      "c-ares",
+      "libuv",
+      "jpeg-turbo",
+      "png",
+      "freetype2",
+      "fontconfig",
+      "webfonts",
+      "libX11",
+      "libXext",
+      "libXrender",
+      "zstd",
+      "ca_root_nss"
+    ],
+    "parent": "base-15-1-r9",
+    "pools": [
+      "x"
+    ],
+    "ondemand": false,
+    "private": false,
+    "required_envs": null,
+    "required_mount_path": ".odoo",
+    "requirements": {
+      "private_network": true,
+      "services": [
+        {
+          "runtime": "postgresql"
+        }
+      ]
+    },
+    "service_user": "odoo",
+    "shell": "/usr/local/bin/angelbase-shell",
+    "smoke_tests": [
+      "test -s /usr/local/odoo-20/CORE_COMMIT && grep -Eq '^[0-9a-f]{40}$' /usr/local/odoo-20/CORE_COMMIT",
+      "test -x /usr/local/odoo-20/venv/bin/odoo && test -d /usr/local/odoo-20/venv/lib/python3.12/site-packages/odoo/addons && /usr/local/odoo-20/venv/bin/odoo --version",
+      "LD_LIBRARY_PATH=/usr/local/lib /usr/local/bin/wkhtmltopdf --version",
+      "/usr/local/odoo-20/venv/bin/python -c \"import psycopg2, lxml, PIL, cryptography, babel, docutils, gevent, greenlet, jinja2, sass, markupsafe, num2words, ofxparse, openpyxl, passlib, polib, psutil, OpenSSL, PyPDF2, serial, dateutil, magic, ldap, stdnum, usb, qrcode, reportlab, requests, rjsmin, vobject, werkzeug, xlrd, xlsxwriter, zeep, asn1crypto, chardet, geoip2, idna, cbor2, lxml_html_clean\"",
+      "/usr/local/bin/lua54 -e 'package.path=\"/usr/local/share/angelbase/lua/?.lua;\"..package.path; local r=require(\"angelbase.rpc\"); assert(r.validate({database={type=\"service\"}},{database=\"postgres.default.internal:5432\"})); assert(type(require(\"angelbase.process\").capture)==\"function\")'",
+      "node --version | grep -q \"^v24\\\\.\"",
+      "/usr/local/bin/rtlcss --version",
+      "/usr/local/bin/lessc --version"
+    ],
+    "sort_order": 0,
+    "target_binary_example": "",
+    "target_binary_example_editor": "",
+    "rpc": "/usr/local/libexec/angelbase-svc-rpc",
+    "version": "20.0"
+  },
+  "files": [
+    {
+      "mode": "0755",
+      "path": "/usr/local/bin/angelbase-odoo",
+      "source": "rootfs/usr/local/bin/angelbase-odoo"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelbase-svc-rpc",
+      "source": "rootfs/usr/local/libexec/angelbase-svc-rpc"
+    },
+    {
+      "mode": "0755",
+      "path": "/usr/local/libexec/angelbase-odoo-rpc.py",
+      "source": "rootfs/usr/local/libexec/angelbase-odoo-rpc.py"
+    },
+    {
+      "mode": "0644",
+      "path": "/usr/local/share/angelbase/odoo/descriptor.json",
+      "source": "rootfs/usr/local/share/angelbase/odoo/descriptor.json"
+    }
+  ],
+  "setup_commands": [
+    "setup/000.sh"
+  ],
+  "text": {},
+  "icon": "icon.png"
+}

@@ -1,0 +1,389 @@
+#!/usr/local/odoo-20/venv/bin/python
+"""Odoo connection configuration and startup preparation.
+
+Runs as UID 1000. The runtime owns only the PostgreSQL connection and the
+database-manager password; Odoo's database manager creates the database and
+administrator. Passwords are never returned and never enter argv.
+"""
+import fcntl
+import json
+import os
+import re
+import stat
+import sys
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path('/srv/.odoo')
+STATE = ROOT / '.angelbase-odoo.json'
+CONF = ROOT / 'odoo.conf'
+LOCK = ROOT / '.angelbase-odoo.lock'
+DEFAULT_PORT = 8069
+MAX_REQUEST = 262144
+ENDPOINT = re.compile(r'^(?:\[([^\]]+)\]|([A-Za-z0-9._-]+)):([1-9][0-9]{0,4})$')
+HASH_LINE = re.compile(r'^\s*admin_passwd\s*=\s*(\S.*?)\s*$', re.MULTILINE)
+
+
+class Failure(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _fail(code, message):
+    raise Failure(code, message)
+
+
+def _ensure_root():
+    try:
+        st = ROOT.lstat()
+    except OSError:
+        _fail('storage_unavailable', 'Attach a writable volume at .odoo.')
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or not os.access(ROOT, os.W_OK | os.X_OK):
+        _fail('storage_unavailable', 'Attach a writable volume at .odoo.')
+
+
+def _read_text(path, limit):
+    try:
+        st = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        _fail('storage_unavailable', 'The Odoo configuration cannot be read.')
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+        _fail('storage_invalid', 'The Odoo configuration is not a regular file.')
+    if limit and st.st_size > limit:
+        _fail('storage_invalid', 'The Odoo configuration is too large.')
+    try:
+        return path.read_text(encoding='utf-8')
+    except (OSError, UnicodeError):
+        _fail('storage_invalid', 'The Odoo configuration cannot be read.')
+
+
+def _read_state():
+    body = _read_text(STATE, 16384)
+    if body is None:
+        return None
+    if stat.S_IMODE(STATE.lstat().st_mode) & 0o077:
+        _fail('storage_invalid', 'The Odoo configuration permissions are too broad.')
+    try:
+        value = json.loads(body)
+    except ValueError:
+        _fail('storage_invalid', 'The Odoo configuration is invalid.')
+    if not isinstance(value, dict) or value.get('format') != 1:
+        _fail('storage_invalid', 'The Odoo configuration is invalid.')
+    return value
+
+
+def _read_conf():
+    return _read_text(CONF, 65536)
+
+
+def _admin_hash():
+    try:
+        conf = _read_conf()
+    except Failure:
+        conf = None
+    if conf:
+        match = HASH_LINE.search(conf)
+        if match and match.group(1):
+            return match.group(1)
+    try:
+        state = _read_state()
+    except Failure:
+        state = None
+    if state and isinstance(state.get('manager_password_hash'), str) and state['manager_password_hash']:
+        return state['manager_password_hash']
+    return ''
+
+
+def _port():
+    value = os.environ.get('PORT', str(DEFAULT_PORT))
+    if not re.fullmatch(r'[0-9]{1,5}', value or ''):
+        _fail('configuration_invalid', 'PORT must be a number.')
+    port = int(value)
+    if port < 1024 or port > 65535:
+        _fail('configuration_invalid', 'PORT must be between 1024 and 65535.')
+    return port
+
+
+def _endpoint(value):
+    if not isinstance(value, str) or not value or len(value) > 512 or any(ord(c) < 0x20 for c in value):
+        _fail('validation_failed', 'Choose a PostgreSQL service or a valid host:port endpoint.')
+    match = ENDPOINT.fullmatch(value)
+    if not match:
+        _fail('validation_failed', 'Choose a PostgreSQL service or a valid host:port endpoint.')
+    host = match.group(1) or match.group(2)
+    port = int(match.group(3))
+    if port > 65535:
+        _fail('validation_failed', 'The database port must be between 1 and 65535.')
+    if match.group(1):
+        import ipaddress
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            _fail('validation_failed', 'The IPv6 database address is invalid.')
+    return host, port
+
+
+def _text(value, label, maximum, minimum=1):
+    if not isinstance(value, str) or len(value) < minimum or len(value) > maximum:
+        _fail('validation_failed', f'Check the {label}.')
+    if value != value.strip() or any(ord(c) < 0x20 or ord(c) == 0x7f for c in value):
+        _fail('validation_failed', f'Check the {label}.')
+    return value
+
+
+def _password(value, label, minimum=1):
+    if not isinstance(value, str) or len(value) < minimum or len(value) > 1024:
+        _fail('validation_failed', f'Check the {label}.')
+    if value != value.strip() or any(ord(c) < 0x20 or ord(c) == 0x7f for c in value):
+        _fail('validation_failed', f'The {label} must be a single line without surrounding spaces.')
+    return value
+
+
+def _connect(host, port, user, password):
+    try:
+        import psycopg2
+    except Exception:
+        _fail('runtime_invalid', 'The PostgreSQL client library is not available.')
+    for database in ('postgres', 'template1'):
+        try:
+            conn = psycopg2.connect(
+                host=host, port=port, user=user, password=password,
+                dbname=database, connect_timeout=3, application_name='angelbase-odoo-setup',
+            )
+        except Exception:
+            continue
+        try:
+            with conn.cursor() as cur:
+                cur.execute('SHOW server_version_num')
+                version = int(cur.fetchone()[0])
+            if version < 120000:
+                _fail('unsupported_database', 'Odoo requires PostgreSQL 12 or newer.')
+            return
+        finally:
+            conn.close()
+    _fail('connection_failed', 'Could not connect to PostgreSQL. Check the service, username and password.')
+
+
+def _hash_password(password):
+    try:
+        from passlib.context import CryptContext
+    except Exception:
+        _fail('runtime_invalid', 'The password hashing library is not available.')
+    context = CryptContext(schemes=['pbkdf2_sha512'], pbkdf2_sha512__rounds=600000)
+    return context.hash(password)
+
+
+def _atomic_write(path, body, mode=0o600):
+    parent = path.parent
+    try:
+        fd, temporary = tempfile.mkstemp(prefix='.angelbase.', dir=parent)
+    except OSError:
+        _fail('storage_unavailable', 'The Odoo configuration cannot be written.')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(body)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    except OSError:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        _fail('storage_unavailable', 'The Odoo configuration cannot be written.')
+
+
+@contextmanager
+def _locked():
+    try:
+        fd = os.open(LOCK, os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        _fail('storage_unavailable', 'The Odoo configuration lock cannot be created.')
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            _fail('busy', 'Another Odoo setup operation is active. Retry when it completes.')
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
+def _cpu():
+    raw = os.environ.get('ANGEL_CPU', '').strip()
+    try:
+        value = float(raw)
+    except ValueError:
+        value = float(os.cpu_count() or 1)
+    if not value > 0:
+        value = float(os.cpu_count() or 1)
+    return value
+
+
+def _workers():
+    # Every reserved CPU gets two prefork HTTP workers. The platform reports
+    # fractional reservations (for example 0.5 or 1.5) through ANGEL_CPU.
+    return max(1, int(_cpu() * 2))
+
+
+def _gevent_port():
+    # Slot 1 is the runtime's websocket listener. Without it, no gevent worker.
+    raw = os.environ.get('ADDITIONAL_PORT_1', '').strip()
+    if raw.isdigit():
+        port = int(raw)
+        if 1 <= port <= 65535:
+            return port
+    return 0
+
+
+def _conf_text(state, manager_hash):
+    host, port = _endpoint(state.get('database'))
+    user = _text(state.get('database_user'), 'database user', 63)
+    password = _password(state.get('database_password'), 'database password')
+    service_port = _port()
+    workers = _workers()
+    gevent_port = _gevent_port()
+    lines = [
+        '[options]',
+        'addons_path = /srv,/usr/local/odoo-20/src/odoo/addons,/usr/local/odoo-20/venv/lib/python3.12/site-packages/odoo/addons',
+        'data_dir = /srv/.odoo',
+        f'db_host = {host}',
+        f'db_port = {port}',
+        f'db_user = {user}',
+        f'db_password = {password}',
+        f'admin_passwd = {manager_hash}',
+        'http_interface = 0.0.0.0',
+        f'http_port = {service_port}',
+        'proxy_mode = True',
+        f'workers = {workers}',
+        'max_cron_threads = 1',
+        f'gevent_workers = {1 if gevent_port else 0}',
+    ]
+    if gevent_port:
+        lines.append(f'gevent_port = {gevent_port}')
+    lines.extend([
+        'db_maxconn = 8',
+        'list_db = True',
+        '',
+    ])
+    return '\n'.join(lines)
+
+
+def status():
+    try:
+        _ensure_root()
+        state = _read_state()
+        manager_set = bool(_admin_hash())
+    except Failure:
+        return {'configured': False, 'admin_passwd_set': False}
+    return {
+        'configured': bool(state and state.get('database') and state.get('database_user') and state.get('database_password')),
+        'admin_passwd_set': manager_set,
+    }
+
+
+def read():
+    try:
+        _ensure_root()
+        state = _read_state() or {}
+        manager_set = bool(_admin_hash())
+    except Failure:
+        state = {}
+        manager_set = False
+    values = {}
+    for key in ('database', 'database_user'):
+        value = state.get(key)
+        if isinstance(value, str) and value:
+            values[key] = value
+    fields = {}
+    if isinstance(state.get('database_password'), str) and state['database_password']:
+        fields['database_password'] = {'is_set': True}
+    if manager_set:
+        fields['manager_password'] = {'is_set': True}
+    return {'protocol': 1, 'values': values, 'fields': fields}
+
+
+def configure(request):
+    values = request.get('values') if isinstance(request, dict) else None
+    if not isinstance(values, dict):
+        _fail('validation_failed', 'Check the database connection fields.')
+    endpoint = _text(values.get('database'), 'database host', 512)
+    host, port = _endpoint(endpoint)
+    user = _text(values.get('database_user'), 'database user', 63)
+    password = _password(values.get('database_password'), 'database password')
+    manager_password = _password(values.get('manager_password'), 'database manager password', 8)
+    _connect(host, port, user, password)
+    manager_hash = _hash_password(manager_password)
+    state = {
+        'format': 1,
+        'database': endpoint,
+        'database_user': user,
+        'database_password': password,
+        'manager_password_hash': manager_hash,
+    }
+    with _locked():
+        _ensure_root()
+        _atomic_write(STATE, json.dumps(state, separators=(',', ':')) + '\n')
+        _atomic_write(CONF, _conf_text(state, manager_hash) + '\n')
+    return {'ok': True, 'message': 'Database connection saved.'}
+
+
+def prepare():
+    with _locked():
+        _ensure_root()
+        state = _read_state()
+        if not state:
+            _fail('setup_required', 'Open Connect database in Actions first.')
+        manager_hash = _admin_hash()
+        if not manager_hash:
+            _fail('manager_password_required', 'Open Connect database in Actions to set the database manager password.')
+        _atomic_write(CONF, _conf_text(state, manager_hash) + '\n')
+    return {'ok': True}
+
+
+def main():
+    if os.geteuid() != 1000:
+        return 1
+    method = sys.argv[1] if len(sys.argv) > 1 else ''
+    try:
+        body = sys.stdin.buffer.read(MAX_REQUEST + 1)
+        if len(body) > MAX_REQUEST:
+            _fail('invalid_request', 'The request is too large.')
+        request = json.loads(body.decode('utf-8')) if body.strip() else {}
+        if not isinstance(request, dict):
+            _fail('invalid_request', 'The request is invalid.')
+        if method == 'status':
+            result = status()
+        elif method == 'read':
+            result = read()
+        elif method == 'configure':
+            result = configure(request)
+        elif method == 'prepare':
+            result = prepare()
+        else:
+            _fail('invalid_method', 'The Odoo operation is not supported.')
+    except Failure as error:
+        result = {'ok': False, 'code': error.code, 'message': error.message}
+        if method == 'prepare':
+            print(json.dumps(result, separators=(',', ':')))
+            return 1
+    except Exception:
+        result = {'ok': False, 'code': 'operation_failed', 'message': 'The Odoo operation could not complete. Check application state before retrying.'}
+        if method == 'prepare':
+            print(json.dumps(result, separators=(',', ':')))
+            return 1
+    print(json.dumps(result, separators=(',', ':')))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

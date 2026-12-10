@@ -1,0 +1,53 @@
+#!/bin/sh
+set -eu
+umask 077
+
+ROOT=/srv/.odoo
+STATE=$ROOT/.angelbase-odoo.json
+CONF=$ROOT/odoo.conf
+WORK=/tmp/odoo
+PYTHON=/usr/local/odoo-20/venv/bin/python
+ODOO=/usr/local/odoo-20/venv/bin/odoo
+HELPER=/usr/local/libexec/angelbase-odoo-rpc.py
+PROG=angelbase-odoo
+
+die() {
+    echo "$PROG: $*" >&2
+    exit 1
+}
+
+[ -d "$ROOT" ] && [ ! -L "$ROOT" ] || die "attach a volume at .odoo"
+[ -w "$ROOT" ] || die "the .odoo volume is not writable"
+root_dev=$(stat -f %d "$ROOT") || die "cannot inspect the .odoo volume"
+parent_dev=$(stat -f %d /srv) || die "cannot inspect /srv"
+[ "$root_dev" != "$parent_dev" ] || die "attach a separate volume at .odoo"
+[ -x "$PYTHON" ] || die "the Odoo Python venv is missing"
+[ -f "$ODOO" ] || die "the installed Odoo entrypoint is missing"
+[ -x "$HELPER" ] || die "the Odoo setup helper is missing"
+
+port=${PORT:-8069}
+case $port in
+'' | *[!0-9]*) die "PORT must be a number" ;;
+esac
+[ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "PORT must be between 1024 and 65535"
+
+rm -rf "$WORK"
+mkdir -p "$WORK"
+chmod 0700 "$WORK"
+
+waiting=0
+while :; do
+    if [ -r "$STATE" ] && "$PYTHON" "$HELPER" prepare >/dev/null 2>&1; then
+        break
+    fi
+    if [ "$waiting" -eq 0 ]; then
+        printf '%s\n' 'Waiting for Odoo setup. Open Actions to configure the database connection.' >&2
+        waiting=1
+    fi
+    sleep 2
+done
+
+printf '%s\n' "$PROG: starting Odoo on port $port" >&2
+exec env TZ=UTC LD_LIBRARY_PATH=/usr/local/lib \
+    PATH=/usr/local/odoo-20/venv/bin:/usr/local/bin:/usr/bin:/bin \
+    "$ODOO" server -c "$CONF"
