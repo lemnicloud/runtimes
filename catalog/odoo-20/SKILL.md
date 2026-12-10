@@ -17,7 +17,12 @@ A business app suite with its own web and database manager. It runs as a public 
 
 ## Create and set up
 
-1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password and save the generated value; Odoo uses it to create its database. A dedicated role with `CREATEDB` works too, for a technical user.
+1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password and save the generated value; Odoo uses it to create its database. The `postgres` administrator works, or create a dedicated account with `user.create` (`--create-database=false`) and grant `CREATEDB` with `service exec`; Odoo's database manager needs it:
+```json
+["--namespace", "<slug>", "action", "run", "odoo-db", "user.create", "--table", "users", "--username", "odoo", "--create-database=false"]
+["--namespace", "<slug>", "service", "exec", "odoo-db", "--", "psql -U postgres -c 'ALTER ROLE odoo CREATEDB;'"]
+```
+Use that account's generated password in **Connect database**.
 ```json
 ["--namespace", "<slug>", "action", "run", "odoo-db", "admin.password"]
 ```
@@ -30,7 +35,7 @@ A business app suite with its own web and database manager. It runs as a public 
 ```json
 ["--namespace", "<slug>", "service", "deploy", "odoo", "--detach"]
 ```
-4. Connect the database. Use the PostgreSQL service and its `postgres` administrator:
+4. Connect the database. Use the `postgres` administrator, or the dedicated account from step 1 (its name and password):
 ```json
 ["--namespace", "<slug>", "action", "run", "odoo", "database.configure", "--database", "odoo-db", "--database-user", "postgres", "--database-password", "<saved PostgreSQL password>"]
 ```
