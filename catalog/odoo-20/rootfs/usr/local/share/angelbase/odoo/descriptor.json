@@ -25,7 +25,21 @@
           "required": true,
           "max_length": 1024,
           "description": "The password saved for the PostgreSQL account."
-        },
+        }
+      },
+      "field_order": [
+        "database",
+        "database_user",
+        "database_password"
+      ],
+      "submit_label": "Connect database"
+    },
+    "manager.password": {
+      "title": "Set database manager password",
+      "description": "Choose the password for Odoo's database manager. Save it; you need it to create the database and administrator.",
+      "post_install": true,
+      "read": true,
+      "fields": {
         "manager_password": {
           "type": "password_random",
           "label": "Database manager password",
@@ -38,12 +52,9 @@
         }
       },
       "field_order": [
-        "database",
-        "database_user",
-        "database_password",
         "manager_password"
       ],
-      "submit_label": "Connect database"
+      "submit_label": "Set manager password"
     },
     "server.configure": {
       "title": "Server settings",
@@ -56,8 +67,7 @@
           "required": true,
           "default": 120,
           "minimum": 0,
-          "maximum": 86400,
-          "description": "Set 0 to disable the limit. CPU time is capped at 86400 seconds; cron jobs are allowed 86400 seconds."
+          "maximum": 86400
         }
       },
       "field_order": [
@@ -74,21 +84,12 @@
         "label": "Open database manager",
         "path": "/web/database/manager"
       }
-    },
-    "dashboard.open": {
-      "type": "message",
-      "title": "Open Odoo",
-      "description": "Open the Odoo dashboard.",
-      "link": {
-        "label": "Open Odoo",
-        "path": "/odoo"
-      }
     }
   },
   "operation_order": [
     "database.configure",
+    "manager.password",
     "database.manager.open",
-    "dashboard.open",
     "server.configure"
   ]
 }

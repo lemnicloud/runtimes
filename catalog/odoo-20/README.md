@@ -18,10 +18,10 @@ first administrator.
    - Database host: the PostgreSQL service (or a custom private endpoint)
    - Database user
    - Database password
-   - Database manager password: generated or entered; save it
-4. Open **Open Odoo database manager**, enter the saved manager password, and
+4. Complete **Set database manager password**, and save it.
+5. Open **Open Odoo database manager**, enter the saved manager password, and
    create the database and administrator in Odoo, or restore a backup.
-5. Odoo redirects to `/odoo` after database creation.
+6. Odoo redirects to `/odoo` after database creation.
 
 The runtime only stores the PostgreSQL connection and the Odoo database-manager
 password. It does not ask for a database name or Odoo administrator credentials.

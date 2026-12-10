@@ -41,7 +41,7 @@ while :; do
         break
     fi
     if [ "$waiting" -eq 0 ]; then
-        printf '%s\n' 'Waiting for Odoo setup. Open Actions to configure the database connection.' >&2
+        printf '%s\n' 'Waiting for Odoo setup. Open Actions to connect the database and set the manager password.' >&2
         waiting=1
     fi
     sleep 2

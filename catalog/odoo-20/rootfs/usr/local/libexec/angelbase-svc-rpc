@@ -25,14 +25,25 @@ end
 local function inspect()
     local s=call('status')
     local configured=s.configured==true
+    local manager=s.admin_passwd_set==true
     local port=os.getenv('PORT') or '8069'
-    local ready=configured and process.run({'/usr/bin/fetch','-q','-o','/dev/null','-T','2','http://127.0.0.1:'..port..'/web/database/manager'},'')
-    local reason=ready and '' or (configured and 'Waiting for Odoo to start.' or 'Complete Connect database first.')
+    local ready=configured and manager and process.run({'/usr/bin/fetch','-q','-o','/dev/null','-T','2','http://127.0.0.1:'..port..'/web/database/manager'},'')
+    local reason
+    if not configured then
+        reason='Complete Connect database first.'
+    elseif not manager then
+        reason='Set the database manager password.'
+    elseif not ready then
+        reason='Waiting for Odoo to start.'
+    else
+        reason=''
+    end
+    local blocked=not configured and 'Complete Connect database first.' or ''
     return {protocol=1,status='ready',operations={
         ['database.configure']={available=true},
-        ['server.configure']={available=true},
-        ['database.manager.open']={available=ready,reason=reason},
-        ['dashboard.open']={available=ready,reason=reason}
+        ['manager.password']={available=configured,reason=blocked},
+        ['server.configure']={available=configured,reason=blocked},
+        ['database.manager.open']={available=ready,reason=reason}
     }}
 end
 
@@ -43,6 +54,7 @@ rpc.main({
         -- The helper answers with JSON objects, even for empty values/fields;
         -- rereading them through dkjson keeps that shape for the runner.
         ['database.configure']=function() return call('read') end,
+        ['manager.password']=function() return call('read_manager') end,
         ['server.configure']=function() return call('read_server') end
     },
     invoke={
@@ -53,6 +65,14 @@ rpc.main({
                 return rpc.failure(result.code or 'operation_failed',result.message or 'The database connection could not be saved.')
             end
             return rpc.success(result.message or 'Database connection saved.')
+        end,
+        ['manager.password']=function(values)
+            rpc.progress('Saving database manager password')
+            local result=call('configure_manager',{values=values})
+            if not result.ok then
+                return rpc.failure(result.code or 'operation_failed',result.message or 'The database manager password could not be saved.')
+            end
+            return rpc.success(result.message or 'Database manager password saved.')
         end,
         ['server.configure']=function(values)
             rpc.progress('Saving server settings')

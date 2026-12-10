@@ -322,10 +322,8 @@ def read():
     try:
         _ensure_root()
         state = _read_state() or {}
-        manager_set = bool(_admin_hash())
     except Failure:
         state = {}
-        manager_set = False
     values = {}
     for key in ('database', 'database_user'):
         value = state.get(key)
@@ -334,9 +332,16 @@ def read():
     fields = {}
     if isinstance(state.get('database_password'), str) and state['database_password']:
         fields['database_password'] = {'is_set': True}
-    if manager_set:
-        fields['manager_password'] = {'is_set': True}
     return {'protocol': 1, 'values': values, 'fields': fields}
+
+
+def read_manager():
+    try:
+        state = _read_state() or {}
+        is_set = bool(state.get('manager_password_hash'))
+    except Failure:
+        is_set = False
+    return {'protocol': 1, 'values': {}, 'fields': {'manager_password': {'is_set': is_set}}}
 
 
 def configure(request):
@@ -347,24 +352,42 @@ def configure(request):
     host, port = _endpoint(endpoint)
     user = _text(values.get('database_user'), 'database user', 63)
     password = _password(values.get('database_password'), 'database password')
-    manager_password = _password(values.get('manager_password'), 'database manager password', 8)
     _connect(host, port, user, password)
-    manager_hash = _hash_password(manager_password)
     with _locked():
         _ensure_root()
         previous = _read_state() or {}
+        manager_hash = previous.get('manager_password_hash')
         state = {
             'format': 1,
             'database': endpoint,
             'database_user': user,
             'database_password': password,
-            'manager_password_hash': manager_hash,
         }
+        if isinstance(manager_hash, str) and manager_hash:
+            state['manager_password_hash'] = manager_hash
         if 'limit_time_real' in previous:
             state['limit_time_real'] = previous['limit_time_real']
         _atomic_write(STATE, json.dumps(state, separators=(',', ':')) + '\n')
-        _atomic_write(CONF, _conf_text(state, manager_hash) + '\n')
+        if isinstance(manager_hash, str) and manager_hash:
+            _atomic_write(CONF, _conf_text(state, manager_hash) + '\n')
     return {'ok': True, 'message': 'Database connection saved.'}
+
+
+def configure_manager(request):
+    values = request.get('values') if isinstance(request, dict) else None
+    if not isinstance(values, dict):
+        _fail('validation_failed', 'Check the database manager password.')
+    password = _password(values.get('manager_password'), 'database manager password', 8)
+    manager_hash = _hash_password(password)
+    with _locked():
+        _ensure_root()
+        state = _read_state()
+        if not state or not state.get('database') or not state.get('database_user') or not state.get('database_password'):
+            _fail('setup_required', 'Connect the database in Actions first.')
+        state['manager_password_hash'] = manager_hash
+        _atomic_write(STATE, json.dumps(state, separators=(',', ':')) + '\n')
+        _atomic_write(CONF, _conf_text(state, manager_hash) + '\n')
+    return {'ok': True, 'message': 'Database manager password saved.'}
 
 
 def read_server():
@@ -436,8 +459,12 @@ def main():
             result = read()
         elif method == 'read_server':
             result = read_server()
+        elif method == 'read_manager':
+            result = read_manager()
         elif method == 'configure':
             result = configure(request)
+        elif method == 'configure_manager':
+            result = configure_manager(request)
         elif method == 'configure_server':
             result = configure_server(request)
         elif method == 'prepare':
