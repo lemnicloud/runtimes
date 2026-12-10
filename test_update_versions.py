@@ -37,6 +37,22 @@ class RuntimeUpdatesTest(unittest.TestCase):
             if version := record.get('version'):
                 self.assertRegex(version, rf'^{updater.DOTTED_VERSION}$', record['name'])
 
+    def test_versioned_companion_tracks_primary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            catalog = Path(directory) / 'catalog'
+            shutil.copytree(updater.CATALOG, catalog)
+            manifests = {p.parent.name: runtime.read_json(p) for p in catalog.glob('*/runtime.json')}
+            versions = {name: '99.8.7_1,2' for name, _, _ in updater.package_requests(manifests)}
+            go = manifests['go']['runtime']['version']
+            with (patch.object(updater, 'github_pin', return_value=None),
+                  patch.object(updater, 'go_pin', return_value=(go, 'a' * 64)),
+                  patch.object(updater, 'wordpress_pin', return_value=None)):
+                updater.update(catalog, versions)
+            postgres = runtime.read_json(catalog / 'postgresql/runtime.json')['runtime']
+            self.assertEqual(postgres['packages'],
+                             ['postgresql18-server-99.8.7_1,2', 'postgresql18-contrib-99.8.7_1,2'])
+            self.assertEqual(postgres['version'], '99.8.7')
+
     def test_package_pins_keep_base_and_companions_floating(self):
         with tempfile.TemporaryDirectory() as directory:
             catalog = Path(directory) / 'catalog'

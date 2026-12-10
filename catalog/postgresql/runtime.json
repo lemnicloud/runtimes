@@ -23,7 +23,8 @@
     "min_memory_mb": 0,
     "name": "postgresql",
     "packages": [
-      "postgresql18-server-18.7"
+      "postgresql18-server-18.7",
+      "postgresql18-contrib-18.7"
     ],
     "parent": "base-15-1-r9",
     "pools": [

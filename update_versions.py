@@ -26,6 +26,11 @@ PORTS = {
     'postgresql': 'postgresql18-server',
     'python-3': 'python314',
 }
+# Versioned companion packages ship from the same port as the primary and must
+# advance with it. Unversioned companions already follow the repo on their own.
+COMPANIONS = {
+    'postgresql': ('postgresql18-contrib',),
+}
 CATALOG = Path(__file__).resolve().parent / 'catalog'
 DOTTED_VERSION = r'[0-9]+(?:\.[0-9]+){1,2}'
 PKG_VERSION = rf'({DOTTED_VERSION})(?:_[0-9]+)?(?:,[0-9]+)?'
@@ -147,7 +152,10 @@ def update(catalog, versions, binaries_only=False):
         if set(versions) != set(PORTS):
             raise ConfigError('FreeBSD package results do not match the catalog')
         for name, package, _ in package_requests(manifests):
-            set_package(manifests[name]['runtime'], package, versions[name])
+            record = manifests[name]['runtime']
+            set_package(record, package, versions[name])
+            for companion in COMPANIONS.get(name, ()):
+                set_package(record, companion, versions[name])
 
     for name, manifest in manifests.items():
         if dump(manifest) != before[name]:
