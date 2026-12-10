@@ -23,7 +23,7 @@
     "min_memory_mb": 512,
     "name": "node-24",
     "packages": [
-      "node24-24.22.3",
+      "node24-24.23.0",
       "npm-node24",
       "yarn-node24"
     ],
@@ -45,7 +45,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
-    "version": "24.22.3"
+    "version": "24.23.0"
   },
   "files": null,
   "setup_commands": null,
