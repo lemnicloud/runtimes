@@ -16,7 +16,7 @@ The catalog contains one base and the runtimes built on it. A base is not select
 |---|---|---|---|---|
 | `base-15-1-r9` | — | base | — | — |
 | `bun` | Bun | runtime | 1.4.5 | `base-15-1-r9` |
-| `go` | Go | runtime | 1.27.4 | `base-15-1-r9` |
+| `go` | Go | runtime | 1.27.5 | `base-15-1-r9` |
 | `mariadb` | MariaDB | application | 11.8.10 | `base-15-1-r9` |
 | `node-24` | Node.js 24 | runtime | 24.22.3 | `base-15-1-r9` |
 | `none` | None | runtime | — | `base-15-1-r9` |
@@ -27,7 +27,7 @@ The catalog contains one base and the runtimes built on it. A base is not select
 | `postgresql` | PostgreSQL | application | 18.7 | `base-15-1-r9` |
 | `python-3` | Python 3 | runtime | 3.14.10 | `base-15-1-r9` |
 | `vaultwarden` | Vaultwarden | application | 1.37.5 | `base-15-1-r9` |
-| `wordpress` | WordPress | application | 7.1.5 | `base-15-1-r9` |
+| `wordpress` | WordPress | application | 7.2 | `base-15-1-r9` |
 | `workerd` | workerd | runtime | 1.20261202.1 | `base-15-1-r9` |
 
 `none` is a minimal jail with no language runtime, for services that ship a statically linked binary. The `*-freebsd-build` repositories in the same workspace produce the FreeBSD binaries used by several catalog entries.
