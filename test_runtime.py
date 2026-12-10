@@ -14,6 +14,7 @@ def record(name='base', **extra):
     row.update(id='runtimeid', name=name, base=True, ondemand=False, enabled=True, pools=['poolid'],
                parent='', files=[], setup_commands=[], envs={}, smoke_tests=[],
                base_packages=['FreeBSD-set-minimal-jail'], packages=[], icon='',
+               default_additional_ports=None,
                example_source_code='print("hello")\r\n', example_build_script='echo ok\n')
     row.update(extra)
     return row
@@ -61,6 +62,33 @@ class RuntimeTest(unittest.TestCase):
         tree = self.export(record(ondemand=True))
         with self.assertRaisesRegex(runtime.ConfigError, 'base runtimes cannot enable ondemand'):
             runtime.load_record(tree)
+
+    def test_default_additional_ports_roundtrip(self):
+        row = record(default_port=8069, default_additional_ports=[
+            {'port': 8072, 'label': 'websocket', 'routes': [
+                {'path': 'websocket'},
+                {'path': '/ws', 'exact': True, 'strip_path': True},
+            ]},
+        ])
+        loaded, _ = runtime.load_record(self.export(row))
+        self.assertEqual(loaded['default_additional_ports'], row['default_additional_ports'])
+
+    def test_default_additional_ports_are_validated(self):
+        cases = (
+            [{'port': 8069}],
+            [{'port': 8072}, {'port': 8072}],
+            [{'port': 8072, 'routes': [{'path': '/.well-known/angelbase'}]}],
+            [{'port': 0}],
+            [{'port': 8072, 'slot': 1}],
+            [{'port': 8072, 'routes': [{'path': '/api', 'exact': 'yes'}]}],
+        )
+        for ports in cases:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                runtime.write_record(root, record(name='base', default_port=8069, default_additional_ports=ports),
+                                     {'runtimeid': 'base'}, {'poolid': 'pool'}, None)
+                with self.assertRaises(runtime.ConfigError, msg=repr(ports)):
+                    runtime.load_record(root / 'base')
 
     def test_exact_roundtrip(self):
         row = record(files=[{'path': '/z', 'contents': 'z\r\n', 'mode': '0600', 'owner': 1000},

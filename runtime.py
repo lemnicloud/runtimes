@@ -27,7 +27,7 @@ FIELDS = set('''name base_packages packages envs smoke_tests pools audit_policy 
  default_port private required_envs min_cpu min_memory_mb shell required_mount_path requirements
  example_source_filename example_source_code example_build_script example_entrypoint_editor
  env_reference base parent freebsd_release service_user example_build_script_prefill'''.split())
-OPTIONAL = {'ondemand', 'client_ip_header', 'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version', 'skill'}
+OPTIONAL = {'ondemand', 'client_ip_header', 'rpc', 'audit_policy', 'compiled_default', 'target_binary_example', 'target_binary_example_editor', 'version', 'skill', 'default_additional_ports'}
 FIELDS |= OPTIONAL
 MANAGED = FIELDS | {'files', 'setup_commands', 'icon'}
 SYSTEM = {'id', 'created', 'updated', 'definition_hash'}
@@ -36,6 +36,63 @@ NAME = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
 VERSION = r'[A-Za-z0-9][A-Za-z0-9._+,-]{0,127}'
 SHA256 = r'[0-9a-f]{64}'
 SETUP_PIN = re.compile(rf"\A# angelbase runtime pin\nexport VERSION='({VERSION})'\n(?:export VERSION_SHA256='({SHA256})'\n)?")
+ROUTE_PATH = re.compile(r'^(/[A-Za-z0-9._~-]+)+$')
+RESERVED_ROUTE_PATHS = ('/.well-known/angelbase', '/.well-known/acme-challenge')
+MAX_DEFAULT_PORTS = 9
+MAX_DEFAULT_ROUTES = 20
+
+
+def normalize_route_path(raw, exact):
+    if not isinstance(raw, str):
+        raise ConfigError('a default route path must be a string')
+    path = '/' + raw.strip().strip('/')
+    if path == '/' or len(path) > 128 or not ROUTE_PATH.fullmatch(path):
+        raise ConfigError(f'invalid default route path: {raw!r}')
+    if any(part in ('.', '..') for part in path[1:].split('/')):
+        raise ConfigError(f'invalid default route path: {raw!r}')
+    lower = path.lower()
+    for reserved in RESERVED_ROUTE_PATHS:
+        if lower == reserved or lower.startswith(reserved + '/') or (not exact and reserved.startswith(lower + '/')):
+            raise ConfigError(f'{reserved} is reserved for the platform')
+    return path
+
+
+def validate_default_ports(ports, primary):
+    if not isinstance(ports, list) or len(ports) > MAX_DEFAULT_PORTS:
+        raise ConfigError(f'default_additional_ports must be a list of at most {MAX_DEFAULT_PORTS} listeners')
+    used = {primary} if isinstance(primary, int) and not isinstance(primary, bool) and primary > 0 else set()
+    routes = 0
+    seen = set()
+    for index, spec in enumerate(ports, start=1):
+        if not isinstance(spec, dict) or set(spec) - {'port', 'label', 'routes'} or 'port' not in spec:
+            raise ConfigError(f'default_additional_ports slot {index}: use port, optional label and routes')
+        port = spec['port']
+        if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+            raise ConfigError(f'default_additional_ports slot {index}: the port must be between 1 and 65535')
+        if port in used:
+            raise ConfigError(f'default_additional_ports slot {index}: port {port} is already used')
+        used.add(port)
+        label = spec.get('label', '')
+        if not isinstance(label, str) or len(label) > 64:
+            raise ConfigError(f'default_additional_ports slot {index}: the label must be a string of at most 64 characters')
+        spec_routes = spec.get('routes', [])
+        if not isinstance(spec_routes, list):
+            raise ConfigError(f'default_additional_ports slot {index}: routes must be a list')
+        for route in spec_routes:
+            if not isinstance(route, dict) or set(route) - {'path', 'exact', 'strip_path'} or 'path' not in route:
+                raise ConfigError(f'default_additional_ports slot {index}: use path, optional exact and strip_path')
+            exact = route.get('exact', False)
+            strip = route.get('strip_path', False)
+            if not isinstance(exact, bool) or not isinstance(strip, bool):
+                raise ConfigError(f'default_additional_ports slot {index}: exact and strip_path must be booleans')
+            path = normalize_route_path(route['path'], exact)
+            key = (path.lower(), exact)
+            if key in seen:
+                raise ConfigError(f'default_additional_ports slot {index}: {path} already has a default route')
+            seen.add(key)
+            routes += 1
+            if routes > MAX_DEFAULT_ROUTES:
+                raise ConfigError(f'default_additional_ports: at most {MAX_DEFAULT_ROUTES} routes')
 
 
 class ConfigError(Exception):
@@ -273,6 +330,8 @@ def load_record(tree):
         raise ConfigError(f'{tree}: pools must be names')
     if not isinstance(runtime['parent'], str):
         raise ConfigError(f'{tree}: parent must be a name or empty string')
+    if runtime.get('default_additional_ports') not in (None, ''):
+        validate_default_ports(runtime['default_additional_ports'], runtime.get('default_port'))
     for field in ('files', 'setup_commands'):
         if manifest[field] is not None and not isinstance(manifest[field], list):
             raise ConfigError(f'{tree}: {field} must be an array or null')
@@ -370,6 +429,12 @@ def plan(api, configs):
             record['client_ip_header'] = ''
         if 'client_ip_header' not in fields and record.get('client_ip_header') == '':
             record.pop('client_ip_header', None)
+        if 'default_additional_ports' in fields and 'default_additional_ports' not in record:
+            record['default_additional_ports'] = None
+        if record.get('default_additional_ports') == '':
+            record['default_additional_ports'] = None
+        if 'default_additional_ports' not in fields and record.get('default_additional_ports') is None:
+            record.pop('default_additional_ports', None)
         if set(record) != fields:
             raise ConfigError(f'{record["name"]}: manifest and target schema fields differ; export from this target first')
     existing = index(api.records('runtimes'))
