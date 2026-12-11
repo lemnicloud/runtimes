@@ -4,3 +4,4 @@ __pycache__/
 .runtime-export-*/
 *.password
 *.token
+runtime-packages.result
