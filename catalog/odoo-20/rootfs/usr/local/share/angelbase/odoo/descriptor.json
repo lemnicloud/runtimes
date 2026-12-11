@@ -36,7 +36,7 @@
     },
     "manager.password": {
       "title": "Set database manager password",
-      "description": "Choose the password for Odoo's database manager. Save it; you need it to create the database and administrator.",
+      "description": "Choose the password for Odoo's database manager. redeploy to apply",
       "post_install": true,
       "read": true,
       "fields": {
@@ -58,7 +58,7 @@
     },
     "server.configure": {
       "title": "Server settings",
-      "description": "Set how long Odoo may spend on one request. Long reports can exceed the default.",
+      "description": "Set Odoo configurations, redeploy to apply.",
       "read": true,
       "fields": {
         "limit_time_real": {
