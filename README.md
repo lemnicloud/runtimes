@@ -145,12 +145,16 @@ Parent and pools must exist on the target. Use `base_packages` only for a base o
 
 ## Automatic updates
 
-[`Update runtimes`](.github/workflows/runtime-updates.yml) runs daily and can be dispatched manually on the default branch. It:
+[`Update runtimes`](.github/workflows/runtime-updates.yml) runs daily, adds a
+weekly Odoo source check, and can be dispatched manually on the default branch.
+It:
 
 1. Queries FreeBSD package versions with the upstream `pkg` client, cached between runs.
-2. Updates pins, validates the catalog and runs the unit tests.
-3. Commits changed manifests.
-4. Runs `sync` against the configured backend, even when Git has no changes, so an interrupted sync can finish.
+2. Resolves the `odoo/odoo` `20.0` branch head on the weekly run and advances
+   `catalog/odoo-20/.../CORE_COMMIT_PIN` when it moves.
+3. Updates pins, validates the catalog and runs the unit tests.
+4. Commits changed manifests.
+5. Runs `sync` against the configured backend, even when Git has no changes, so an interrupted sync can finish.
 
 Configuration:
 

@@ -32,6 +32,7 @@ COMPANIONS = {
     'postgresql': ('postgresql18-contrib',),
 }
 CATALOG = Path(__file__).resolve().parent / 'catalog'
+ODOO_PIN = Path('odoo-20/rootfs/usr/local/share/angelbase/odoo/CORE_COMMIT_PIN')
 DOTTED_VERSION = r'[0-9]+(?:\.[0-9]+){1,2}'
 PKG_VERSION = rf'({DOTTED_VERSION})(?:_[0-9]+)?(?:,[0-9]+)?'
 
@@ -91,6 +92,25 @@ def wordpress_pin(current):
     if archive_sha1.hexdigest() != expected:
         raise ConfigError(f'WordPress {version}: archive checksum mismatch')
     return version, archive_sha256.hexdigest()
+
+
+def odoo_commit():
+    commit = fetch_json('https://api.github.com/repos/odoo/odoo/commits/20.0')['sha']
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ConfigError(f'Odoo: unexpected commit {commit!r}')
+    return commit
+
+
+def update_odoo(catalog):
+    path = catalog / ODOO_PIN
+    current = path.read_text(encoding='utf-8').strip()
+    commit = odoo_commit()
+    if current == commit:
+        print('odoo-20: source pin is current')
+        return False
+    path.write_text(commit + '\n', encoding='utf-8')
+    print('odoo-20: updated source pin')
+    return True
 
 
 def is_newer(name, current, candidate):
@@ -169,11 +189,15 @@ def main():
     source.add_argument('--package-requests', action='store_true')
     source.add_argument('--package-results', type=Path)
     source.add_argument('--binaries-only', action='store_true')
+    source.add_argument('--odoo', action='store_true', help='pin the current odoo/odoo 20.0 commit')
     args = parser.parse_args()
     if args.package_requests:
         manifests = {p.parent.name: read_json(p) for p in sorted(CATALOG.glob('*/runtime.json'))}
         for request in package_requests(manifests):
             print(*request)
+        return
+    if args.odoo:
+        update_odoo(CATALOG)
         return
     versions = {}
     if args.package_results:

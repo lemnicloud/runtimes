@@ -51,8 +51,9 @@ native libraries, Node 24, and the `uv` binary. The build creates a wheelhouse
 with pip, installs it offline with `uv pip install`, then installs Odoo itself
 into the venv with uv, so `venv/bin/odoo` is the application entrypoint. Node
 includes the global `rtlcss` and `less@3.0.4` tools Odoo uses for assets. An
-official Rust nightly from rustup builds the Rust-backed packages. The Odoo
-source commit is resolved at build time and recorded in `CORE_COMMIT`.
+official Rust nightly from rustup builds the Rust-backed packages. The catalog
+pins the Odoo source commit and the build records it in `CORE_COMMIT`; a weekly
+workflow advances the pin when `odoo/odoo` branch `20.0` moves.
 
 The build applies one narrow FreeBSD source patch: Odoo's timezone list uses
 `zoneinfo.available_timezones()`, which includes FreeBSD's invalid `Factory`
@@ -68,6 +69,7 @@ invalid zone is excluded from the list.
 | `/usr/local/odoo-20/venv/bin/odoo` | Installed Odoo entrypoint |
 | `/usr/local/odoo-20/CORE_COMMIT` | Exact Odoo commit used by this build |
 | `/usr/local/odoo-20/CORE_VERSION` | `20.0` |
+| `/usr/local/share/angelbase/odoo/CORE_COMMIT_PIN` | Pinned `odoo/odoo` commit the build checks out |
 | `/usr/local/bin/wkhtmltopdf` | PDF renderer |
 | `/srv/.odoo/odoo.conf` | Runtime configuration, mode 0600 |
 | `/srv/.odoo/.angelbase-odoo.json` | Saved connection, mode 0600 |
@@ -93,11 +95,14 @@ path matches.
 
 ## Builds and upgrades
 
-Each template build resolves the latest `odoo/odoo` `20.0` commit and records it
-in `CORE_COMMIT`. The image is therefore not byte-identical across builds even
-though the runtime version remains `20.0`.
+The catalog pins one `odoo/odoo` `20.0` commit in
+`/usr/local/share/angelbase/odoo/CORE_COMMIT_PIN`. The weekly catalog workflow
+resolves the branch head and advances the pin when it changes; the pin file is
+part of the runtime definition, so a new commit queues a template build. The
+build fetches exactly that commit and records it in `CORE_COMMIT`. If the pin is
+empty, the build falls back to the branch head.
 
-A new commit can require an Odoo module/schema update. This first runtime does
-not expose an automatic upgrade action. Before enabling automatic promotion for
+A new commit can require an Odoo module/schema update. This runtime does not
+expose an automatic upgrade action. Before enabling automatic promotion for
 Odoo, run the required upgrade with the Odoo tooling and keep a database backup.
 Do not assume a newer image can start an older database without an update.
