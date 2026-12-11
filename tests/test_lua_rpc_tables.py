@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 import unittest
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent
 LIB = lua_sdk_path('postgresql')
 DESC = ROOT / 'catalog/postgresql/rootfs/usr/local/share/angelbase/postgresql/descriptor.json'
 

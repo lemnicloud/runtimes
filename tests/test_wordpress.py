@@ -14,10 +14,10 @@ import io
 import zipfile
 import urllib.parse
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 from update_versions import package_entry
 
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(__file__).resolve().parent.parent
 TREE=ROOT/'catalog/wordpress'
 LUA_SDK = lua_sdk_path('wordpress')
 IMAGE=os.environ.get('ANGELBASE_WORDPRESS_IMAGE')

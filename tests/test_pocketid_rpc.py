@@ -6,9 +6,9 @@ import shutil
 import subprocess
 import unittest
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 
-ROOT=Path(__file__).parent
+ROOT=Path(__file__).resolve().parent.parent
 TREE=ROOT/'catalog/pocketid'
 DESC=TREE/'rootfs/usr/local/share/angelbase/pocketid/descriptor.json'
 SCRIPT=TREE/'rootfs/usr/local/libexec/angelbase-svc-rpc'

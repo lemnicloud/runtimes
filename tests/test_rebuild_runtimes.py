@@ -5,7 +5,7 @@ from pathlib import Path
 import rebuild_runtimes as rebuild
 import runtime
 
-CATALOG = Path(__file__).resolve().parent / 'catalog'
+CATALOG = Path(__file__).resolve().parent.parent / 'catalog'
 
 
 class RebuildRuntimesTest(unittest.TestCase):

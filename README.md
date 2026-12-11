@@ -63,7 +63,7 @@ No credentials belong in this repository.
 
 ```sh
 python3 runtime.py validate catalog
-python3 -m unittest discover -v
+python3 -m unittest discover -s tests -t . -v
 ```
 
 `validate` checks the local manifest, references, file metadata, version pins and naming without network access. The unit tests cover parsing, hashing, version updates and schema handling.
@@ -224,16 +224,16 @@ The `workerd` runtime uses the FreeBSD build from [`workerd-freebsd-build`](../w
 ## Tests
 
 ```sh
-python3 -m unittest discover -v
+python3 -m unittest discover -s tests -t . -v
 ```
 
 Focused suites:
 
 ```sh
-python3 -m unittest -v test_lua_rpc.py
-python3 -m unittest -v test_lua_rpc_tables.py
-python3 -m unittest -v test_postgresql_rpc.py test_mariadb_rpc.py
-python3 -m unittest -v test_service_field.py
+python3 -m unittest -v tests.test_lua_rpc
+python3 -m unittest -v tests.test_lua_rpc_tables
+python3 -m unittest -v tests.test_postgresql_rpc tests.test_mariadb_rpc
+python3 -m unittest -v tests.test_service_field
 ```
 
 Native integration tests need the real application:
@@ -242,12 +242,12 @@ Native integration tests need the real application:
 # PostgreSQL 18
 docker build -t angelbase-postgres-tables-test:18 tests/postgresql-tables
 ANGELBASE_POSTGRES_TABLES_IMAGE=angelbase-postgres-tables-test:18 \
-  python3 -m unittest -v test_postgresql_tables
+  python3 -m unittest -v tests.test_postgresql_tables
 
 # MariaDB 11.8
 docker build -t angelbase-mariadb-tables-test:11.8 tests/mariadb-tables
 ANGELBASE_MARIADB_TABLES_IMAGE=angelbase-mariadb-tables-test:11.8 \
-  python3 -m unittest -v test_mariadb_tables
+  python3 -m unittest -v tests.test_mariadb_tables
 ```
 
 The PocketBase integration test uses the installed CLI with temporary data and a local server; it skips when the CLI is unavailable. WordPress has its own native PHP 8.5/FPM, lighttpd and MariaDB checks in [`catalog/wordpress/README.md`](catalog/wordpress/README.md). A passing Linux/container test does not validate FreeBSD jail devices, peer authentication or permissions; verify on a real runner.

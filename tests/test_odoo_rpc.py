@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'catalog/odoo-20/rootfs/usr/local/libexec/angelbase-odoo-rpc.py'
 
 

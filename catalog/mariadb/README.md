@@ -127,12 +127,12 @@ this change only needs a new MariaDB runtime build and service redeployment.
 ## Validation
 
 ```sh
-python3 -m unittest -v test_mariadb_rpc.py
+python3 -m unittest -v tests.test_mariadb_rpc
 # Optional real MariaDB 11.8 checks; requires an available image and Docker engine:
-ANGELBASE_MARIADB_IMAGE=mariadb:11.8 python3 -m unittest -v test_mariadb_rpc.py
+ANGELBASE_MARIADB_IMAGE=mariadb:11.8 python3 -m unittest -v tests.test_mariadb_rpc
 # Real table lifecycle and failure recovery, using Lua-posix as UID 1000:
 docker build -t angelbase-mariadb-tables-test:11.8 tests/mariadb-tables
-ANGELBASE_MARIADB_TABLES_IMAGE=angelbase-mariadb-tables-test:11.8 python3 -m unittest -v test_mariadb_tables
+ANGELBASE_MARIADB_TABLES_IMAGE=angelbase-mariadb-tables-test:11.8 python3 -m unittest -v tests.test_mariadb_tables
 ```
 
 The opt-in integration test creates and removes an isolated container with

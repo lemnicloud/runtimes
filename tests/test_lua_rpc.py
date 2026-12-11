@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent
 LIB = lua_sdk_path('pocketbase')
 DESC = ROOT / "catalog/pocketbase/rootfs/usr/local/share/angelbase/pocketbase/descriptor.json"
 

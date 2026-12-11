@@ -61,7 +61,7 @@ jobs:
         run: |
           python3 update_versions.py --package-results runtime-packages.result
           python3 runtime.py validate catalog
-          python3 -m unittest discover
+          python3 -m unittest discover -s tests -t .
       - name: Commit and push catalog pins
         env:
           GH_TOKEN: ${{ github.token }}

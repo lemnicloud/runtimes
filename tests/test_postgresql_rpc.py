@@ -10,9 +10,9 @@ import tempfile
 import time
 import unittest
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent
 TREE = ROOT / 'catalog/postgresql'
 LIB = lua_sdk_path('postgresql')
 SCRIPT = TREE / 'rootfs/usr/local/libexec/angelbase-svc-rpc'

@@ -161,11 +161,11 @@ recovery points with the core version and configuration.
 
 ```sh
 python3 runtime.py validate catalog
-python3 -m unittest -v test_service_field test_wordpress
+python3 -m unittest -v tests.test_service_field tests.test_wordpress
 # Opt-in real PHP 8.5/FPM, lighttpd, WordPress and separate MariaDB:
 docker build -t angelbase-wordpress-test:lighttpd tests/wordpress
 # Place wordpress-7.1.5.tar.gz and wp-cli-2.12.0.phar (the test fixtures) in /tmp/angelbase-wordpress-artifacts.
-ANGELBASE_WORDPRESS_IMAGE=angelbase-wordpress-test:lighttpd python3 -m unittest -v test_wordpress
+ANGELBASE_WORDPRESS_IMAGE=angelbase-wordpress-test:lighttpd python3 -m unittest -v tests.test_wordpress
 ```
 
 Native tests cover setup without required environment variables, manual credentials,

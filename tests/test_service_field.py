@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 
 LIB = lua_sdk_path('wordpress')
 

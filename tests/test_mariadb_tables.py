@@ -8,9 +8,9 @@ import tempfile
 import time
 import unittest
 
-from runtime_test_support import lua_sdk_path
+from tests.runtime_test_support import lua_sdk_path
 
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(__file__).resolve().parent.parent
 IMAGE=os.environ.get('ANGELBASE_MARIADB_TABLES_IMAGE')
 PASSWORD="test-only '\" \\ $() unicode界12!"
 

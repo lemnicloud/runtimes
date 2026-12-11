@@ -353,8 +353,8 @@ Do not ask users to paste passwords, environment dumps or database credential fi
 
 ## Validation and rollout
 
-Run `python3 runtime.py validate catalog` and `python3 -m unittest discover -v`.
-Use [test_lua_rpc_tables.py](test_lua_rpc_tables.py) for direct hidden/context/JSON
+Run `python3 runtime.py validate catalog` and `python3 -m unittest discover -s tests -t . -v`.
+Use [tests/test_lua_rpc_tables.py](tests/test_lua_rpc_tables.py) for direct hidden/context/JSON
 checks and the adapter-specific tests for lifecycle behavior. Native tests that
 need a host CLI or an opt-in container can skip; report those skips. Linux tests
 are useful but do not prove FreeBSD jail device, peer-auth or filesystem behavior.

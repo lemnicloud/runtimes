@@ -26,5 +26,5 @@ Messages and link clicks are not RPC runs and create no activity request.
 
 Deploy the updated message-capable backend, runner and frontend, then apply/build
 this runtime and redeploy the service. The shared r9 SDK already supports the
-adapter; no base change is required. `test_pocketid_rpc.py` covers discovery,
+adapter; no base change is required. `tests/test_pocketid_rpc.py` covers discovery,
 HTTP readiness and rejection of direct read/invoke requests.

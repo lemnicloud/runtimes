@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
-LAUNCHER = Path(__file__).parent / 'catalog/php-8-apache/rootfs/usr/local/bin/angelbase-php-apache'
-LIGHTTPD_LAUNCHER = Path(__file__).parent / 'catalog/php-8/rootfs/usr/local/bin/angelbase-php-lighttpd'
+LAUNCHER = Path(__file__).resolve().parent.parent / 'catalog/php-8-apache/rootfs/usr/local/bin/angelbase-php-apache'
+LIGHTTPD_LAUNCHER = Path(__file__).resolve().parent.parent / 'catalog/php-8/rootfs/usr/local/bin/angelbase-php-lighttpd'
 
 
 class PHPApacheTest(unittest.TestCase):
