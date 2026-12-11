@@ -37,7 +37,8 @@ still depends on the database port accepting connections.
 ## Connections and existing data
 
 The server listens on all TCP interfaces, port `PORT` or 5432, and a Unix socket
-in `/tmp/postgres` (directory mode 0700, socket mode 0700). TCP connections on new
+in `/tmp` (socket mode 0700). Setup state lives in `/tmp/postgres` (mode 0700).
+TCP connections on new
 clusters require SCRAM-SHA-256 passwords. The private socket lets only the jail's
 service account authenticate as `postgres` using a peer identity map, enabling
 password changes and `psql` without retaining the old password.
@@ -51,9 +52,10 @@ cluster that has only a custom-named administrator must have a `postgres` role
 created by its administrator before this action can manage it; roles are not
 implicitly renamed or replaced.
 
-The shell exports `PGHOST=/tmp/postgres`, `PGUSER=postgres` and
-`PGDATABASE=postgres` by default, with `PGPORT` following `PORT`. `PGUSER` and
-`PGDATABASE` may be overridden for ordinary client connections. No password is
+The shell exports `PGUSER=postgres` and `PGDATABASE=postgres` by default, with
+`PGPORT` following `PORT`; `PGHOST` is unset because the socket directory is
+the client default `/tmp`. `PGUSER` and `PGDATABASE` may be overridden for
+ordinary client connections. No password is
 exported, and history is disabled. The old `POSTGRES_PASSWORD`/`POSTGRES_USER`
 initialization mechanism is replaced by Actions. Logs go to stderr and shared
 memory uses `sysv`.
@@ -112,7 +114,7 @@ remains visible with its delete action disabled. Runtime creation refuses that
 reserved prefix. Concurrent out-of-band superuser DDL still requires operator
 coordination; the reserved names are not intended as public connection targets.
 
-The database helper connects as postgres over `/tmp/postgres`, as UID 1000, with
+The database helper connects as postgres over the `/tmp` socket, as UID 1000, with
 an isolated client environment and bounded lock/statement/connect timeouts. It
 captures only fixed SQLSTATE/status codes for utility errors; arbitrary server
 stderr is not returned. Reads are excluded from namespace activity. Create/delete

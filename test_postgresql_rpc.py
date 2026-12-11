@@ -108,12 +108,15 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
             uid.write_text('#!/bin/sh\ncase "$1" in -un) exec /usr/bin/id -un ;; *) printf "1000\\n" ;; esac\n')
             uid.chmod(0o755)
             for filename in ('rootfs/usr/local/bin/angelbase-postgres', 'rootfs/usr/local/libexec/angelbase-postgres-init', 'rootfs/home/svc/.profile.d/postgres.sh'):
-                source = (TREE / filename).read_text().replace('/srv/data', str(data)).replace('/tmp/postgres', str(sock))
+                # The setup directory is /tmp/postgres; the server socket lives in /tmp.
+                source = (TREE / filename).read_text().replace('/srv/data', str(data)).replace('unix_socket_directories=/tmp', f'unix_socket_directories={sock}').replace('-h /tmp ', f'-h {sock} ').replace('/tmp/postgres', str(sock))
                 (root / Path(filename).name).write_text(source)
             with socket.socket() as listener:
                 listener.bind(('127.0.0.1', 0))
                 port = listener.getsockname()[1]
-            env = dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH'], PGDATA=str(data / 'pgdata'), PORT=str(port))
+            # LC_ALL=C: an unset or partial locale makes Homebrew postgres abort
+            # startup ("postmaster became multithreaded") on macOS.
+            env = dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH'], PGDATA=str(data / 'pgdata'), PORT=str(port), LC_ALL='C')
             for key in ('PGHOST', 'PGHOSTADDR', 'PGUSER', 'PGPASSWORD', 'PGSERVICE', 'PGDATABASE', 'PGPORT', 'POSTGRES_USER', 'POSTGRES_PASSWORD'):
                 env.pop(key, None)
             password = 'native-test \'" $() symbols12!'
@@ -166,9 +169,10 @@ class PostgreSQLLifecycleTest(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), username)
                         bad = subprocess.run(command, env=dict(env, PGPASSWORD='wrong-test-password'), capture_output=True, text=True, timeout=10)
                         self.assertEqual(bad.returncode == 0, host == str(sock), 'Only the private socket uses peer authentication')
-                    profile = '. "$1"; printf "%s|%s|%s" "$PGHOST" "$PGUSER" "$PGDATABASE"'
+                    profile = '. "$1"; printf "%s|%s|%s|%s" "$PGHOST" "$PGPORT" "$PGUSER" "$PGDATABASE"'
                     result = subprocess.run(['sh', '-c', profile, 'profile', str(root / 'postgres.sh')], env=env, capture_output=True, text=True)
-                    self.assertEqual(result.stdout, f'{sock}|{username}|postgres')
+                    # PGHOST stays unset: the socket directory is the client default (/tmp).
+                    self.assertEqual(result.stdout, f'|{port}|{username}|postgres')
                     # Preserve real application data across password rotation and restart.
                     payload = query.copy(); payload[-1] = "CREATE TABLE app_state(value text); INSERT INTO app_state VALUES ('keep me')"
                     self.assertEqual(subprocess.run(payload, env=authed, capture_output=True).returncode, 0)
