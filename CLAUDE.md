@@ -1,7 +1,9 @@
 # Runtime configuration
 
-`catalog/` is the complete editable runtime configuration. Read [README.md](README.md)
-for `runtime.py validate`, `plan`, and `apply`. Each runtime has `runtime.json`
+This repository is the runtime catalog for angelbase, a PaaS that runs each
+service in a FreeBSD jail. `catalog/` is the complete editable runtime
+configuration. Read [README.md](README.md) for `runtime.py validate`, `plan`, and
+`apply`. Each runtime has `runtime.json`
 with ordered references to rootfs files, setup scripts, example code and icons.
 Preserve explicit array order and exact script contents. Runtime/pool relations
 use names. Never put credentials in this tree.
@@ -22,10 +24,20 @@ actions for initial account/password setup and later account changes; environmen
 variables configure process behavior. Keep runtime-specific notes
 in that directory's README.md; only explicitly referenced assets are imported.
 
-Run local validation and tests, then inspect a read-only plan. Apply only within
+Run local validation and tests from the repository root:
+
+```sh
+python3 runtime.py validate catalog
+python3 -m unittest discover -s tests -t .
+```
+
+Tests live in `tests/` and import the root modules (`runtime`, `update_versions`,
+`rebuild_runtimes`) and `tests.runtime_test_support`. Then inspect a read-only
+plan. Apply only within
 the user's authorized scope. Applying requires `--write`, can queue template builds,
 and does not roll back deployed services. Runtime versions and operational state
-stay in PocketBase.
+stay in PocketBase. The daily `Update runtimes` workflow syncs the default branch
+to the hosted platform, so a merged change is applied by its next run.
 
 ## Two times, two users
 
@@ -64,8 +76,8 @@ There is no `/dev/stdout`. Logs are the process's own stderr, or a fifo the scri
 ## Runtime management RPC
 
 Read [RPC authoring and jail constraints](RPC.md) before adding or changing an
-adapter. The full backend/frontend contract is in
-[Service operations](../docs/service-operations.md).
+adapter. It is the complete adapter-side contract; the backend, runner and
+frontend implement the other sides.
 
 - Runtime tests load the Lua SDK from the parent declared in the runtime manifest.
   Keep deployed base revisions intact. `runtime.rpc` points to its interpreted Lua
