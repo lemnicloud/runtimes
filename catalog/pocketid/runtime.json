@@ -59,7 +59,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "/usr/local/libexec/angelbase-svc-rpc",
-    "version": "2.19.3"
+    "version": "3.0.0"
   },
   "files": [
     {
@@ -85,5 +85,5 @@
     "skill": "SKILL.md"
   },
   "icon": "icon.png",
-  "sha256": "c6128b1c9431d287f72af3b036da09ac90579d8ba45ce8895b43b44465a5e1f2"
+  "sha256": "9925bd68d0a790da346cf6757b28370a77cb21b379a8431b9e9a2548d4bd88f8"
 }
