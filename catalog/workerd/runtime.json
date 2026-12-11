@@ -48,7 +48,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
-    "version": "1.20261202.1"
+    "version": "1.20261207.1"
   },
   "files": [
     {
@@ -81,5 +81,5 @@
     "skill": "SKILL.md"
   },
   "icon": "icon.svg",
-  "sha256": "59e1af4120954f662dbbc613ad3a6dc2a14c60103a8a05730d6d530a2a991e82"
+  "sha256": "6447257e18dee5b231338dbe9f8eb50487911220798c5545c5e326f26232c8dd"
 }
