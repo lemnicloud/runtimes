@@ -1,276 +1,226 @@
-# angelcloud runtimes
+# angelbase runtimes
 
-The runtime catalog for **angelcloud**, a self-hosted PaaS that runs every service in its own FreeBSD jail.
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+[![Update runtimes](https://github.com/lemnicloud/runtimes/actions/workflows/runtime-updates.yml/badge.svg)](https://github.com/lemnicloud/runtimes/actions/workflows/runtime-updates.yml)
 
-A **runtime** is the userland a service runs on: a FreeBSD base plus a language toolchain, or a ready-to-use application such as PostgreSQL. Operators define runtimes as records in the backend's `runtimes` collection. `catalog/` in this repository holds those definitions as editable files, so changes can be reviewed, versioned and applied through the normal PocketBase API and validation hooks.
+The runtime catalog for [angelbase](https://angelbase.ai.id), a PaaS that runs every service in its own FreeBSD jail.
 
-A runtime is not a container image. The [runner](../runner) builds it once per pool into a read-only ZFS template, validates its libraries and smoke tests, and every cell mounts that template read-only. Releases pin an exact `runtime_versions` record.
+A **runtime** is the userland a service runs on: a FreeBSD base plus a language toolchain, or a ready-to-run application such as PostgreSQL. The control plane stores runtimes as records in its `runtimes` collection. This repository holds those records as editable files, so changes are reviewed and versioned in Git and applied through the normal API, where the backend's validation hooks still run.
 
-> The hosted edition is branded **angelbase**, which is why environment variables and some generated paths use `ANGELBASE_`. The catalog itself is the same.
+A runtime is not a container image. A runner builds each runtime once per pool into a read-only ZFS template, checks its libraries and smoke tests, and every cell (a running instance of a service) mounts that template read-only. Each release of a service pins one exact build of its runtime.
 
-## Catalog
+User documentation for deploying on angelbase is at <https://angelbase.ai.id/docs/>.
 
-The catalog contains one base and the runtimes built on it. A base is not selectable by users; it is the shared FreeBSD 15.1 userland that child runtimes clone.
+## How this fits into angelbase
 
-| Runtime | Display name | Kind | Version | Parent |
-|---|---|---|---|---|
-| `base-15-1-r9` | — | base | — | — |
-| `bun` | Bun | runtime | 1.4.5 | `base-15-1-r9` |
-| `go` | Go | runtime | 1.27.5 | `base-15-1-r9` |
-| `mariadb` | MariaDB | application | 11.8.10 | `base-15-1-r9` |
-| `node-24` | Node.js 24 | runtime | 24.22.3 | `base-15-1-r9` |
-| `none` | None | runtime | — | `base-15-1-r9` |
-| `php-8` | PHP | runtime | 8.5.13 | `base-15-1-r9` |
-| `php-8-apache` | PHP (Apache) | runtime | 8.5.13 | `base-15-1-r9` |
-| `pocketbase` | PocketBase | application | 0.42.3 | `base-15-1-r9` |
-| `pocketid` | Pocket ID | application | 2.19.3 | `base-15-1-r9` |
-| `postgresql` | PostgreSQL | application | 18.7 | `base-15-1-r9` |
-| `python-3` | Python 3 | runtime | 3.14.10 | `base-15-1-r9` |
-| `vaultwarden` | Vaultwarden | application | 1.37.5 | `base-15-1-r9` |
-| `wordpress` | WordPress | application | 7.2 | `base-15-1-r9` |
-| `workerd` | workerd | runtime | 1.20261202.1 | `base-15-1-r9` |
+| Repository | Role |
+|---|---|
+| [backend](https://github.com/lemnicloud/backend) | Control plane: the `runtimes` and `runtime_versions` collections, validation hooks, build queue, service operations API |
+| [runner](https://github.com/lemnicloud/runner) | Per-host agent: builds runtime templates, runs cells in jails, executes runtime RPC |
+| [frontend](https://github.com/lemnicloud/frontend) | Console: runtime cards, service creation, the Actions UI |
+| [cli](https://github.com/lemnicloud/cli) | `abcli`, the command-line client |
+| [user-docs](https://github.com/lemnicloud/user-docs) | End-user documentation, including runtime guides |
+| [kproxy](https://github.com/lemnicloud/kproxy), [kproxy-logs-ingest](https://github.com/lemnicloud/kproxy-logs-ingest) | Edge proxy and its access-log collector |
+| [pocketbase-freebsd-build](https://github.com/lemnicloud/pocketbase-freebsd-build), [vaultwarden-freebsd-build](https://github.com/lemnicloud/vaultwarden-freebsd-build), [workerd-freebsd-build](https://github.com/lemnicloud/workerd-freebsd-build), [wkhtmltopdf-freebsd-build](https://github.com/lemnicloud/wkhtmltopdf-freebsd-build) | FreeBSD binaries used by catalog entries |
+| [workerd-example-service](https://github.com/lemnicloud/workerd-example-service) | Example service for the `workerd` runtime |
 
-`none` is a minimal jail with no language runtime, for services that ship a statically linked binary. The `*-freebsd-build` repositories in the same workspace produce the FreeBSD binaries used by several catalog entries.
+## Runtimes
 
-## Layout
+Every runtime is a child of the single base, `base-15-1-r9`, the shared FreeBSD 15.1 userland. A base is not selectable by users. An **application** runs ready-made software with its data on a volume and no source repository; the other runtimes build and run your code.
 
-Each runtime is a directory:
+| Name | Display name | Application | Description |
+|---|---|---|---|
+| `bun` | Bun | no | All-in-one toolkit for JavaScript and TypeScript apps. |
+| `go` | Go | no | An open source programming language for building secure, scalable systems. |
+| `mariadb` | MariaDB | yes | A general purpose open source relational database. |
+| `node-24` | Node.js 24 | no | Cross-platform JavaScript runtime for servers, web apps and command-line tools. |
+| `none` | None | no | Minimal FreeBSD environment without a language runtime, for statically linked binaries. |
+| `odoo-20` | Odoo 20 | no | Odoo 20 Community business apps; custom addons come from the service's repository. |
+| `php-8` | PHP | no | PHP with lighttpd and PHP-FPM. |
+| `php-8-apache` | PHP (Apache) | no | PHP with Apache, for `.htaccess` configuration. |
+| `pocketbase` | PocketBase | yes | Open source backend in one file. |
+| `pocketid` | Pocket ID | yes | OpenID Connect and OAuth 2.0 provider that signs users in with passkeys. |
+| `postgresql` | PostgreSQL | yes | Open source object-relational database. |
+| `python-3` | Python 3 | no | Python 3 programming language. |
+| `vaultwarden` | Vaultwarden | yes | Bitwarden-compatible server written in Rust. |
+| `wordpress` | WordPress | yes | WordPress on lighttpd and PHP-FPM, with a separate MariaDB service. |
+| `workerd` | workerd | no | Cloudflare Workers-compatible JavaScript runtime. |
+
+Current versions are pinned in each `runtime.json` (`runtime.version`) and updated automatically; see [Automatic updates](#automatic-updates). Each runtime directory has a `README.md` with operator notes, for example [PostgreSQL](catalog/postgresql/README.md), [MariaDB](catalog/mariadb/README.md), [WordPress](catalog/wordpress/README.md) and [Odoo](catalog/odoo-20/README.md).
+
+## Repository layout
 
 ```text
-catalog/node-24/
-  runtime.json          complete configuration, file metadata, ordered references
-  rootfs/               template files, when present
-  setup/000.sh          setup commands, when present
-  examples/source.txt   example source code, when present
-  examples/build.sh     example build script, when present
-  SKILL.md              optional agent instructions for the runtime
-  icon.svg              original icon (PNG and WebP are also supported)
-  README.md             runtime-specific notes, not imported
+catalog/<runtime>/        one directory per runtime (see below)
+runtime.py                validate, plan, apply, sync, pull and rebase the catalog
+update_versions.py        resolve current upstream and FreeBSD package pins
+rebuild_runtimes.py       queue fresh template builds for runtimes in weekly-rebuilds.json
+check_freebsd_ports.sh    query FreeBSD package versions with a native pkg client
+build_freebsd_pkg.sh      build that pkg client on Linux for the workflow
+tests/                    unit tests and opt-in integration test images
+RPC.md                    the runtime RPC protocol and jail constraints
+CLAUDE.md                 conventions for authoring runtimes
 ```
 
-`runtime.json` stores parent and pool **names**, not database IDs. Runtime names match their directory names. Arrays retain database order; scripts and source files retain exact bytes, including trailing newlines. Environment values stay in JSON so multiline values and literal quotes round-trip correctly. File metadata controls installation order, modes and owners — host file permissions are not used. Only explicitly referenced assets are imported.
+### A runtime directory
+
+```text
+catalog/workerd/
+  runtime.json          complete configuration, file metadata, ordered references
+  rootfs/               files installed into the template, when present
+  setup/000.sh          build-time setup commands, when present
+  examples/source.txt   example source code, when present
+  examples/build.sh     example build script, when present
+  SKILL.md              instructions for AI agents working with the runtime, when present
+  icon.svg              icon (PNG and WebP are also supported)
+  README.md             operator notes; not imported
+```
+
+`runtime.json` stores parent and pool **names**, not database IDs, and a runtime's name matches its directory name. Arrays keep database order, and scripts and source files keep their exact bytes, including trailing newlines. Environment values stay in JSON so multiline values and literal quotes round-trip. The `files` array registers each rootfs file's source, target path, mode and owner; host file permissions are not used. Setup order comes from `setup_commands`, not filenames. Only files the manifest references are imported.
+
+Two separate stages use these files:
+
+- **Build time.** Packages listed in `runtime.packages` are installed and `setup/` scripts run as root in a chroot of the template, with network access. A failing script fails the build.
+- **Run time.** The entrypoint runs in the cell as UID 1000, with a read-only jail root and release tree. Only the attached volume, `/tmp` and `/var/tmp` are writable.
+
+[CLAUDE.md](CLAUDE.md) describes these constraints in detail.
 
 ## Requirements
 
-- Python 3.10+ (the tooling uses only the standard library).
-- Network access to the target backend for `plan`, `apply` and `sync`.
-- A PocketBase superuser token, or a superuser email and password.
-- Runner pools and, for a child runtime, its parent must already exist on the target.
-
-No credentials belong in this repository.
+- Python 3.10 or later. The tooling uses only the standard library.
+- For the full unit test suite: `lua`, `openssl` and `php` on `PATH`. Tests whose tools are missing are skipped.
+- For `plan`, `apply`, `sync` and `pull`: network access to the target backend and a superuser login (see [Credentials](#credentials)).
 
 ## Validate and test
 
+Run these from the repository root:
+
 ```sh
 python3 runtime.py validate catalog
-python3 -m unittest discover -s tests -t . -v
+python3 -m unittest discover -s tests -t .
 ```
 
-`validate` checks the local manifest, references, file metadata, version pins and naming without network access. The unit tests cover parsing, hashing, version updates and schema handling.
+`validate` checks manifests, file references, file metadata, version pins and naming without network access. Point it at one directory to validate a single runtime, for example `python3 runtime.py validate catalog/php-8-apache`.
 
-To validate one runtime, point the command at its directory:
+The unit tests cover manifest parsing and hashing, version updates, schema handling and the RPC adapters. To run one module:
 
 ```sh
-python3 runtime.py validate catalog/php-8-apache
+python3 -m unittest -v tests.test_lua_rpc_tables
 ```
 
-## Plan and apply
+Some integration tests need the real application and are opt-in. Build the image from `tests/`, then point the test at it:
 
-`plan` is read-only and prints the records that would change, by name and field. It does not print environment values or script contents.
+```sh
+docker build -t angelbase-postgres-tables-test:18 tests/postgresql-tables
+ANGELBASE_POSTGRES_TABLES_IMAGE=angelbase-postgres-tables-test:18 \
+  python3 -m unittest -v tests.test_postgresql_tables
+
+docker build -t angelbase-mariadb-tables-test:11.8 tests/mariadb-tables
+ANGELBASE_MARIADB_TABLES_IMAGE=angelbase-mariadb-tables-test:11.8 \
+  python3 -m unittest -v tests.test_mariadb_tables
+```
+
+The MariaDB and WordPress runtime READMEs list their own integration checks. The PocketBase test uses the installed `pocketbase` CLI with temporary data and skips when it is missing. A passing Linux or container test does not validate FreeBSD jail devices, peer authentication or permissions; verify on a real runner.
+
+## Plan, apply and sync
+
+These commands are for operators of an angelbase installation. `plan` is read-only and prints the records that would change, by name and field, without environment values or script contents:
 
 ```sh
 python3 runtime.py plan catalog
 python3 runtime.py apply catalog --write
-```
-
-Applying writes through the existing PocketBase record API, so validation hooks, definition hashing and template queueing still run. Existing record IDs are preserved and remote runtimes absent locally are not deleted. Bases are created before children; parent and pool names are resolved on the target. Pools must already exist.
-
-A configuration rollback is an earlier Git checkout followed by `plan` and `apply`. It does **not** roll back deployed services or restore historical `runtime_versions` records.
-
-Apply is sequential, not transactional across the catalog: if a request fails, earlier writes remain. Rerun `plan` to see what is left. A changed definition queues a new template build; it never modifies an existing version or a running release. Reads retry `502`, `503` and `504` for about a minute, because a proxy in front of the backend can briefly fail while it restarts; writes never retry. If a gateway error outlasts the retries, the backend is down or the proxy is misconfigured.
-
-`sync` applies in dependency order and waits for the resulting template builds:
-
-```sh
 python3 runtime.py sync catalog --write
 ```
 
-The automatic update workflow uses `sync`. For a production change, apply the base first, wait for it to be ready, then apply the child runtime and deploy a new service release.
+`apply` writes through the backend's record API, so validation hooks, definition hashing and template build queueing still run. Record IDs are preserved, and remote runtimes absent locally are not deleted. Bases are created before children, and parent and pool names are resolved on the target. The parent and the pools must already exist there; the pool names in this catalog are those of the hosted platform.
 
-## Pull and rebase
+`apply` is sequential, not transactional: if a request fails, earlier writes remain, and a new `plan` shows what is left. A changed definition queues a new template build; it never modifies an existing build or a running release. Reads retry `502`, `503` and `504` for about a minute; writes never retry.
 
-`pull` exports the complete remote catalog into a **new** directory. Never overwrite the working catalog directly; compare first.
+`sync` applies in dependency order and then waits for the resulting template builds. A configuration rollback is an earlier Git checkout followed by `plan` and `apply`; it does not roll back deployed services.
+
+### Pull and rebase
+
+`pull` exports the complete remote catalog into a new directory. Compare it with the working catalog rather than overwriting it:
 
 ```sh
 python3 runtime.py pull /tmp/runtime-refresh
 diff -ru catalog /tmp/runtime-refresh
 ```
 
-`rebase` updates `runtime.parent` for every non-base manifest, including disabled runtimes. It validates the target base and every child's pool membership before writing, skips already-current runtimes, and edits local files only. Review the diff, then use `plan`/`apply` to sync.
+`rebase` moves every non-base runtime to another base, editing local files only. It checks the target base and each child's pools first and skips runtimes that are already current:
 
 ```sh
 python3 runtime.py rebase catalog base-15-1-r9 --dry-run
-python3 runtime.py rebase catalog base-15-1-r9
 ```
 
-Base manifests and referenced assets are not changed by `rebase`.
+### Credentials
 
-## Credentials
-
-| Method | Use |
+| Setting | Use |
 |---|---|
-| `ANGELBASE_TOKEN` | CI and automation; a PocketBase superuser token |
-| `--email` + a hidden password prompt | Interactive local use |
-| `--password-file /private/path` | A local password file, mode 0600; never committed |
+| `ANGELBASE_URL` or `--url` | Backend origin. HTTPS, or HTTP on localhost. Defaults to `https://angelbase.ai.id`. |
+| `ANGELBASE_TOKEN` | A superuser token. When set, it is used instead of an email and password. |
+| `ANGELBASE_EMAIL` or `--email` | Superuser email, when no token is set. |
+| `ANGELBASE_PASSWORD_FILE` or `--password-file` | File holding the superuser password (mode 0600, outside the repository). Without it, the tools prompt. |
 
 ```sh
 ANGELBASE_TOKEN=... python3 runtime.py plan catalog --url https://console.example.com
-python3 runtime.py apply catalog --write --email admin@example.com
+ANGELBASE_EMAIL=admin@example.com python3 runtime.py apply catalog --write
 ```
 
-`--url` selects another backend; it must be HTTPS, or HTTP on localhost. The tool never writes credentials into the catalog, and plans omit secret values.
-
-## Adding or changing a runtime
-
-1. Copy a similar directory under `catalog/` and set `runtime.name` to the directory name.
-2. Set `runtime.parent` to an enabled base (or a suitable child), and list the pools that should build it.
-3. Put packages in `runtime.packages`; put fetched files, symlinks and build-time setup in `runtime.setup_commands` or `rootfs/`, with each file registered in the manifest.
-4. Put fixed variables in `runtime.envs`; put variables the service must supply in `runtime.required_envs`.
-5. Fill the presentation fields (`display_name`, `description`, `icon`, examples) — they are not part of the definition hash.
-6. Add smoke tests with absolute paths; their `PATH` may not include `/usr/local/bin`.
-7. Add a runtime-specific `README.md` for operator notes. Only referenced assets are imported.
-8. Validate, test, plan, then apply.
-
-Parent and pools must exist on the target. Use `base_packages` only for a base or a runtime without a parent. See [`CLAUDE.md`](CLAUDE.md) for the contributor conventions and [`RPC.md`](RPC.md) before adding actions.
+The tools never write credentials into the catalog. Never commit credentials to this repository.
 
 ## Automatic updates
 
-[`Update runtimes`](.github/workflows/runtime-updates.yml) runs daily, queues
-weekly template rebuilds, and can be dispatched manually on the default branch.
-It:
+The [Update runtimes](.github/workflows/runtime-updates.yml) workflow runs daily and can be started manually on the default branch. It:
 
-1. Queries FreeBSD package versions with the upstream `pkg` client, cached between runs.
-2. Updates pins, validates the catalog and runs the unit tests.
-3. Commits changed manifests.
-4. Runs `sync` against the configured backend, even when Git has no changes, so an interrupted sync can finish and catalog builds are awaited.
-5. On the weekly schedule, after the catalog is applied, sets the hidden
-   `rebuild` switch on every runtime named in
-   [`weekly-rebuilds.json`](weekly-rebuilds.json). The switch queues a fresh
-   template build without changing the runtime definition.
+1. Builds a native FreeBSD `pkg` client on Ubuntu (cached between runs) and queries current package versions. The client verifies the FreeBSD repository signature.
+2. Runs `update_versions.py` to update pins: FreeBSD package versions, and upstream releases with their SHA-256 digests for runtimes that download a binary.
+3. Validates the catalog and runs the unit tests.
+4. Commits changed manifests as "Update runtime versions".
+5. Runs `sync` against the configured backend, even when nothing changed, so an interrupted sync finishes.
+6. On the weekly Monday run, queues a fresh template build for every runtime named in [`weekly-rebuilds.json`](weekly-rebuilds.json), without changing its definition. Check that list with `python3 rebuild_runtimes.py --dry-run`.
 
-Add a runtime name to `weekly-rebuilds.json` to include it. The name must match
-an enabled catalog runtime; the script fails before writing anything when a name
-is unknown or disabled. Run `python3 rebuild_runtimes.py --dry-run` to check the
-list, or without `--dry-run` to queue the rebuilds now.
-
-Configuration:
+Changes merged to the default branch are applied to the hosted platform by the next run. The workflow uses these settings:
 
 | Name | Kind | Value |
 |---|---|---|
 | `ANGELBASE_URL` | repository variable | Backend origin |
 | `FREEBSD_PORTS_BRANCH` | repository variable | `latest` or `quarterly`, matching the runners |
-| `ANGELBASE_TOKEN` | repository secret | PocketBase superuser token |
+| `ANGELBASE_TOKEN` | repository secret | Superuser token |
 
-The workflow needs permission to push commits to the default branch. Deploy the backend migration for `runtimes.version` before enabling it. Package discovery runs on Ubuntu; the FreeBSD runners install the packages during template builds. The client verifies the FreeBSD repository signature and respects pkg version ordering, epochs and revisions.
+`runtime.version` holds the primary version as dotted numbers. Setup scripts add upstream tag prefixes when they build URLs, package pins keep full FreeBSD revisions and epochs, and a top-level `sha256` pins downloaded archives. Setup scripts receive the pins as `VERSION` and `VERSION_SHA256`. Base revisions and rebases are managed by hand.
 
-`runtime.version` stores the primary version as dotted numbers. Setup scripts add upstream tag prefixes when constructing URLs; package pins keep full FreeBSD revisions and epochs. A top-level `sha256` pins downloaded archives. The sync tool exports `VERSION` and `VERSION_SHA256` to setup scripts.
+## Adding or changing a runtime
 
-Base revisions and child rebases are managed manually. Sync waits for ready builds in the configured pools. Stay Current can roll eligible services forward as soon as a template is ready. A failed build for an already-applied definition requires operator intervention.
+1. Copy a similar directory under `catalog/` and set `runtime.name` to the new directory name.
+2. Set `runtime.parent` to the enabled base and list the pools that should build it.
+3. Put FreeBSD packages in `runtime.packages`. Put fetched files, symlinks and other build steps in `setup/` scripts or `rootfs/` files, and register each one in the manifest.
+4. Put fixed variables in `runtime.envs` and variables the service must supply in `runtime.required_envs`.
+5. Fill in the presentation fields (`display_name`, `description`, icon, examples). They are not part of the definition hash.
+6. Add smoke tests with absolute paths; their `PATH` may not include `/usr/local/bin`.
+7. Add a `README.md` with operator notes, and a `SKILL.md` if agents need runtime-specific guidance.
+8. Run `validate` and the tests.
 
-## RPC and service operations
+[CLAUDE.md](CLAUDE.md) has the full conventions, including entrypoint scripts and what a cell can write.
 
-The active base pins Lua 5.4, POSIX bindings and the shared RPC library. PocketBase, Pocket ID, PostgreSQL and MariaDB declare `runtime.rpc`; other applications can opt in. An empty `rpc` means no management operations.
+## Runtime RPC
 
-Read [`RPC.md`](RPC.md) before adding an adapter, and [`service-operations.md`](../docs/service-operations.md) for the full backend/frontend contract. Key rules:
+A runtime can expose management operations (for example creating database users or setting an administrator password) in the console's Actions page. It does so with an RPC adapter: a Lua script named in `runtime.rpc` that answers the `describe`, `inspect`, `read` and `invoke` verbs as UID 1000 inside the jail, using the shared SDK in the base. MariaDB, Odoo, PocketBase, Pocket ID, PostgreSQL and WordPress declare adapters; an empty `rpc` means no operations. Initial account setup happens through these actions, not through required environment variables.
 
-- Keep the four CLI verbs `describe`, `inspect`, `read` and `invoke`, protocol 1. Requests arrive on stdin; IDs are JSON object keys.
-- Run as UID 1000. Use absolute executables and literal argv; never interpolate input into shell source.
-- Expose readiness separately from listener readiness. Initial account setup happens through actions, not required environment variables.
-- Message operations (`type: "message"`) are instruction cards with an optional service-relative link; Continue only acknowledges the instructions.
-- Table actions reference operation keys and bind immutable input fields to columns; resolve targets by opaque row ID and recheck identity before mutation.
+[RPC.md](RPC.md) specifies the protocol, descriptors, forms, tables and the jail constraints an adapter must handle.
 
-The rollout order is: backend migration → rebuilt runner → frontend → base runtime → child runtime → redeploy services. Applying files alone does not update existing cells.
+## What is not in this repository
 
-## Application notes
+Build records (`runtime_versions`), definition hashes, build status, snapshots, record IDs and timestamps are operational state in the backend. The catalog is configuration only. The tool checks the target's schema and refuses fields it does not recognize instead of dropping them.
 
-### PostgreSQL
+## Contributing
 
-PostgreSQL's initial administrator is configured through its post-install action, not a required credential variable. Its entrypoint waits without a listener until initialization completes, then enables TCP and `/tmp/postgres` sockets. Actions expose database users and databases: create/change/delete users, optionally create a matching database, and create/delete databases with dependency checks. The `postgres` administrator is protected and uses Set admin password. See [`catalog/postgresql/README.md`](catalog/postgresql/README.md).
+Issues and pull requests are welcome. Before opening a pull request, run `python3 runtime.py validate catalog` and the unit tests, and follow [CLAUDE.md](CLAUDE.md). Keep each change focused on one runtime or one tool where possible. Note in the pull request anything you could only test on Linux, since FreeBSD jail behavior can differ.
 
-### MariaDB
+## Security
 
-MariaDB provides a reusable root-password action, a private Unix socket and no required credential variable. Actions expose Database users and Databases with the same matching-database option. Accounts use the `%` host wildcard; grants apply only to the requested literal database. See [`catalog/mariadb/README.md`](catalog/mariadb/README.md) and its opt-in MariaDB 11.8 integration test.
-
-### PocketBase
-
-PocketBase is a child of the base with no extra packages: its binary is static. The `angelbase-pocketbase` entrypoint runs as UID 1000, creates `/srv/data/pb_data`, `/srv/data/pb_hooks` and `/srv/data/pb_public`, and serves on `0.0.0.0:$PORT`. Attach a volume at `/srv/data` for persistence. See [`pocketbase-freebsd-build`](../pocketbase-freebsd-build) for the binary and [`catalog/pocketbase/README.md`](catalog/pocketbase/README.md) for the setup action.
-
-### Vaultwarden
-
-Vaultwarden uses the FreeBSD build from [`vaultwarden-freebsd-build`](../vaultwarden-freebsd-build) and the matching web vault. The entrypoint sets `ROCKET_ADDRESS=0.0.0.0` and `ROCKET_PORT` from `PORT`; `DATA_FOLDER` is `/srv/data`, `WEB_VAULT_FOLDER` is `/usr/local/share/web-vault`, and `DATABASE_URL` defaults to SQLite with optional PostgreSQL. Attach a volume at `/srv/data`. See [`catalog/vaultwarden/README.md`](catalog/vaultwarden/README.md).
-
-### WordPress
-
-WordPress runs lighttpd and PHP-FPM with a pinned read-only core, a persistent `wp-content` volume, WP-CLI and Lua actions. MariaDB stays in a separate private service; the user supplies database credentials. A shared service selector chooses the MariaDB private endpoint with namespace, network and runtime checks. See [`catalog/wordpress/README.md`](catalog/wordpress/README.md).
-
-### Pocket ID
-
-Pocket ID exposes a message operation with an **Open Pocket ID setup** link to the service's `/setup` path. The frontend resolves the current public HTTPS address; the runtime never supplies a hostname. Deploy the message-capable backend, rebuilt runner and frontend before applying `catalog/pocketid`. See [`RPC.md`](RPC.md#message-operations-and-application-setup-links).
-
-### workerd
-
-The `workerd` runtime uses the FreeBSD build from [`workerd-freebsd-build`](../workerd-freebsd-build). It supports Cloudflare Workers-style bindings through the `wrangler.jsonc` configuration; see the example service in [`workerd-example-service`](../workerd-example-service).
-
-## Tests
-
-```sh
-python3 -m unittest discover -s tests -t . -v
-```
-
-Focused suites:
-
-```sh
-python3 -m unittest -v tests.test_lua_rpc
-python3 -m unittest -v tests.test_lua_rpc_tables
-python3 -m unittest -v tests.test_postgresql_rpc tests.test_mariadb_rpc
-python3 -m unittest -v tests.test_service_field
-```
-
-Native integration tests need the real application:
-
-```sh
-# PostgreSQL 18
-docker build -t angelbase-postgres-tables-test:18 tests/postgresql-tables
-ANGELBASE_POSTGRES_TABLES_IMAGE=angelbase-postgres-tables-test:18 \
-  python3 -m unittest -v tests.test_postgresql_tables
-
-# MariaDB 11.8
-docker build -t angelbase-mariadb-tables-test:11.8 tests/mariadb-tables
-ANGELBASE_MARIADB_TABLES_IMAGE=angelbase-mariadb-tables-test:11.8 \
-  python3 -m unittest -v tests.test_mariadb_tables
-```
-
-The PocketBase integration test uses the installed CLI with temporary data and a local server; it skips when the CLI is unavailable. WordPress has its own native PHP 8.5/FPM, lighttpd and MariaDB checks in [`catalog/wordpress/README.md`](catalog/wordpress/README.md). A passing Linux/container test does not validate FreeBSD jail devices, peer authentication or permissions; verify on a real runner.
-
-## Operational boundary
-
-`runtime_versions`, definition hashes, build status, snapshots, record IDs and timestamps are operational state in PocketBase, not in this repository. The catalog is configuration. See [`runtime-versioning.md`](../docs/runtime-versioning.md) for the boundary and verification rules.
-
-The tool checks the server schema and refuses unrecognized fields rather than silently dropping configuration. Optional fields such as `compiled_default`, `target_binary_example` and `target_binary_example_editor` are supported when the target exposes them; `audit_policy` may be absent. A manifest must match its target schema.
-
-## Related repositories
-
-| Repository | Role |
-|---|---|
-| `backend` | `runtimes` and `runtime_versions` collections, validation hooks, build queue |
-| `runner` | Builds templates, runs cells, retires versions |
-| `frontend` | Runtime cards, service creation, Actions UI |
-| `user-docs` | End-user runtime documentation |
-| `docs` | [`runtime-versioning.md`](../docs/runtime-versioning.md), [`service-operations.md`](../docs/service-operations.md) |
-| `pocketbase-freebsd-build`, `vaultwarden-freebsd-build`, `workerd-freebsd-build`, `wkhtmltopdf-freebsd-build` | FreeBSD binaries used by catalog entries |
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Do not open public issues for them.
 
 ## License
 
-BSD-3-Clause. See [LICENSE](LICENSE).
-
-The catalog tooling and manifests are covered by this repository's BSD-3-Clause license, except where a file or asset states otherwise. Runtime contents include third-party software under its own licenses; each runtime's README and the upstream packages carry those terms.
+BSD-3-Clause; see [LICENSE](LICENSE). Runtimes install third-party software under its own licenses.
