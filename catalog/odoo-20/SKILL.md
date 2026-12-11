@@ -13,6 +13,7 @@ A business app suite with its own web and database manager. It runs as a public 
 - **Ask once, up front,** only for the custom addons repository. Use the repository the user names; it is mounted at `/srv` and loaded as an addons path. If they have none, ask for one; do not invent a URL. For a technical user, add the defaults you will use in the same message.
 - **No database name, Odoo administrator email, or Odoo administrator password.** Odoo's database manager collects those in the browser. Do not ask for them.
 - **The database manager password is generated.** Leave out `--manager-password` and abcli prints one once. Keep it for the next step and show it to the user.
+- **Never use `postgres` as Odoo's database user.** Odoo 20 aborts at startup with `Using the database user 'postgres' is a security risk, aborting.` Create a dedicated role such as `odoo` with `CREATEDB`; the `postgres` administrator is only used to grant that privilege. Use the dedicated role in **Connect database**.
 - **The websocket port and route are defaults.** A new service starts with additional port slot 1 on `8072` and `/websocket` routed to it. Do not add them; to omit them, pass `--no-additional-ports` at create.
 
 ## Create and set up
