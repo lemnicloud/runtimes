@@ -4,8 +4,9 @@
 pull exports to a NEW directory. plan is read-only. apply and sync require --write.
 sync applies in dependency order and waits for runtime template builds.
 rebase CATALOG BASE updates all local non-base parents; --dry-run previews it.
-Credentials: ANGELBASE_TOKEN, --password-file, ../passwd, or a hidden password prompt.
-Default superuser email: syahrial@lemniskett.moe; override with --email.
+Credentials: ANGELBASE_TOKEN, or a superuser email (--email or ANGELBASE_EMAIL)
+with --password-file, ANGELBASE_PASSWORD_FILE or a hidden password prompt.
+The backend is --url, ANGELBASE_URL or https://angelbase.ai.id.
 """
 import argparse
 import getpass
@@ -37,6 +38,7 @@ VERSION = r'[A-Za-z0-9][A-Za-z0-9._+,-]{0,127}'
 SHA256 = r'[0-9a-f]{64}'
 SETUP_PIN = re.compile(rf"\A# angelbase runtime pin\nexport VERSION='({VERSION})'\n(?:export VERSION_SHA256='({SHA256})'\n)?")
 ROUTE_PATH = re.compile(r'^(/[A-Za-z0-9._~-]+)+$')
+DEFAULT_URL = 'https://angelbase.ai.id'
 RESERVED_ROUTE_PATHS = ('/.well-known/angelbase', '/.well-known/acme-challenge')
 MAX_DEFAULT_PORTS = 9
 MAX_DEFAULT_ROUTES = 20
@@ -175,6 +177,16 @@ def validation_details(error):
         error.close()
 
 
+def add_credential_arguments(parser):
+    """Add the backend and superuser options shared by the command-line tools."""
+    parser.add_argument('--url', default=os.environ.get('ANGELBASE_URL') or DEFAULT_URL,
+                        help=f'backend origin (default: ANGELBASE_URL, else {DEFAULT_URL})')
+    parser.add_argument('--email', default=os.environ.get('ANGELBASE_EMAIL') or None,
+                        help='superuser email when ANGELBASE_TOKEN is unset (default: ANGELBASE_EMAIL)')
+    parser.add_argument('--password-file', default=os.environ.get('ANGELBASE_PASSWORD_FILE') or None,
+                        help='superuser password file (default: ANGELBASE_PASSWORD_FILE; otherwise prompt)')
+
+
 class API:
     def __init__(self, url, email=None, password_file=None):
         self.url = url.rstrip('/')
@@ -184,10 +196,9 @@ class API:
         self.token = os.environ.get('ANGELBASE_TOKEN', '')
         if not self.token:
             if not email:
-                raise ConfigError('--email is required without ANGELBASE_TOKEN')
-            password_path = Path(password_file) if password_file else Path('../passwd')
-            if password_file or password_path.is_file():
-                password = password_path.read_text().rstrip('\r\n')
+                raise ConfigError('--email or ANGELBASE_EMAIL is required without ANGELBASE_TOKEN')
+            if password_file:
+                password = Path(password_file).read_text().rstrip('\r\n')
             else:
                 password = getpass.getpass('Superuser password: ')
             self.token = self.request('POST', '/api/collections/_superusers/auth-with-password', {'identity': email, 'password': password})['token']
@@ -600,10 +611,7 @@ def main():
     parser.add_argument('directory', type=Path, help='catalog or single runtime directory; pull uses a new export destination')
     parser.add_argument('base', nargs='?', help='target base name, required for rebase')
     parser.add_argument('--dry-run', action='store_true', help='preview local rebase changes without writing')
-    parser.add_argument('--url', default='https://angelbase.ai.id')
-    parser.add_argument('--email', default='syahrial@lemniskett.moe',
-                        help='superuser email (default: %(default)s)')
-    parser.add_argument('--password-file', help='password file (default: ../passwd relative to the working directory, if present; otherwise prompt)')
+    add_credential_arguments(parser)
     parser.add_argument('--write', action='store_true', help='required to apply changes')
     args = parser.parse_args()
     if args.command == 'rebase' and not args.base:

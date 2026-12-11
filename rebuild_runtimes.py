@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from runtime import API, ConfigError
+from runtime import API, ConfigError, add_credential_arguments
 
 WEEKLY = Path(__file__).resolve().parent / 'weekly-rebuilds.json'
 
@@ -52,10 +52,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('schedule', nargs='?', type=Path, default=WEEKLY,
                         help='JSON array of runtime names (default: %(default)s)')
-    parser.add_argument('--url', default='https://angelbase.ai.id')
-    parser.add_argument('--email', default='syahrial@lemniskett.moe',
-                        help='superuser email (default: %(default)s)')
-    parser.add_argument('--password-file', help='password file (default: ../passwd relative to the working directory, if present; otherwise prompt)')
+    add_credential_arguments(parser)
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     try:

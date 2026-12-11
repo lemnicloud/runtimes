@@ -1,3 +1,4 @@
+import argparse
 import copy
 import io
 import json
@@ -375,20 +376,28 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual(runtime.main(), 0)
         self.assertEqual(runtime.read_json(path)['runtime']['parent'], 'base')
 
-    def test_auth_default_password_file_override_and_prompt(self):
+    def test_auth_environment_defaults_password_file_and_prompt(self):
         work = self.root/'work'; work.mkdir()
-        default = self.root/'passwd'; default.write_text('default-canary\n')
-        override = work/'explicit'; override.write_text('override-canary\n')
+        (self.root/'passwd').write_text('stray-canary\n')
+        explicit = work/'explicit'; explicit.write_text('explicit-canary\n')
+        environment = {'ANGELBASE_TOKEN': '', 'ANGELBASE_URL': 'https://env.example.com', 'ANGELBASE_EMAIL': 'env@example.com', 'ANGELBASE_PASSWORD_FILE': str(explicit)}
+        with patch.dict('runtime.os.environ', environment):
+            parser = argparse.ArgumentParser(); runtime.add_credential_arguments(parser)
+            args = parser.parse_args([])
+        self.assertEqual((args.url, args.email, args.password_file), ('https://env.example.com', 'env@example.com', str(explicit)))
+        with patch.dict('runtime.os.environ', {}, clear=True):
+            parser = argparse.ArgumentParser(); runtime.add_credential_arguments(parser)
+            args = parser.parse_args([])
+        self.assertEqual((args.url, args.email, args.password_file), (runtime.DEFAULT_URL, None, None))
         with patch.dict('runtime.os.environ', {'ANGELBASE_TOKEN': ''}), patch('runtime.Path', side_effect=lambda value: work/value), patch.object(runtime.API, 'request', return_value={'token':'auth-token'}) as request, patch('runtime.getpass.getpass', return_value='prompt-canary') as prompt:
-            runtime.API('https://example.com', 'user@example.com')
-            self.assertEqual(request.call_args.args[2]['password'], 'default-canary')
-            prompt.assert_not_called()
-            runtime.API('https://example.com', 'user@example.com', 'explicit')
-            self.assertEqual(request.call_args.args[2]['password'], 'override-canary')
-            default.unlink()
+            with self.assertRaises(runtime.ConfigError):
+                runtime.API('https://example.com')
+            request.assert_not_called()
             runtime.API('https://example.com', 'user@example.com')
             self.assertEqual(request.call_args.args[2]['password'], 'prompt-canary')
             prompt.assert_called_once()
+            runtime.API('https://example.com', 'user@example.com', 'explicit')
+            self.assertEqual(request.call_args.args[2]['password'], 'explicit-canary')
             with self.assertRaises(FileNotFoundError):
                 runtime.API('https://example.com', 'user@example.com', 'missing')
             self.assertEqual(prompt.call_count, 1)
