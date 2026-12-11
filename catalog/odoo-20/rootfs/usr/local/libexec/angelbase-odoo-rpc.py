@@ -336,11 +336,8 @@ def read():
 
 
 def read_manager():
-    try:
-        state = _read_state() or {}
-        is_set = bool(state.get('manager_password_hash'))
-    except Failure:
-        is_set = False
+    # The conf hash wins over state: Odoo's database manager rotates it there.
+    is_set = bool(_admin_hash())
     return {'protocol': 1, 'values': {}, 'fields': {'manager_password': {'is_set': is_set}}}
 
 
@@ -356,7 +353,8 @@ def configure(request):
     with _locked():
         _ensure_root()
         previous = _read_state() or {}
-        manager_hash = previous.get('manager_password_hash')
+        # Conf wins over state (see read_manager); writing it back syncs state.
+        manager_hash = _admin_hash()
         state = {
             'format': 1,
             'database': endpoint,
