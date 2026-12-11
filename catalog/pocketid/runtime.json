@@ -34,8 +34,8 @@
     "private": false,
     "required_envs": {
       "DB_CONNECTION_STRING": {
-        "default": "/srv/data/pocket-id.db",
-        "description": "Database URL for storing Pocket ID data, supports path for SQLite and postgresql://.",
+        "default": "/srv/data",
+        "description": "Where Pocket ID stores its data: the folder for its SQLite database (pocket-id.db), or a postgresql:// URL.",
         "immutable": false,
         "secret": false
       },
