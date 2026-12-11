@@ -12,7 +12,7 @@ local function protected(s)
     return s == 'postgres' or s == 'template0' or s == 'template1' or s:sub(1,#prefix) == prefix
 end
 local function args(commands, transaction, utility)
-    local a = {'/usr/bin/env','-i','PATH=/usr/local/bin:/usr/bin:/bin','PGCONNECT_TIMEOUT=5','PGCLIENTENCODING=UTF8','/usr/local/bin/psql','-X','-w','-q','-A','-t','-h','/tmp/postgres','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres','-v',utility and 'ON_ERROR_STOP=0' or 'ON_ERROR_STOP=1'}
+    local a = {'/usr/bin/env','-i','PATH=/usr/local/bin:/usr/bin:/bin','PGCONNECT_TIMEOUT=5','PGCLIENTENCODING=UTF8','/usr/local/bin/psql','-X','-w','-q','-A','-t','-h','/tmp','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres','-v',utility and 'ON_ERROR_STOP=0' or 'ON_ERROR_STOP=1'}
     if transaction then a[#a+1] = '-1' end
     a[#a+1] = '-c'; a[#a+1] = "SET standard_conforming_strings=on; SET lock_timeout='5s'; SET statement_timeout='15s';"
     for _, command in ipairs(commands) do a[#a+1] = '-c'; a[#a+1] = command end

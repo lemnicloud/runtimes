@@ -17,7 +17,7 @@ A business app suite with its own web and database manager. It runs as a public 
 
 ## Create and set up
 
-1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password and save the generated value; Odoo uses it to create its database. The `postgres` administrator works, or create a dedicated account with `user.create` (`--create-database=false`) and grant `CREATEDB` with `service exec`; Odoo's database manager needs it:
+1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password. Odoo 20 refuses to start as the `postgres` database user, so create a dedicated account with `user.create` (`--create-database=false`) and grant `CREATEDB`; Odoo's database manager needs it:
 ```json
 ["--namespace", "<slug>", "action", "run", "odoo-db", "user.create", "--table", "users", "--username", "odoo", "--create-database=false"]
 ["--namespace", "<slug>", "service", "exec", "odoo-db", "--", "psql -U postgres -c 'ALTER ROLE odoo CREATEDB;'"]
@@ -35,9 +35,9 @@ Use that account's generated password in **Connect database**.
 ```json
 ["--namespace", "<slug>", "service", "deploy", "odoo", "--detach"]
 ```
-4. Connect the database. Use the `postgres` administrator, or the dedicated account from step 1 (its name and password):
+4. Connect the database with the dedicated account from step 1 (its name and password):
 ```json
-["--namespace", "<slug>", "action", "run", "odoo", "database.configure", "--database", "odoo-db", "--database-user", "postgres", "--database-password", "<saved PostgreSQL password>"]
+["--namespace", "<slug>", "action", "run", "odoo", "database.configure", "--database", "odoo-db", "--database-user", "odoo", "--database-password", "<saved PostgreSQL password>"]
 ```
 5. Set the database manager password. Leave out the flag to generate it; the run prints it once. Show it to the user and keep it for the next step.
 ```json
@@ -74,6 +74,6 @@ Use that account's generated password in **Connect database**.
 
 - **Service stays starting and serves nothing:** the database connection or manager password isn't saved yet. `action list odoo` shows the next step.
 - **Database connection fails:** both services must share the network, the PostgreSQL version must be 12 or newer, and the user and password must match. The runtime checks the connection but not database privileges.
-- **Database manager refuses to create or restore:** the PostgreSQL account lacks the needed privilege. Use the `postgres` administrator, or a role with `CREATEDB`, for a technical user.
+- **Database manager refuses to create or restore:** the PostgreSQL account lacks `CREATEDB`. Grant it with `service exec` and `psql -U postgres -c 'ALTER ROLE <user> CREATEDB;'`. Odoo cannot run as the `postgres` user.
 - **`/websocket` returns 503 or 502:** the additional port or route is missing, or the deploy hasn't applied it. Check `service show` and `route list`, then redeploy.
 - **Manager password lost:** generate a new one with `manager.password` and restart; the old one stops working.

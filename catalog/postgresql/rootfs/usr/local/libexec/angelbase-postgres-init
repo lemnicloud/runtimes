@@ -31,12 +31,12 @@ unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGPASSWORD PGPASSFILE PGOPTIONS
 export PGCONNECT_TIMEOUT=5
 if [ -s "$PGDATA/PG_VERSION" ]; then
     phase local_auth
-    psql -X -w -h /tmp/postgres -p "${PORT:-5432}" -U postgres -d postgres \
+    psql -X -w -h /tmp -p "${PORT:-5432}" -U postgres -d postgres \
         -v ON_ERROR_STOP=1 -c 'SELECT 1' > /dev/null
     phase password_change
     # psql encrypts before sending ALTER ROLE. Password text is never SQL or argv.
     printf '%s\n%s\n' "$password" "$password" | \
-        psql -X -w -h /tmp/postgres -p "${PORT:-5432}" -U postgres -d postgres \
+        psql -X -w -h /tmp -p "${PORT:-5432}" -U postgres -d postgres \
         -v ON_ERROR_STOP=1 -c "SET password_encryption = 'scram-sha-256'" -c '\password postgres'
     unset password
     phase ready
@@ -69,12 +69,12 @@ mv "$stage" "$PGDATA"
 stage=
 phase waiting_for_server
 attempt=0
-while ! pg_isready -q -h /tmp/postgres -p "${PORT:-5432}" -d postgres -U postgres; do
+while ! pg_isready -q -h /tmp -p "${PORT:-5432}" -d postgres -U postgres; do
     attempt=$((attempt + 1))
     [ "$attempt" -lt 60 ] || exit 1
     sleep 1
 done
 phase local_auth
-psql -X -w -h /tmp/postgres -p "${PORT:-5432}" -U postgres -d postgres \
+psql -X -w -h /tmp -p "${PORT:-5432}" -U postgres -d postgres \
     -v ON_ERROR_STOP=1 -c 'SELECT 1' > /dev/null
 phase ready

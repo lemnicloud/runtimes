@@ -9,7 +9,7 @@ local function exists(path)
 end
 local function available()
     if not exists(data..'/PG_VERSION') then return exists('/tmp/postgres/awaiting-setup') end
-    return process.run({'/usr/local/bin/pg_isready','-q','-h','/tmp/postgres','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres'},'')
+    return process.run({'/usr/local/bin/pg_isready','-q','-h','/tmp','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres'},'')
 end
 local failures={
     launching={'initializer_unavailable','The initializer could not start. Check that lockf and the initializer script are installed and executable.'},
@@ -30,7 +30,7 @@ local options={
     descriptor='/usr/local/share/angelbase/postgresql/descriptor.json',
     inspect=function()
         local ready=available()
-        local dbready=exists(data..'/PG_VERSION') and process.run({'/usr/local/bin/pg_isready','-q','-h','/tmp/postgres','-p',os.getenv('PORT') or '5432'},'')
+        local dbready=exists(data..'/PG_VERSION') and process.run({'/usr/local/bin/pg_isready','-q','-h','/tmp','-p',os.getenv('PORT') or '5432'},'')
         return {protocol=1,status=ready and 'ready' or 'starting',tables={users={available=dbready},databases={available=dbready}},operations={
             ['database.create']={available=dbready},['database.delete']={available=dbready},
             ['user.create']={available=dbready},['password.change']={available=dbready},['user.delete']={available=dbready},

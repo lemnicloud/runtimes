@@ -67,9 +67,9 @@ A left-out password is generated and printed once. Destructive actions need the 
 ["--namespace", "<slug>", "action", "run", "pg", "database.delete", "--table", "databases", "--row", "<row id>", "--confirm", "--yes"]
 ```
 
-Run SQL with `service exec`: `psql` connects as `postgres` without a password. Read freely; get the user's yes before changing data, grants or ownership. An import up to 1 MB goes in with `--stdin`; a larger one, in the console's Shell tab.
+Run SQL with `service exec`: `psql -U postgres` connects without a password. Read freely; get the user's yes before changing data, grants or ownership. An import up to 1 MB goes in with `--stdin`; a larger one, in the console's Shell tab.
 ```json
-["--namespace", "<slug>", "service", "exec", "pg", "--", "psql -c '\\l'"]
+["--namespace", "<slug>", "service", "exec", "pg", "--", "psql -U postgres -c '\\l'"]
 ```
 
 ## Backups
@@ -79,7 +79,7 @@ Snapshots are crash-consistent volume copies; take one before deleting data. Res
 ["--namespace", "<slug>", "snapshot", "create", "pg-data", "<name>"]
 ["--namespace", "<slug>", "snapshot", "restore", "pg-data", "<snapshot>", "--name", "<new volume>"]
 ```
-For a logical dump, `service exec pg -- "pg_dump <database>"` prints it, up to 1 MB; a larger one, the user runs in the Shell tab.
+For a logical dump, `service exec pg -- "pg_dump -U postgres <database>"` prints it, up to 1 MB; a larger one, the user runs in the Shell tab.
 
 ## Troubleshooting
 
@@ -87,7 +87,7 @@ For a logical dump, `service exec pg -- "pg_dump <database>"` prints it, up to 1
 - App can't reach the host: same network, endpoint from `network services`.
 - Password authentication failed: wrong or unencoded password. Reset it with `password.change` and update the secret.
 - Unsupported authentication method: the driver is too old for SCRAM-SHA-256. Upgrade it.
-- Delete blocked by active connections: actions never close them. Stop the apps using it, or, with the user's yes, end the sessions with `service exec` (`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '<db>'`).
+- Delete blocked by active connections: actions never close them. Stop the apps using it, or, with the user's yes, end the sessions with `service exec` (`psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '<db>'"`).
 - `user.create` fails without detail: the name exists or is invalid.
 - "This user changed" or "This database changed": read the table again for the new row ID.
 - `user.create` ends `execution_unknown`: the database may exist with a hidden user that can't log in. Check `action table pg databases`, inspect with `service exec`, and fix it only with the user's yes before any retry.

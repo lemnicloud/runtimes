@@ -8,9 +8,9 @@ first administrator.
 ## Create a service
 
 1. Create a PostgreSQL service, set its administrator password, and create a
-   dedicated PostgreSQL account for Odoo. The account must have `CREATEDB`:
-   Odoo's database manager creates the database. The service's `postgres`
-   administrator works. For a dedicated role, create it with the PostgreSQL
+   dedicated PostgreSQL account for Odoo. Odoo 20 refuses to start as the
+   `postgres` database user, so this must be a different role with `CREATEDB`;
+   Odoo's database manager creates the database. Create it with the PostgreSQL
    **Create user** action (`--create-database=false`), then grant the privilege
    in the service's shell:
    ```sh
@@ -23,7 +23,7 @@ first administrator.
    a volume at `.odoo`.
 3. Deploy and complete **Connect database**:
    - Database host: the PostgreSQL service (or a custom private endpoint)
-   - Database user: `postgres`, or the dedicated account with `CREATEDB`
+   - Database user: the dedicated account with `CREATEDB` (not `postgres`)
    - Database password
 4. Complete **Set database manager password**, and save it.
 5. Open **Open Odoo database manager**, enter the saved manager password, and

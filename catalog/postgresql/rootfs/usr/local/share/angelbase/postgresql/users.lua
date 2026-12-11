@@ -5,7 +5,7 @@ local M={invoke={}}
 local function lit(s) return "'"..s:gsub("'","''").."'" end
 local function ident(s) return '"'..s:gsub('"','""')..'"' end
 local function args(commands,transaction)
-    local a={'/usr/local/bin/psql','-X','-w','-q','-A','-t','-h','/tmp/postgres','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'}
+    local a={'/usr/local/bin/psql','-X','-w','-q','-A','-t','-h','/tmp','-p',os.getenv('PORT') or '5432','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'}
     if transaction then a[#a+1]='-1' end
     a[#a+1]='-c';a[#a+1]="SET standard_conforming_strings=on; SET password_encryption='scram-sha-256';"
     for _,c in ipairs(commands) do a[#a+1]='-c';a[#a+1]=c end
