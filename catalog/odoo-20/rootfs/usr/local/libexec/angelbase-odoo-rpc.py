@@ -7,6 +7,7 @@ administrator. Passwords are never returned and never enter argv.
 """
 import fcntl
 import json
+import math
 import os
 import re
 import stat
@@ -22,7 +23,23 @@ LOCK = ROOT / '.angelbase-odoo.lock'
 DEFAULT_PORT = 8069
 MAX_REQUEST = 262144
 DEFAULT_LIMIT_TIME_REAL = 120
+# Odoo kills an HTTP worker once a request runs limit_time_real seconds, and
+# treats 0 as an immediate timeout rather than no limit, so keep a floor.
+MIN_LIMIT_TIME_REAL = 30
 MAX_LIMIT_TIME_REAL = 86400
+# The runtime's minimum memory (runtime.json min_memory_mb), used when the cell
+# does not report its own reservation.
+FALLBACK_MEMORY_MB = 1024
+# Odoo's deployment guide sizes each worker process at about 325 MB: 80% light
+# requests near 150 MB and 20% heavy ones near 1 GB (0.8*150 + 0.2*1024).
+PROCESS_MEMORY_MB = 325
+# Odoo measures limit_memory_soft against virtual size, which on FreeBSD also
+# counts mapped libraries and allocator reservations. Below this a worker
+# would recycle after nearly every request and reload its registry each time.
+MIN_LIMIT_MEMORY_SOFT_MB = 512
+# PostgreSQL connections one Odoo instance may open across all its pools.
+DB_CONNECTION_BUDGET = 32
+MIN_DB_MAXCONN = 2
 ENDPOINT = re.compile(r'^(?:\[([^\]]+)\]|([A-Za-z0-9._-]+)):([1-9][0-9]{0,4})$')
 HASH_LINE = re.compile(r'^\s*admin_passwd\s*=\s*(\S.*?)\s*$', re.MULTILINE)
 
@@ -221,20 +238,25 @@ def _locked():
 
 
 def _cpu():
+    # Fractional reserved CPUs (for example 0.5 or 1.5), or None when the cell
+    # does not report a valid reservation. Never the host's CPU count.
     raw = os.environ.get('ANGEL_CPU', '').strip()
     try:
         value = float(raw)
     except ValueError:
-        value = float(os.cpu_count() or 1)
-    if not value > 0:
-        value = float(os.cpu_count() or 1)
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
     return value
 
 
-def _workers():
-    # Every reserved CPU gets two prefork HTTP workers. The platform reports
-    # fractional reservations (for example 0.5 or 1.5) through ANGEL_CPU.
-    return max(1, int(_cpu() * 2))
+def _memory_mb():
+    # Reserved memory in MiB, or None when the cell does not report it.
+    raw = os.environ.get('ANGEL_MEMORY', '').strip()
+    if not re.fullmatch(r'[0-9]{1,9}', raw):
+        return None
+    value = int(raw)
+    return value if value > 0 else None
 
 
 def _gevent_port():
@@ -247,12 +269,49 @@ def _gevent_port():
     return 0
 
 
+def _other_processes(gevent_port):
+    # Worker processes beside the HTTP workers: one cron worker
+    # (max_cron_threads = 1) and the gevent worker when slot 1 is set. The
+    # prefork master loads no registry and is not counted.
+    return 1 + (1 if gevent_port else 0)
+
+
+def _workers(gevent_port):
+    cpu = _cpu()
+    memory = _memory_mb()
+    if cpu is None or memory is None:
+        # Without the cell's reservation, run one HTTP worker.
+        return 1
+    others = _other_processes(gevent_port)
+    # Two prefork HTTP workers per reserved CPU, capped by how many ~325 MB
+    # processes fit in the cell beside the cron and gevent workers, and by
+    # the connection budget at the minimum pool size.
+    by_cpu = int(cpu * 2)
+    by_memory = memory // PROCESS_MEMORY_MB - others
+    by_connections = DB_CONNECTION_BUDGET // MIN_DB_MAXCONN - others
+    return max(1, min(by_cpu, by_memory, by_connections))
+
+
+def _memory_limits(workers, gevent_port):
+    # Per-process limits in bytes. Each HTTP, cron and gevent worker gets an
+    # equal share of the cell, so Odoo recycles a worker after its request
+    # before the workers together reach the cell's cap. The hard limit keeps
+    # Odoo's default 5:4 ratio to the soft limit (2560:2048 MB); upstream
+    # applies it only on Linux, so on FreeBSD the soft limit is what recycles.
+    memory = _memory_mb() or FALLBACK_MEMORY_MB
+    share = memory // (workers + _other_processes(gevent_port))
+    soft = max(MIN_LIMIT_MEMORY_SOFT_MB, share)
+    hard = soft * 5 // 4
+    return soft * 1024 * 1024, hard * 1024 * 1024
+
+
 def _db_maxconn(workers, gevent_port):
     # Keep one Odoo instance's PostgreSQL connections under a fixed budget.
     # Every HTTP, gevent and cron process has its own pool, so more workers
-    # mean fewer connections per pool.
-    pools = workers + (1 if gevent_port else 0) + 1
-    return max(2, min(8, 32 // pools))
+    # mean fewer connections per pool. _workers keeps this at the minimum or
+    # above.
+    pools = workers + _other_processes(gevent_port)
+    return max(MIN_DB_MAXCONN, min(8, DB_CONNECTION_BUDGET // pools))
 
 
 def _limit_time_real(state):
@@ -261,9 +320,11 @@ def _limit_time_real(state):
         value = int(value)
     except (TypeError, ValueError):
         value = DEFAULT_LIMIT_TIME_REAL
-    if not 0 <= value <= MAX_LIMIT_TIME_REAL:
+    if value > MAX_LIMIT_TIME_REAL:
         value = DEFAULT_LIMIT_TIME_REAL
-    return value
+    # A value saved before the floor existed (such as 0) would kill every HTTP
+    # worker; raise it so the service starts.
+    return max(MIN_LIMIT_TIME_REAL, value)
 
 
 def _conf_text(state, manager_hash):
@@ -271,9 +332,10 @@ def _conf_text(state, manager_hash):
     user = _text(state.get('database_user'), 'database user', 63)
     password = _password(state.get('database_password'), 'database password')
     service_port = _port()
-    workers = _workers()
     gevent_port = _gevent_port()
+    workers = _workers(gevent_port)
     db_maxconn = _db_maxconn(workers, gevent_port)
+    memory_soft, memory_hard = _memory_limits(workers, gevent_port)
     lines = [
         '# Generated by the AngelBase Odoo runtime. Do not edit this file;',
         '# it is rewritten from Actions and on every service start.',
@@ -291,6 +353,8 @@ def _conf_text(state, manager_hash):
         'limit_time_cpu = 86400',
         f'limit_time_real = {_limit_time_real(state)}',
         'limit_time_real_cron = 86400',
+        f'limit_memory_soft = {memory_soft}',
+        f'limit_memory_hard = {memory_hard}',
         f'workers = {workers}',
         'max_cron_threads = 1',
         f'gevent_workers = {1 if gevent_port else 0}',
@@ -391,16 +455,9 @@ def configure_manager(request):
 def read_server():
     try:
         state = _read_state() or {}
-        value = state.get('limit_time_real', DEFAULT_LIMIT_TIME_REAL)
     except Failure:
-        value = DEFAULT_LIMIT_TIME_REAL
-    try:
-        value = int(value)
-    except (TypeError, ValueError):
-        value = DEFAULT_LIMIT_TIME_REAL
-    if not 0 <= value <= MAX_LIMIT_TIME_REAL:
-        value = DEFAULT_LIMIT_TIME_REAL
-    return {'protocol': 1, 'values': {'limit_time_real': value}, 'fields': {}}
+        state = {}
+    return {'protocol': 1, 'values': {'limit_time_real': _limit_time_real(state)}, 'fields': {}}
 
 
 def configure_server(request):
@@ -411,8 +468,8 @@ def configure_server(request):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or float(value) != int(value):
         _fail('validation_failed', 'Check the request timeout.')
     value = int(value)
-    if not 0 <= value <= MAX_LIMIT_TIME_REAL:
-        _fail('validation_failed', f'The request timeout must be between 0 and {MAX_LIMIT_TIME_REAL} seconds.')
+    if not MIN_LIMIT_TIME_REAL <= value <= MAX_LIMIT_TIME_REAL:
+        _fail('validation_failed', f'The request timeout must be between {MIN_LIMIT_TIME_REAL} and {MAX_LIMIT_TIME_REAL} seconds.')
     with _locked():
         _ensure_root()
         state = _read_state()
