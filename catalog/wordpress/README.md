@@ -181,7 +181,7 @@ Login checks use a verified test TLS endpoint and a real cookie jar: the browser
 must receive WordPress's Secure test cookie on GET and return it on POST. Tests
 never synthesize that cookie. If login reports blocked cookies while the public
 origin and cookie path are correct, verify the edge coalesces split request
-Cookie headers before forwarding to PHP. See [kproxy's protocol contract](../../../docs/kproxy.md#routing-and-protocols).
+Cookie headers before forwarding to PHP. The edge proxy is [kproxy](https://github.com/lemnicloud/kproxy).
 
 Template smoke tests check the lighttpd binary and package configuration files.
 The launcher runs `lighttpd -tt` against its generated configuration before starting

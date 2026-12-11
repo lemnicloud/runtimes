@@ -1,8 +1,11 @@
 # RPC authoring and jail constraints
 
-Use this guide with [CLAUDE.md](CLAUDE.md) when changing a runtime adapter.
-The complete transport, validation and UI contract lives in
-[Service operations](../docs/service-operations.md). PostgreSQL is the reference
+Use this guide with [CLAUDE.md](CLAUDE.md) when changing a runtime adapter. It
+covers the adapter side of the service operations contract. The other sides are
+implemented in [backend](https://github.com/lemnicloud/backend) (API, validation
+and activity), [runner](https://github.com/lemnicloud/runner) (execution in the
+jail) and [frontend](https://github.com/lemnicloud/frontend) (the Actions UI).
+PostgreSQL is the reference
 for tables; MariaDB also provides user/database tables, and PocketBase shows a
 standalone setup action.
 
@@ -134,7 +137,7 @@ same control stores the chosen endpoint as ordinary run-stage configuration;
 username/database/password are supplied separately. Typed service values must
 be plain/non-secret. Validate environment saves, branches and deploys on the
 backend, allowing network edits before reselection. Existing required metadata
-without type retains its current behavior. See [the implemented field design](../docs/service-field-plan.md).
+without type retains its current behavior.
 
 Service fields need the updated backend, **rebuilt and restarted runner** with
 CAPABILITY_SERVICE_RPC_SERVICES, frontend and the r9 SDK.
