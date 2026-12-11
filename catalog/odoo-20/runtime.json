@@ -129,11 +129,6 @@
       "mode": "0644",
       "path": "/usr/local/share/angelbase/odoo/descriptor.json",
       "source": "rootfs/usr/local/share/angelbase/odoo/descriptor.json"
-    },
-    {
-      "mode": "0644",
-      "path": "/usr/local/share/angelbase/odoo/CORE_COMMIT_PIN",
-      "source": "rootfs/usr/local/share/angelbase/odoo/CORE_COMMIT_PIN"
     }
   ],
   "setup_commands": [

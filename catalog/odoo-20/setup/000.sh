@@ -7,32 +7,14 @@ trap 'rm -rf "$work"' EXIT HUP INT TERM
 
 repo=https://github.com/odoo/odoo.git
 ref=20.0
-pin_file=/usr/local/share/angelbase/odoo/CORE_COMMIT_PIN
-pin=$(cat "$pin_file")
-if [ -n "$pin" ]; then
-    printf '%s' "$pin" | grep -Eq '^[0-9a-f]{40}$' || {
-        echo "odoo: invalid commit pin in $pin_file" >&2
-        exit 1
-    }
-fi
-
 rm -rf /usr/local/odoo-20
 mkdir -p /usr/local/odoo-20/src
-git init -q /usr/local/odoo-20/src/odoo
-git -C /usr/local/odoo-20/src/odoo remote add origin "$repo"
-# The catalog pins one commit. Before the first pin, fetch the branch head.
-target=${pin:-$ref}
-git -C /usr/local/odoo-20/src/odoo fetch --depth 1 origin "$target"
-git -C /usr/local/odoo-20/src/odoo checkout -q --detach FETCH_HEAD
+git clone --depth 1 --single-branch --branch "$ref" "$repo" /usr/local/odoo-20/src/odoo
 commit=$(git -C /usr/local/odoo-20/src/odoo rev-parse HEAD)
 printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$' || {
-    echo "odoo: could not resolve the 20.0 source" >&2
+    echo "odoo: could not resolve the 20.0 branch head" >&2
     exit 1
 }
-if [ -n "$pin" ] && [ "$commit" != "$pin" ]; then
-    echo "odoo: fetched $commit, expected pin $pin" >&2
-    exit 1
-fi
 
 echo "== odoo commit ${commit}"
 # FreeBSD's Factory zoneinfo entry is not a valid Python ZoneInfo. Odoo's

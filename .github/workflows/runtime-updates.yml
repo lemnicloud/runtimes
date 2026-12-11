@@ -57,9 +57,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/freebsd-pkg/pkg
           key: ${{ steps.pkg-cache.outputs.cache-primary-key }}
-      - name: Update the pinned Odoo source
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 3 * * 1'
-        run: python3 update_versions.py --odoo
       - name: Update and validate the catalog
         run: |
           python3 update_versions.py --package-results runtime-packages.result
@@ -85,3 +82,12 @@ jobs:
           : "${ANGELBASE_TOKEN:?Set the ANGELBASE_TOKEN secret}"
           : "${ANGELBASE_URL:?Set the ANGELBASE_URL variable}"
           python3 runtime.py sync catalog --url "$ANGELBASE_URL" --write
+      - name: Queue weekly rebuilds
+        if: github.event.schedule == '17 3 * * 1'
+        env:
+          ANGELBASE_TOKEN: ${{ secrets.ANGELBASE_TOKEN }}
+          ANGELBASE_URL: ${{ vars.ANGELBASE_URL }}
+        run: |
+          : "${ANGELBASE_TOKEN:?Set the ANGELBASE_TOKEN secret}"
+          : "${ANGELBASE_URL:?Set the ANGELBASE_URL variable}"
+          python3 rebuild_runtimes.py --url "$ANGELBASE_URL"

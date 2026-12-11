@@ -32,22 +32,6 @@ class RuntimeUpdatesTest(unittest.TestCase):
         with patch.object(updater, 'fetch_json', return_value=[release]):
             self.assertEqual(updater.go_pin(), ('1.27.4', digest))
 
-    def test_odoo_pin_updates_and_is_idempotent(self):
-        with tempfile.TemporaryDirectory() as directory:
-            catalog = Path(directory) / 'catalog'
-            shutil.copytree(updater.CATALOG, catalog)
-            pin = catalog / updater.ODOO_PIN
-            pin.write_text('b' * 40 + '\n', encoding='utf-8')
-            with patch.object(updater, 'odoo_commit', return_value='c' * 40):
-                self.assertTrue(updater.update_odoo(catalog))
-                self.assertEqual(pin.read_text(encoding='utf-8'), 'c' * 40 + '\n')
-                self.assertFalse(updater.update_odoo(catalog))
-
-    def test_odoo_commit_rejects_a_non_sha(self):
-        with patch.object(updater, 'fetch_json', return_value={'sha': 'main'}):
-            with self.assertRaises(runtime.ConfigError):
-                updater.odoo_commit()
-
     def test_catalog_versions_are_numeric(self):
         for record, _ in runtime.load_catalog(updater.CATALOG):
             if version := record.get('version'):

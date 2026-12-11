@@ -145,16 +145,23 @@ Parent and pools must exist on the target. Use `base_packages` only for a base o
 
 ## Automatic updates
 
-[`Update runtimes`](.github/workflows/runtime-updates.yml) runs daily, adds a
-weekly Odoo source check, and can be dispatched manually on the default branch.
+[`Update runtimes`](.github/workflows/runtime-updates.yml) runs daily, queues
+weekly template rebuilds, and can be dispatched manually on the default branch.
 It:
 
 1. Queries FreeBSD package versions with the upstream `pkg` client, cached between runs.
-2. Resolves the `odoo/odoo` `20.0` branch head on the weekly run and advances
-   `catalog/odoo-20/.../CORE_COMMIT_PIN` when it moves.
-3. Updates pins, validates the catalog and runs the unit tests.
-4. Commits changed manifests.
-5. Runs `sync` against the configured backend, even when Git has no changes, so an interrupted sync can finish.
+2. Updates pins, validates the catalog and runs the unit tests.
+3. Commits changed manifests.
+4. Runs `sync` against the configured backend, even when Git has no changes, so an interrupted sync can finish and catalog builds are awaited.
+5. On the weekly schedule, after the catalog is applied, sets the hidden
+   `rebuild` switch on every runtime named in
+   [`weekly-rebuilds.json`](weekly-rebuilds.json). The switch queues a fresh
+   template build without changing the runtime definition.
+
+Add a runtime name to `weekly-rebuilds.json` to include it. The name must match
+an enabled catalog runtime; the script fails before writing anything when a name
+is unknown or disabled. Run `python3 rebuild_runtimes.py --dry-run` to check the
+list, or without `--dry-run` to queue the rebuilds now.
 
 Configuration:
 
