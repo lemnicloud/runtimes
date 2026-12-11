@@ -53,7 +53,7 @@ Use that account's generated password in **Connect database**.
 
 ## Everyday tasks
 
-- **Server settings:** the request timeout is in seconds, default `120`, minimum `30`; it cannot be turned off. The CPU and cron limits are fixed at `86400` seconds. Odoo's worker count and per-worker memory limits follow the tier's CPU and memory; choose a larger tier for more workers.
+- **Server settings:** the request timeout is in seconds, default `120`, minimum `30`; it cannot be turned off. The CPU and cron limits are fixed at `86400` seconds. The number of Odoo workers follows the tier's CPU and memory; choose a larger tier for more workers.
 ```json
 ["action", "run", "odoo", "server.configure", "--limit-time-real", "120"]
 ```

@@ -106,22 +106,21 @@ class OdooRuntimeConfTest(unittest.TestCase):
         if websocket:
             env['ADDITIONAL_PORT_1'] = '8072'
         conf = self.conf(env)
-        return (
-            int(conf['workers']),
-            int(conf['limit_memory_soft']) // MB,
-            int(conf['limit_memory_hard']) // MB,
-            int(conf['db_maxconn']),
-        )
+        # Odoo's own per-worker memory limits stay: it compares them with
+        # virtual size, which a cell-sized share would trip on every request.
+        self.assertNotIn('limit_memory_soft', conf)
+        self.assertNotIn('limit_memory_hard', conf)
+        return int(conf['workers']), int(conf['db_maxconn'])
 
     def test_workers_follow_cpu_and_memory(self):
         cases = [
-            # cpu, memory MB -> workers, soft MB, hard MB, db_maxconn
-            ('0.5', '1024', (1, 512, 640, 8)),
-            ('1', '2048', (2, 512, 640, 8)),
-            ('2', '4096', (4, 682, 852, 5)),
-            ('4', '1024', (1, 512, 640, 8)),
-            ('4', '8192', (8, 819, 1023, 3)),
-            ('16', '65536', (14, 4096, 5120, 2)),
+            # cpu, memory MB -> workers, db_maxconn
+            ('0.5', '1024', (1, 8)),
+            ('1', '2048', (2, 8)),
+            ('2', '4096', (4, 5)),
+            ('4', '1024', (1, 8)),
+            ('4', '8192', (8, 3)),
+            ('16', '65536', (14, 2)),
         ]
         for cpu, memory, expected in cases:
             with self.subTest(cpu=cpu, memory=memory):
@@ -130,10 +129,9 @@ class OdooRuntimeConfTest(unittest.TestCase):
     def test_processes_fit_the_cell(self):
         for cpu, memory in (('1', '2048'), ('2', '4096'), ('4', '8192'), ('8', '16384')):
             with self.subTest(cpu=cpu, memory=memory):
-                workers, soft, _hard, db_maxconn = self.sizing(cpu, memory)
+                workers, db_maxconn = self.sizing(cpu, memory)
                 processes = workers + 2
-                self.assertLessEqual(workers * self.rpc.PROCESS_MEMORY_MB, int(memory))
-                self.assertLessEqual(processes * soft, int(memory))
+                self.assertLessEqual(processes * self.rpc.PROCESS_MEMORY_MB, int(memory))
                 self.assertLessEqual(processes * db_maxconn, self.rpc.DB_CONNECTION_BUDGET)
 
     def test_without_websocket_one_more_worker_fits(self):
@@ -141,22 +139,15 @@ class OdooRuntimeConfTest(unittest.TestCase):
         self.assertEqual(self.sizing('4', '2048')[0], 4)
 
     def test_missing_or_invalid_reservation_runs_one_worker(self):
-        # Never the host's CPUs (patched to 64). Without memory, the limits
-        # assume the runtime minimum; with it, one worker gets its share.
+        # Never the host's CPUs (patched to 64).
         cases = [
-            (None, None, (512, 640)), ('4', None, (512, 640)), ('', '', (512, 640)),
-            ('4', '0', (512, 640)), ('4', '4096.5', (512, 640)),
-            ('4', '-4096', (512, 640)), ('4', 'lots', (512, 640)),
-            (None, '4096', (1365, 1706)), ('abc', '4096', (1365, 1706)),
-            ('0', '4096', (1365, 1706)), ('-1', '4096', (1365, 1706)),
-            ('nan', '4096', (1365, 1706)), ('inf', '4096', (1365, 1706)),
+            (None, None), ('4', None), ('', ''), ('4', '0'), ('4', '4096.5'),
+            ('4', '-4096'), ('4', 'lots'), (None, '4096'), ('abc', '4096'),
+            ('0', '4096'), ('-1', '4096'), ('nan', '4096'), ('inf', '4096'),
         ]
-        for cpu, memory, limits in cases:
+        for cpu, memory in cases:
             with self.subTest(cpu=cpu, memory=memory):
-                workers, soft, hard, db_maxconn = self.sizing(cpu, memory)
-                self.assertEqual(workers, 1)
-                self.assertEqual((soft, hard), limits)
-                self.assertEqual(db_maxconn, 8)
+                self.assertEqual(self.sizing(cpu, memory), (1, 8))
 
     def test_stored_timeout_below_floor_is_raised(self):
         for stored, expected in ((0, 30), (5, 30), (-1, 30), (30, 30), (120, 120),
