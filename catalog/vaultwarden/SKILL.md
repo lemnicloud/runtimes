@@ -16,16 +16,16 @@ A Bitwarden-compatible password manager server with the web vault. It runs as a 
 
 1. Create the service and attach a volume. For PostgreSQL, add `--network <network>`, `--env DATABASE_URL=<url>`, and `--secret DATABASE_URL`.
 ```json
-["--namespace", "<slug>", "service", "create", "vw", "--runtime", "vaultwarden", "--tier", "<tier>"]
-["--namespace", "<slug>", "volume", "create", "vw-data", "--service", "vw", "--size", "<MB>"]
+["service", "create", "vw", "--runtime", "vaultwarden", "--tier", "<tier>"]
+["volume", "create", "vw-data", "--service", "vw", "--size", "<MB>"]
 ```
 2. Set `DOMAIN` to `url` from `service show vw`, or `https://<hostname>` after `domain add vw <hostname>`. This doesn't deploy a never-deployed service.
 ```json
-["--namespace", "<slug>", "env", "set", "vw", "DOMAIN=<url>"]
+["env", "set", "vw", "DOMAIN=<url>"]
 ```
 3. Deploy. If it returns early, run the `next` command it prints.
 ```json
-["--namespace", "<slug>", "service", "deploy", "vw"]
+["service", "deploy", "vw"]
 ```
 4. Give the user the address to create their account; Bitwarden apps use it as a self-hosted server. Then offer `SIGNUPS_ALLOWED=false` to stop open registration.
 
@@ -33,7 +33,7 @@ A Bitwarden-compatible password manager server with the web vault. It runs as a 
 
 - **Admin page:** `<url>/admin`, off until `ADMIN_TOKEN` is set. The user runs `vaultwarden hash` in the console's Shell tab, copies the `$argon2id$...` value without quotes, and signs in with the password they typed. A long random token also works. In a terminal, single-quote it. Never print it.
 ```json
-["--namespace", "<slug>", "env", "set", "vw", "ADMIN_TOKEN=<argon2 hash>", "--secret", "ADMIN_TOKEN"]
+["env", "set", "vw", "ADMIN_TOKEN=<argon2 hash>", "--secret", "ADMIN_TOKEN"]
 ```
 - **Variables:** `env set` changes only the named variables; a running service redeploys. Admin page settings override them. Common: `SIGNUPS_ALLOWED`, `INVITATIONS_ALLOWED`, `SMTP_HOST`, `SMTP_FROM`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD` (secret), `LOG_LEVEL`.
 - **Lost master password:** can't be recovered.
@@ -42,10 +42,10 @@ A Bitwarden-compatible password manager server with the web vault. It runs as a 
 
 Snapshot the volume (and PostgreSQL's, if used). To restore, confirm with the user, restore into a new volume, detach the old one, and attach the new one; the service restarts by itself.
 ```json
-["--namespace", "<slug>", "snapshot", "create", "vw-data", "<snapshot name>"]
-["--namespace", "<slug>", "snapshot", "restore", "vw-data", "<snapshot name>", "--name", "vw-data-restored"]
-["--namespace", "<slug>", "volume", "update", "vw-data", "--service", ""]
-["--namespace", "<slug>", "volume", "update", "vw-data-restored", "--service", "vw", "--mount", "data"]
+["snapshot", "create", "vw-data", "<snapshot name>"]
+["snapshot", "restore", "vw-data", "<snapshot name>", "--name", "vw-data-restored"]
+["volume", "update", "vw-data", "--service", ""]
+["volume", "update", "vw-data-restored", "--service", "vw", "--mount", "data"]
 ```
 
 ## Troubleshooting

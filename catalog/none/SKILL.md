@@ -22,29 +22,29 @@ A minimal FreeBSD environment with no language runtime and no compiler. Pick it 
 Read the runtime's tiers first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["--namespace", "<slug>", "runtime", "show", "none"]
+["runtime", "show", "none"]
 ```
 
 From a repository, pass the start command. When `--start` is omitted, it is `./start.sh`. There is no default build.
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "none", "--tier", "<tier>", "--repo", "<url>", "--start", "./app"]
+["service", "create", "web", "--runtime", "none", "--tier", "<tier>", "--repo", "<url>", "--start", "./app"]
 ```
 
 ```json
-["--namespace", "<slug>", "service", "deploy", "web"]
+["service", "deploy", "web"]
 ```
 
 To download a pinned release in the build instead of committing it, check that the release has a FreeBSD amd64 asset, then pass a build such as this one for Caddy:
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "none", "--tier", "<tier>", "--repo", "<url>", "--build", "set -e; curl -fsSL https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_freebsd_amd64.tar.gz | tar -xzf - caddy; chmod +x caddy", "--start", "./caddy file-server --listen 0.0.0.0:$PORT --root public"]
+["service", "create", "web", "--runtime", "none", "--tier", "<tier>", "--repo", "<url>", "--build", "set -e; curl -fsSL https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_freebsd_amd64.tar.gz | tar -xzf - caddy; chmod +x caddy", "--start", "./caddy file-server --listen 0.0.0.0:$PORT --root public"]
 ```
 
 The Code editor holds one script of up to 512 KB, started with `sh start.sh`. A script that only loops, like this starter, is a worker:
 
 ```json
-["--namespace", "<slug>", "service", "create", "ticker", "--runtime", "none", "--tier", "<tier>", "--type", "worker", "--source-filename", "start.sh", "--source-code", "<script>"]
+["service", "create", "ticker", "--runtime", "none", "--tier", "<tier>", "--type", "worker", "--source-filename", "start.sh", "--source-code", "<script>"]
 ```
 
 ```sh
@@ -61,7 +61,7 @@ done
 - Keep data on a volume, at the absolute path `/srv/data`:
 
 ```json
-["--namespace", "<slug>", "volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
 ```
 
 - Read logs with `service logs web` and build output with `release log web`.

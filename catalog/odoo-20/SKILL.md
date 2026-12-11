@@ -20,34 +20,34 @@ A business app suite with its own web and database manager. It runs as a public 
 
 1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password. Odoo 20 refuses to start as the `postgres` database user, so create a dedicated account with `user.create` (`--create-database=false`) and grant `CREATEDB`; Odoo's database manager needs it:
 ```json
-["--namespace", "<slug>", "action", "run", "odoo-db", "user.create", "--table", "users", "--username", "odoo", "--create-database=false"]
-["--namespace", "<slug>", "service", "exec", "odoo-db", "--", "psql -U postgres -c 'ALTER ROLE odoo CREATEDB;'"]
+["action", "run", "odoo-db", "user.create", "--table", "users", "--username", "odoo", "--create-database=false"]
+["service", "exec", "odoo-db", "--", "psql -U postgres -c 'ALTER ROLE odoo CREATEDB;'"]
 ```
 Use that account's generated password in **Connect database**.
 ```json
-["--namespace", "<slug>", "action", "run", "odoo-db", "admin.password"]
+["action", "run", "odoo-db", "admin.password"]
 ```
 2. Create the Odoo service on the same network and attach the `.odoo` volume.
 ```json
-["--namespace", "<slug>", "service", "create", "odoo", "--runtime", "odoo-20", "--tier", "<tier>", "--network", "<network>", "--repo", "<addons repository>", "--start", "angelbase-odoo", "--port", "8069"]
-["--namespace", "<slug>", "volume", "create", "odoo-data", "--service", "odoo", "--size", "<MB>"]
+["service", "create", "odoo", "--runtime", "odoo-20", "--tier", "<tier>", "--network", "<network>", "--repo", "<addons repository>", "--start", "angelbase-odoo", "--port", "8069"]
+["volume", "create", "odoo-data", "--service", "odoo", "--size", "<MB>"]
 ```
 3. Deploy without waiting. The service waits without a listener until both setup steps are saved; that is expected.
 ```json
-["--namespace", "<slug>", "service", "deploy", "odoo", "--detach"]
+["service", "deploy", "odoo", "--detach"]
 ```
 4. Connect the database with the dedicated account from step 1 (its name and password):
 ```json
-["--namespace", "<slug>", "action", "run", "odoo", "database.configure", "--database", "odoo-db", "--database-user", "odoo", "--database-password", "<saved PostgreSQL password>"]
+["action", "run", "odoo", "database.configure", "--database", "odoo-db", "--database-user", "odoo", "--database-password", "<saved PostgreSQL password>"]
 ```
 5. Set the database manager password. Leave out the flag to generate it; the run prints it once. Show it to the user and keep it for the next step.
 ```json
-["--namespace", "<slug>", "action", "run", "odoo", "manager.password"]
+["action", "run", "odoo", "manager.password"]
 ```
 6. Wait until `database.manager.open` is available, then follow the deploy to completion.
 ```json
-["--namespace", "<slug>", "action", "list", "odoo"]
-["--namespace", "<slug>", "deployment", "show", "odoo", "--wait"]
+["action", "list", "odoo"]
+["deployment", "show", "odoo", "--wait"]
 ```
 7. `database.manager.open` is instructions only. Tell the user the address from `service show odoo` plus `/web/database/manager`, the saved manager password, and that they create the database and administrator in Odoo. Do not run the action or ask for the Odoo login. When they finish, Odoo redirects to `/odoo`.
 
@@ -55,19 +55,19 @@ Use that account's generated password in **Connect database**.
 
 - **Server settings:** the request timeout is in seconds, default `120`; `0` disables it. The CPU and cron limits are fixed at `86400` seconds.
 ```json
-["--namespace", "<slug>", "action", "run", "odoo", "server.configure", "--limit-time-real", "120"]
+["action", "run", "odoo", "server.configure", "--limit-time-real", "120"]
 ```
 - **New database password or moved database:** run `database.configure` again; other fields keep their current values. Redeploy or restart to apply.
 ```json
-["--namespace", "<slug>", "action", "run", "odoo", "database.configure", "--database-password", "<new password>"]
+["action", "run", "odoo", "database.configure", "--database-password", "<new password>"]
 ```
 - **Lost database manager password:** run `manager.password` again, show the new one once, and redeploy or restart to apply.
 - **Custom addons:** deploy the repository after a push. The addons path is `/srv`, so modules at the repository root load directly.
 - **Websocket troubleshooting:** `service show odoo` lists additional ports and `route list odoo` lists routes. If slot 1 or `/websocket` was removed, restore them and deploy; this is for a technical user.
 ```json
-["--namespace", "<slug>", "service", "update", "odoo", "--additional-port-1", "8072:websocket"]
-["--namespace", "<slug>", "route", "add", "odoo", "/websocket", "--to", "odoo", "--port-slot", "1"]
-["--namespace", "<slug>", "service", "deploy", "odoo"]
+["service", "update", "odoo", "--additional-port-1", "8072:websocket"]
+["route", "add", "odoo", "/websocket", "--to", "odoo", "--port-slot", "1"]
+["service", "deploy", "odoo"]
 ```
 - **Database isolation:** use a PostgreSQL service dedicated to this Odoo instance. Odoo starts with `list_db = True` and no `db_name` or `dbfilter`, so the manager may see other databases on a shared service.
 

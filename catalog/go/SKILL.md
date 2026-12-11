@@ -21,29 +21,29 @@ Builds a Go program and runs only the compiled binary. Pick it for any Go projec
 Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["--namespace", "<slug>", "runtime", "show", "go"]
+["runtime", "show", "go"]
 ```
 
 `service create` fills in the build script, the start command `./target`, and the compiled settings. Don't pass them unless the code needs something else.
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--repo", "<url>"]
+["service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--repo", "<url>"]
 ```
 
 ```json
-["--namespace", "<slug>", "service", "deploy", "web"]
+["service", "deploy", "web"]
 ```
 
 When the `main` package is in a subdirectory, keep the output name `target`:
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--repo", "<url>", "--build", "go build -trimpath -ldflags=\"-s -w\" -o target ./cmd/app"]
+["service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--repo", "<url>", "--build", "go build -trimpath -ldflags=\"-s -w\" -o target ./cmd/app"]
 ```
 
 For a single file in the Code editor, use `main.go`. Only the standard library is available there. Start from the example source that `runtime show` returns.
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--source-filename", "main.go", "--source-code", "<code>"]
+["service", "create", "web", "--runtime", "go", "--tier", "<tier>", "--source-filename", "main.go", "--source-code", "<code>"]
 ```
 
 A background process with no HTTP server is a worker: add `"--type", "worker"` and keep it in the foreground.
@@ -54,7 +54,7 @@ A background process with no HTTP server is a worker: add `"--type", "worker"` a
 - Keep files the app writes on a volume, and use the absolute path `/srv/data`:
 
 ```json
-["--namespace", "<slug>", "volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
 ```
 
 - Read logs with `service logs web` and build output with `release log web`.

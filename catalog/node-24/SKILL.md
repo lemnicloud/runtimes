@@ -21,29 +21,29 @@ Runs JavaScript and TypeScript apps on Node.js 24 with npm or yarn. Pick it for 
 Read the runtime's tiers and examples first. **Defaults:** the smallest tier (listed first), and 1024 MB for a volume.
 
 ```json
-["--namespace", "<slug>", "runtime", "show", "node-24"]
+["runtime", "show", "node-24"]
 ```
 
 From a repository, pass the build yourself. When `--start` is omitted, the start command is `node src/index.js`; pass `--start` for any other entry point.
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--repo", "<url>", "--build", "npm install"]
+["service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--repo", "<url>", "--build", "npm install"]
 ```
 
 ```json
-["--namespace", "<slug>", "service", "deploy", "web"]
+["service", "deploy", "web"]
 ```
 
 For TypeScript or a framework with a build step, include dev dependencies and start the output:
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--repo", "<url>", "--build", "npm ci --include=dev && npm run build", "--start", "node dist/index.js"]
+["service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--repo", "<url>", "--build", "npm ci --include=dev && npm run build", "--start", "node dist/index.js"]
 ```
 
 For a single file in the Code editor, the start command `node index.js` is filled in. The editor can't install packages, so use only Node.js built-in modules. Start from the example source that `runtime show` returns.
 
 ```json
-["--namespace", "<slug>", "service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--source-filename", "index.js", "--source-code", "<code>"]
+["service", "create", "web", "--runtime", "node-24", "--tier", "<tier>", "--source-filename", "index.js", "--source-code", "<code>"]
 ```
 
 A background process with no HTTP server is a worker: add `"--type", "worker"` and keep it in the foreground.
@@ -54,7 +54,7 @@ A background process with no HTTP server is a worker: add `"--type", "worker"` a
 - Keep uploads or an embedded database on a volume, at the absolute path `/srv/data`:
 
 ```json
-["--namespace", "<slug>", "volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
+["volume", "create", "web-data", "--service", "web", "--mount", "data", "--size", "1024"]
 ```
 
 - Read logs with `service logs web` and build output with `release log web`.

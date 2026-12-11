@@ -17,16 +17,16 @@ An OpenID Connect provider where people sign in with passkeys, for single sign-o
 
 1. Create the service with the key and attach a volume. For PostgreSQL, add `--network <network>`, `--env DB_CONNECTION_STRING=<url>`, and `--secret DB_CONNECTION_STRING`.
 ```json
-["--namespace", "<slug>", "service", "create", "id", "--runtime", "pocketid", "--tier", "<tier>", "--env", "ENCRYPTION_KEY=<generated key>"]
-["--namespace", "<slug>", "volume", "create", "id-data", "--service", "id", "--size", "<MB>"]
+["service", "create", "id", "--runtime", "pocketid", "--tier", "<tier>", "--env", "ENCRYPTION_KEY=<generated key>"]
+["volume", "create", "id-data", "--service", "id", "--size", "<MB>"]
 ```
 2. Set `APP_URL` before the first deploy; passkeys are bound to it. Use `url` from `service show id`, or `https://<hostname>` after `domain add id <hostname>`. This doesn't deploy a never-deployed service.
 ```json
-["--namespace", "<slug>", "env", "set", "id", "APP_URL=<url>"]
+["env", "set", "id", "APP_URL=<url>"]
 ```
 3. Deploy. If it returns early, run the `next` command it prints.
 ```json
-["--namespace", "<slug>", "service", "deploy", "id"]
+["service", "deploy", "id"]
 ```
 4. `setup.open` is instructions only; nothing to run or mark done. Give the user `<APP_URL>/setup` to create the first administrator with a passkey right away.
 
@@ -41,10 +41,10 @@ An OpenID Connect provider where people sign in with passkeys, for single sign-o
 
 Snapshot the volume, and the PostgreSQL volume if used. To restore, confirm with the user, restore into a new volume, detach the old one, and attach the new one; the service restarts by itself.
 ```json
-["--namespace", "<slug>", "snapshot", "create", "id-data", "<snapshot name>"]
-["--namespace", "<slug>", "snapshot", "restore", "id-data", "<snapshot name>", "--name", "id-data-restored"]
-["--namespace", "<slug>", "volume", "update", "id-data", "--service", ""]
-["--namespace", "<slug>", "volume", "update", "id-data-restored", "--service", "id", "--mount", "data"]
+["snapshot", "create", "id-data", "<snapshot name>"]
+["snapshot", "restore", "id-data", "<snapshot name>", "--name", "id-data-restored"]
+["volume", "update", "id-data", "--service", ""]
+["volume", "update", "id-data-restored", "--service", "id", "--mount", "data"]
 ```
 
 ## Troubleshooting
