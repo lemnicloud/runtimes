@@ -23,7 +23,7 @@
     "min_memory_mb": 512,
     "name": "node-24",
     "packages": [
-      "node24-24.23.0",
+      "node24-24.23.0_1",
       "npm-node24",
       "yarn-node24"
     ],
