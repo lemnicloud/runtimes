@@ -187,10 +187,21 @@ def add_credential_arguments(parser):
                         help='superuser password file (default: ANGELBASE_PASSWORD_FILE; otherwise prompt)')
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keep authenticated requests on the configured backend."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_api_opener = urllib.request.build_opener(_NoRedirect)
+
+
 class API:
     def __init__(self, url, email=None, password_file=None):
         self.url = url.rstrip('/')
         parsed = urllib.parse.urlsplit(self.url)
+        if not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.path or parsed.query or parsed.fragment:
+            raise ConfigError('use a backend origin without credentials, path, query or fragment')
         if parsed.scheme != 'https' and not (parsed.scheme == 'http' and parsed.hostname in ('localhost', '127.0.0.1', '::1')):
             raise ConfigError('use HTTPS, or HTTP on localhost')
         self.token = os.environ.get('ANGELBASE_TOKEN', '')
@@ -230,7 +241,7 @@ class API:
         for attempt in range(attempts):
             final = attempt + 1 == attempts
             try:
-                with urllib.request.urlopen(urllib.request.Request(self.url + path, data=body, headers=headers, method=method), timeout=60) as response:
+                with _api_opener.open(urllib.request.Request(self.url + path, data=body, headers=headers, method=method), timeout=60) as response:
                     result = response.read()
                     return result if raw else json.loads(result)
             except urllib.error.HTTPError as error:
@@ -252,7 +263,8 @@ class API:
     def records(self, collection, sort='name'):
         result, page = [], 1
         while True:
-            data = self.request('GET', f'/api/collections/{collection}/records?perPage=500&sort={sort}&page={page}')
+            fields = '&fields=runtime,pool,version,status,definition_hash' if collection == 'runtime_versions' else ''
+            data = self.request('GET', f'/api/collections/{collection}/records?perPage=500&sort={sort}&page={page}{fields}')
             result.extend(data['items'])
             if page >= data['totalPages']:
                 return result
@@ -533,10 +545,14 @@ def sync(api, configs, changes, existing, pools):
             return
         while True:
             rows = api.records('runtime_versions', sort='-version,id')
+            # Preserve newest-first ordering within each runtime/pool.
+            by_pool = {}
+            for row in rows:
+                by_pool.setdefault((row['runtime'], row['pool']), []).append(row)
             pending = []
             for record in records:
                 for pool in record['pools']:
-                    builds = [v for v in rows if v['runtime'] == record['id'] and v['pool'] == pool]
+                    builds = by_pool.get((record['id'], pool), ())
                     if before_write:
                         if any(v['status'] in ('queued', 'building') for v in builds):
                             pending.append(record['name'])

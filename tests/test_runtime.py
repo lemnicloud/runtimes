@@ -273,7 +273,7 @@ class RuntimeTest(unittest.TestCase):
             'unknown_secret_field': {'code': 'validation_invalid'},
         }}).encode()
         error = urllib.error.HTTPError(api.url, 400, 'Bad Request', {}, io.BytesIO(body))
-        with patch('runtime.urllib.request.urlopen', side_effect=error):
+        with patch('runtime._api_opener.open', side_effect=error):
             with self.assertRaises(runtime.ConfigError) as caught:
                 api.request('POST', '/api/collections/runtimes/records', {'password': 'secret_canary'})
         message = str(caught.exception)
@@ -282,6 +282,13 @@ class RuntimeTest(unittest.TestCase):
         self.assertIn('files', message)
         for private in ('secret_canary', 'contents_canary', 'token_canary', 'unknown_secret_field'):
             self.assertNotIn(private, message)
+
+    def test_backend_origin_and_redirect_policy(self):
+        for url in ('https://example.com/path', 'https://example.com?query', 'https://user@example.com'):
+            with self.assertRaises(runtime.ConfigError):
+                runtime.API(url)
+        handler = runtime._NoRedirect()
+        self.assertIsNone(handler.redirect_request(None, None, 307, '', {}, 'https://example.com'))
 
     def test_non_json_http_error_remains_safe(self):
         error = urllib.error.HTTPError('https://example.com', 403, 'Forbidden', {}, io.BytesIO(b'<html>secret_canary</html>'))
@@ -292,17 +299,18 @@ class RuntimeTest(unittest.TestCase):
         api.url, api.token = 'https://example.com', 'token'
         error = urllib.error.HTTPError(api.url, 502, 'Bad Gateway', {}, io.BytesIO(b'<html>bad gateway</html>'))
         ok = Response(b'{"items": [], "totalPages": 1}')
-        with patch('runtime.urllib.request.urlopen', side_effect=[error, ok]) as urlopen, \
+        with patch('runtime._api_opener.open', side_effect=[error, ok]) as urlopen, \
                 patch('runtime.time.sleep') as sleep:
             self.assertEqual(api.records('runtime_versions', sort='-version,id'), [])
         self.assertEqual(urlopen.call_count, 2)
+        self.assertIn("fields=runtime,pool,version,status,definition_hash", urlopen.call_args.args[0].full_url)
         sleep.assert_called_once_with(runtime.RETRY_DELAYS[0])
 
     def test_get_gives_up_after_transient_gateway_errors(self):
         api = object.__new__(runtime.API)
         api.url, api.token = 'https://example.com', 'token'
         error = urllib.error.HTTPError(api.url, 503, 'Service Unavailable', {}, io.BytesIO(b''))
-        with patch('runtime.urllib.request.urlopen', side_effect=error) as urlopen, \
+        with patch('runtime._api_opener.open', side_effect=error) as urlopen, \
                 patch('runtime.time.sleep') as sleep:
             with self.assertRaises(runtime.ConfigError) as caught:
                 api.request('GET', '/api/collections/runtimes/records')
@@ -315,7 +323,7 @@ class RuntimeTest(unittest.TestCase):
         api = object.__new__(runtime.API)
         api.url, api.token = 'https://example.com', 'token'
         error = urllib.error.HTTPError(api.url, 502, 'Bad Gateway', {}, io.BytesIO(b''))
-        with patch('runtime.urllib.request.urlopen', side_effect=error) as urlopen, \
+        with patch('runtime._api_opener.open', side_effect=error) as urlopen, \
                 patch('runtime.time.sleep') as sleep:
             with self.assertRaises(runtime.ConfigError):
                 api.request('PATCH', '/api/collections/runtimes/records/runtimeid', {'name': 'base'})
