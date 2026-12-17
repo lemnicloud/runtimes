@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "name": "wordpress",
+  "title": "WordPress",
+  "description": "A website or blog with its own database.",
+  "inputs": {
+    "title": { "type": "text", "label": "Site title", "required": true, "max_length": 160 },
+    "username": { "type": "text", "label": "Admin username", "description": "Letters, digits and . _ - @ only.", "required": true, "max_length": 60 },
+    "email": { "type": "email", "label": "Admin email", "required": true, "max_length": 100 },
+    "password": {
+      "type": "password_random",
+      "label": "Admin password",
+      "required": true,
+      "min_length": 8,
+      "max_length": 1024,
+      "random_length": 20,
+      "password_charset": "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    }
+  },
+  "input_order": ["title", "username", "email", "password"],
+  "generate": {
+    "db_root": { "length": 32 },
+    "db_password": { "length": 32 }
+  },
+  "services": {
+    "web": { "runtime": "wordpress", "label": "WordPress", "volume": true, "recommended_cpu": 0.5, "recommended_memory_mb": 512 },
+    "db": { "runtime": "mariadb", "label": "Database", "suffix": "db", "volume": true, "recommended_cpu": 0.5, "recommended_memory_mb": 512 }
+  },
+  "service_order": ["web", "db"],
+  "steps": [
+    { "deploy": "db" },
+    { "deploy": "web" },
+    { "run": "admin.password", "on": "db", "label": "Setting up the database", "values": { "password": "${generate.db_root}" } },
+    {
+      "run": "user.create",
+      "on": "db",
+      "table": "users",
+      "label": "Creating the database user",
+      "values": { "username": "wordpress", "password": "${generate.db_password}", "create_database": true },
+      "if_exists": { "match": { "username": "wordpress" }, "run": "password.change", "values": { "password": "${generate.db_password}" } }
+    },
+    {
+      "run": "site.configure",
+      "on": "web",
+      "label": "Connecting the database",
+      "values": {
+        "database": "${services.db.endpoint}",
+        "database_name": "wordpress",
+        "database_user": "wordpress",
+        "database_password": "${generate.db_password}"
+      }
+    },
+    {
+      "run": "site.install",
+      "on": "web",
+      "label": "Installing WordPress",
+      "values": {
+        "title": "${inputs.title}",
+        "site_url": "${services.web.url}",
+        "username": "${inputs.username}",
+        "email": "${inputs.email}",
+        "password": "${inputs.password}"
+      }
+    }
+  ],
+  "open": { "service": "web", "path": "/wp-admin/", "label": "Open dashboard" }
+}

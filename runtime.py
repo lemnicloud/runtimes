@@ -165,7 +165,7 @@ def validation_details(error):
             return ''
         rejected = []
         for field in sorted(details):
-            if field not in MANAGED | {'identity', 'password'}:
+            if field not in MANAGED | {'definition', 'identity', 'password'}:
                 continue
             spec = details[field]
             code = spec.get('code') if isinstance(spec, dict) else None

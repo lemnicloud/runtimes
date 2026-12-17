@@ -39,6 +39,13 @@ and does not roll back deployed services. Runtime versions and operational state
 stay in PocketBase. The daily `Update runtimes` workflow syncs the default branch
 to the hosted platform, so a merged change is applied by its next run.
 
+## Service templates
+
+`templates/<name>/template.json` creates several connected services from the
+console. See [README.md](README.md#service-templates). Renaming or removing an
+operation, field, table or column can break one: run
+`python3 templates.py validate` after changing a descriptor.
+
 ## Two times, two users
 
 `setup/` runs as root, in a chroot of the template, while the runtime is built. It has network. It installs into the template. If it fails, the build fails. Use it for a fetched tarball or a symlink. Packages belong in `runtime.json` under `runtime.packages`, not in a setup command.

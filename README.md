@@ -52,8 +52,10 @@ Current versions are pinned in each `runtime.json` (`runtime.version`) and updat
 
 ```text
 catalog/<runtime>/        one directory per runtime (see below)
+templates/<name>/         service templates: several connected services (see below)
 runtime.py                validate, plan, apply, sync, pull and rebase the catalog
 update_versions.py        resolve current upstream and FreeBSD package pins
+templates.py              validate, plan and apply the service templates
 rebuild_runtimes.py       queue fresh template builds for runtimes in weekly-rebuilds.json
 check_freebsd_ports.sh    query FreeBSD package versions with a native pkg client
 build_freebsd_pkg.sh      build that pkg client on Linux for the workflow
@@ -169,16 +171,33 @@ ANGELBASE_EMAIL=admin@example.com python3 runtime.py apply catalog --write
 
 The tools never write credentials into the catalog. Never commit credentials to this repository.
 
+## Service templates
+
+A **service template** creates several connected services from the console in one go, such as WordPress with its MariaDB database. It is not a runtime's built ZFS template. Each one is `templates/<name>/template.json`: the questions to ask, the services to create, and the runtime operations that connect them. A template holds data only, never scripts.
+
+```sh
+python3 templates.py validate
+python3 templates.py plan
+python3 templates.py apply --write
+```
+
+`validate` is offline. It checks every step against the RPC descriptors in `catalog/`, so renaming an operation or field that a template uses fails here first. The backend checks the rest of the definition when it is saved. `plan` and `apply` take the same credentials as `runtime.py`.
+
+`apply` writes definitions only. A new template arrives switched off: try it on a development backend first, then set `enabled` on its record in the backend's `service_templates` collection. `enabled` and `sort_order` belong to the operator and are never overwritten; a definition edited in the backend is. A template removed here stays in the backend until an operator disables or deletes it.
+
+To add one, copy `templates/wordpress` and set `name` to the new directory name. Every action that uses a generated password must be safe to repeat, or declare `if_exists`, because setup can be interrupted and continued.
+
 ## Automatic updates
 
 The [Update runtimes](.github/workflows/runtime-updates.yml) workflow runs daily and can be started manually on the default branch. It:
 
 1. Builds a native FreeBSD `pkg` client on Ubuntu (cached between runs) and queries current package versions. The client verifies the FreeBSD repository signature.
 2. Runs `update_versions.py` to update pins: FreeBSD package versions, and upstream releases with their SHA-256 digests for runtimes that download a binary.
-3. Validates the catalog and runs the unit tests.
+3. Validates the catalog and the service templates, and runs the unit tests.
 4. Commits changed manifests as "Update runtime versions".
 5. Runs `sync` against the configured backend, even when nothing changed, so an interrupted sync finishes.
-6. On the weekly Monday run, queues a fresh template build for every runtime named in [`weekly-rebuilds.json`](weekly-rebuilds.json), without changing its definition. Check that list with `python3 rebuild_runtimes.py --dry-run`.
+6. Applies the service templates, even when a runtime build failed in step 5.
+7. On the weekly Monday run, queues a fresh template build for every runtime named in [`weekly-rebuilds.json`](weekly-rebuilds.json), without changing its definition. Check that list with `python3 rebuild_runtimes.py --dry-run`.
 
 Changes merged to the default branch are applied to the hosted platform by the next run. The workflow uses these settings:
 
