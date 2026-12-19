@@ -9,14 +9,16 @@ first administrator.
 
 1. Create a PostgreSQL service, set its administrator password, and create a
    dedicated PostgreSQL account for Odoo. Odoo 20 refuses to start as the
-   `postgres` database user, so this must be a different role with `CREATEDB`;
-   Odoo's database manager creates the database. Create it with the PostgreSQL
-   **Create user** action (`--create-database=false`), then grant the privilege
-   in the service's shell:
+   `postgres` database user, so this must be a different role that can create
+   databases; Odoo's database manager creates the database. Create it with the
+   PostgreSQL **Create user** action with **Superuser** on and **Create matching
+   database** off. An existing account can instead be granted `CREATEDB` in the
+   service's shell:
    ```sh
    abcli --namespace <slug> service exec <postgres-service> -- psql -U postgres -c 'ALTER ROLE <user> CREATEDB;'
    ```
-   Save the account password. No application database needs to exist.
+   Save the account password. No application database needs to exist. The
+   **Odoo** template in the console does all of this.
 2. Create a service from **Runtimes → Odoo 20** on the same private network.
    Choose the service's git repository (custom addons at its root load from
    `/srv`), set the entrypoint to `angelbase-odoo`, use port `8069`, and attach

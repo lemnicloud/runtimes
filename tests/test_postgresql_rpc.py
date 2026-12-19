@@ -27,6 +27,8 @@ class PostgreSQLManifestTest(unittest.TestCase):
         create = json.loads(DESC.read_text())['operations']['user.create']
         self.assertTrue(create['hidden'])
         self.assertEqual(create['fields']['create_database'], {'type': 'boolean', 'label': 'Create matching database', 'description': 'Create a database with the same name, owned by this user.', 'default': True})
+        self.assertEqual(create['fields']['superuser']['default'], False)
+        self.assertEqual(create['field_order'], ['username', 'password', 'create_database', 'superuser'])
         self.assertEqual(manifest['runtime']['rpc'], '/usr/local/libexec/angelbase-svc-rpc')
         files = {entry['path']: entry for entry in manifest['files']}
         self.assertEqual(files[manifest['runtime']['rpc']]['mode'], '0755')

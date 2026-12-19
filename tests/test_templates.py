@@ -36,7 +36,12 @@ class ServiceTemplatesTest(unittest.TestCase):
             templates.check_template(self.wordpress, CATALOG)
 
     def test_repository_templates_match_the_catalog(self):
-        self.assertIn('wordpress', templates.validate(ROOT / 'templates', CATALOG))
+        self.assertLessEqual({'odoo', 'wordpress'}, set(templates.validate(ROOT / 'templates', CATALOG)))
+
+    def test_descriptor_is_found_through_the_manifest(self):
+        # Odoo installs its descriptor under angelbase/odoo, not angelbase/odoo-20.
+        self.assertIn('manager.password', templates.load_descriptor(CATALOG, 'odoo-20')['operations'])
+        self.assertIsNone(templates.load_descriptor(CATALOG, 'bun'))
 
     def test_changed_runtimes_are_noticed(self):
         steps = {step['run']: step for step in self.wordpress['steps'] if 'run' in step}
@@ -81,10 +86,11 @@ class ServiceTemplatesTest(unittest.TestCase):
 
     def test_apply_writes_only_definitions(self):
         row = {'id': 'abc', 'name': 'wordpress', 'definition': self.wordpress, 'enabled': True, 'sort_order': 3}
-        self.assertEqual(templates.plan(FakeAPI([row]), self.templates), ([], []))
+        others = [{'id': name, 'name': name, 'definition': definition} for name, definition in self.templates.items() if name != 'wordpress']
+        self.assertEqual(templates.plan(FakeAPI([row, *others]), self.templates), ([], []))
 
         old = dict(row, definition=dict(self.wordpress, title='Old'))
-        api = FakeAPI([old, dict(row, id='def', name='retired')])
+        api = FakeAPI([old, *others, dict(row, id='def', name='retired')])
         changes, unknown = templates.plan(api, self.templates)
         self.assertEqual(unknown, ['retired'])
         with patch('sys.stdout', new=io.StringIO()):
@@ -92,7 +98,7 @@ class ServiceTemplatesTest(unittest.TestCase):
             self.assertEqual(api.writes, [('PATCH', templates.COLLECTION + '/abc', {'definition': self.templates['wordpress']})])
             api = FakeAPI()
             templates.apply(api, templates.plan(api, self.templates)[0])
-        self.assertEqual(api.writes, [('POST', templates.COLLECTION, {'name': 'wordpress', 'definition': self.templates['wordpress']})])
+        self.assertEqual(api.writes, [('POST', templates.COLLECTION, {'name': name, 'definition': definition}) for name, definition in self.templates.items()])
 
     def test_apply_needs_write(self):
         api = FakeAPI()

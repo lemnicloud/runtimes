@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "name": "odoo",
+  "title": "Odoo",
+  "description": "Business apps such as CRM, sales and accounting, with your own modules and a database.",
+  "inputs": {
+    "manager_password": {
+      "type": "password_random",
+      "label": "Database manager password",
+      "description": "Enter it in Odoo’s database manager to create your database and administrator.",
+      "required": true,
+      "min_length": 8,
+      "max_length": 1024,
+      "random_length": 20,
+      "password_charset": "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    }
+  },
+  "input_order": ["manager_password"],
+  "generate": {
+    "db_root": { "length": 32 },
+    "db_password": { "length": 32 }
+  },
+  "services": {
+    "web": { "runtime": "odoo-20", "label": "Odoo", "volume": true, "recommended_cpu": 0.5, "recommended_memory_mb": 1024 },
+    "db": { "runtime": "postgresql", "label": "Database", "suffix": "db", "volume": true, "min_memory_mb": 1024, "recommended_cpu": 0.5, "recommended_memory_mb": 1024 }
+  },
+  "service_order": ["web", "db"],
+  "steps": [
+    { "deploy": "db" },
+    { "deploy": "web" },
+    { "run": "admin.password", "on": "db", "label": "Setting up the database", "values": { "password": "${generate.db_root}" } },
+    {
+      "run": "user.create",
+      "on": "db",
+      "table": "users",
+      "label": "Creating the database user",
+      "values": { "username": "odoo", "password": "${generate.db_password}", "create_database": false, "superuser": true },
+      "if_exists": { "match": { "username": "odoo" }, "run": "password.change", "values": { "password": "${generate.db_password}" } }
+    },
+    {
+      "run": "database.configure",
+      "on": "web",
+      "label": "Connecting the database",
+      "values": {
+        "database": "${services.db.endpoint}",
+        "database_user": "odoo",
+        "database_password": "${generate.db_password}"
+      }
+    },
+    { "run": "manager.password", "on": "web", "label": "Saving the database manager password", "values": { "manager_password": "${inputs.manager_password}" } }
+  ],
+  "open": { "service": "web", "path": "/web/database/manager", "label": "Open database manager" }
+}

@@ -77,19 +77,22 @@ M.invoke['user.delete']=function(v,_,c)
     return rpc.failure(messages[code] and code or 'delete_failed',messages[code] or messages.delete_failed)
 end
 M.invoke['user.create']=function(v)
-    if not valid_name(v.username) or v.password:find('[%z\r\n]') then return failure() end
+    if not valid_name(v.username) or v.password:find('[%z\r\n]') or (v.superuser~=nil and type(v.superuser)~='boolean') then return failure() end
     local name=ident(v.username)
     local create_database=v.create_database==true or v.create_database==nil
+    -- For an application that manages its own databases on a PostgreSQL service of its own,
+    -- such as Odoo, which refuses to run as postgres.
+    local superuser=v.superuser==true
     if create_database then
         local existing=execute({'SELECT 1 FROM pg_database WHERE datname='..lit(v.username)..';'})
         if not existing or existing:find('1') then return rpc.failure('database_exists','A database with this name already exists or cannot be checked. Existing data was not changed.') end
     end
-    local cmds={'CREATE ROLE '..name..' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;'}
+    local cmds={'CREATE ROLE '..name..' NOLOGIN '..(superuser and 'SUPERUSER' or 'NOSUPERUSER')..' NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;'}
     for _,s in ipairs(password_commands(v.username)) do cmds[#cmds+1]=s end
     if not create_database then cmds[#cmds+1]='ALTER ROLE '..name..' LOGIN;' end
     rpc.progress('Creating user')
     if not execute(cmds,v.password..'\n'..v.password..'\n',true) then return failure() end
-    if not create_database then return rpc.success('User created.') end
+    if not create_database then return rpc.success(superuser and 'Superuser created.' or 'User created.') end
     local oid=execute({'SELECT oid::text FROM pg_roles WHERE rolname='..lit(v.username)..';'})
     oid=oid and oid:match('^%s*(%d+)%s*$')
     if not oid then return rpc.failure('execution_unknown','Check the new role before retrying.') end
@@ -112,6 +115,6 @@ M.invoke['user.create']=function(v)
         -- could replace it. Preserve data and report the partial state instead.
         return rpc.failure('execution_unknown','The database was created, but login could not be enabled. Check the new database and NOLOGIN role before retrying.')
     end
-    return rpc.success(create_database and 'User and matching database created.' or 'User created.')
+    return rpc.success(superuser and 'Superuser and matching database created.' or 'User and matching database created.')
 end
 return M

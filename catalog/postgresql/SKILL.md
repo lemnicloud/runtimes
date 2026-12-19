@@ -56,7 +56,7 @@ Never wait on the deploy before step 5: a new database accepts no connections un
 
 List rows with `action table pg users` and `action table pg databases` (`--limit` up to 100, `--cursor` for more); `action show pg <action>` lists fields. Row actions take `--table <table> --row <id>` and fill the name from the row; don't pass it.
 
-- `user.create` (table `users`): `--username`, `--password`, `--create-database` (default on: a same-named database the user owns; fails if it exists). No administrator rights. Up to 63 bytes; `postgres` and `pg_…` are rejected.
+- `user.create` (table `users`): `--username`, `--password`, `--create-database` (default on: a same-named database the user owns; fails if it exists), `--superuser` (default off). Up to 63 bytes; `postgres` and `pg_…` are rejected. Leave `--superuser` off for an app: it gets full administrator rights. Use it only for an app that manages its own databases on a PostgreSQL service of its own, such as Odoo.
 - `password.change` (`users` row): `--password`. For `postgres`, use `admin.password`.
 - `user.delete` (`users` row, destructive): refused while the user has active connections, owns databases or objects, or has dependent grants. Delete its databases first; the user reassigns the rest in the Shell tab.
 - `database.create` (table `databases`): `--database` (up to 63 bytes), `--owner` (an existing user, default `postgres`; pass the app's user).

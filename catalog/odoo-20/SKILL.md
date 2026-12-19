@@ -13,15 +13,14 @@ A business app suite with its own web and database manager. It runs as a public 
 - **Ask once, up front,** only for the custom addons repository. Use the repository the user names; it is mounted at `/srv` and loaded as an addons path. If they have none, ask for one; do not invent a URL. For a technical user, add the defaults you will use in the same message.
 - **No database name, Odoo administrator email, or Odoo administrator password.** Odoo's database manager collects those in the browser. Do not ask for them.
 - **The database manager password is generated.** Leave out `--manager-password` and abcli prints one once. Keep it for the next step and show it to the user.
-- **Never use `postgres` as Odoo's database user.** Odoo 20 aborts at startup with `Using the database user 'postgres' is a security risk, aborting.` Create a dedicated role such as `odoo` with `CREATEDB`; the `postgres` administrator is only used to grant that privilege. Use the dedicated role in **Connect database**.
+- **Never use `postgres` as Odoo's database user.** Odoo 20 aborts at startup with `Using the database user 'postgres' is a security risk, aborting.` Create a dedicated superuser such as `odoo` on Odoo's own PostgreSQL service; Odoo's database manager creates and drops databases with it. Use that account in **Connect database**.
 - **The websocket port and route are defaults.** A new service starts with additional port slot 1 on `8072` and `/websocket` routed to it. Do not add them; to omit them, pass `--no-additional-ports` at create.
 
 ## Create and set up
 
-1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password. Odoo 20 refuses to start as the `postgres` database user, so create a dedicated account with `user.create` (`--create-database=false`) and grant `CREATEDB`; Odoo's database manager needs it:
+1. Create PostgreSQL on a private network if the user has none, following the use-runtime-postgresql skill. Use a tier with at least 1024 MB of memory. Set its administrator password. Odoo 20 refuses to start as the `postgres` database user, so create a dedicated superuser; Odoo's database manager creates the database with it:
 ```json
-["action", "run", "odoo-db", "user.create", "--table", "users", "--username", "odoo", "--create-database=false"]
-["service", "exec", "odoo-db", "--", "psql -U postgres -c 'ALTER ROLE odoo CREATEDB;'"]
+["action", "run", "odoo-db", "user.create", "--table", "users", "--username", "odoo", "--create-database=false", "--superuser"]
 ```
 Use that account's generated password in **Connect database**.
 ```json
@@ -75,6 +74,6 @@ Use that account's generated password in **Connect database**.
 
 - **Service stays starting and serves nothing:** the database connection or manager password isn't saved yet. `action list odoo` shows the next step.
 - **Database connection fails:** both services must share the network, the PostgreSQL version must be 12 or newer, and the user and password must match. The runtime checks the connection but not database privileges.
-- **Database manager refuses to create or restore:** the PostgreSQL account lacks `CREATEDB`. Grant it with `service exec` and `psql -U postgres -c 'ALTER ROLE <user> CREATEDB;'`. Odoo cannot run as the `postgres` user.
+- **Database manager refuses to create or restore:** the PostgreSQL account can't create databases. Create one with `user.create --superuser`, or for an existing account grant `CREATEDB` with `service exec` and `psql -U postgres -c 'ALTER ROLE <user> CREATEDB;'`. Odoo cannot run as the `postgres` user.
 - **`/websocket` returns 503 or 502:** the additional port or route is missing, or the deploy hasn't applied it. Check `service show` and `route list`, then redeploy.
 - **Manager password lost:** generate a new one with `manager.password` and restart; the old one stops working.

@@ -45,12 +45,19 @@
           "label": "Create matching database",
           "description": "Create a database with the same name, owned by this user.",
           "default": true
+        },
+        "superuser": {
+          "type": "boolean",
+          "label": "Superuser",
+          "description": "Full administrator rights, including creating databases. Only for an application that manages its own databases, such as Odoo, on a PostgreSQL service of its own.",
+          "default": false
         }
       },
       "field_order": [
         "username",
         "password",
-        "create_database"
+        "create_database",
+        "superuser"
       ],
       "submit_label": "Create user",
       "description": "Create a database user and optionally a matching database owned by them."

@@ -11,6 +11,7 @@ Credentials are the same as for runtime.py.
 """
 import argparse
 from pathlib import Path
+import re
 import sys
 import urllib.error
 
@@ -43,8 +44,12 @@ def load_descriptor(catalog, name):
     """The operations a runtime offers, or None when it declares none."""
     if not (catalog / name / 'runtime.json').is_file():
         raise ConfigError(f'unknown runtime {name}')
-    path = catalog / name / 'rootfs/usr/local/share/angelbase' / name / 'descriptor.json'
-    return read_json(path) if path.is_file() else None
+    # The manifest says where the descriptor is installed; its folder isn't always the runtime's name.
+    sources = [entry['source'] for entry in read_json(catalog / name / 'runtime.json')['files'] or []
+               if re.fullmatch(r'/usr/local/share/angelbase/[^/]+/descriptor\.json', entry['path'])]
+    if len(sources) > 1:
+        raise ConfigError(f'{name} installs more than one descriptor')
+    return read_json(catalog / name / sources[0]) if sources else None
 
 
 def check_operation(descriptor, key, values, bound=()):
