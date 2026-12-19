@@ -14,8 +14,9 @@ mkdir -p /usr/local/bin /usr/local/libexec/angelbase-workerd
 install -m 755 "/tmp/${name}/workerd" /usr/local/bin/workerd
 
 # The default compatibility date and the version the npm `workerd` shim reports
-# (npm-hooks.cjs). `workerd --version` prints "workerd <compatibility date>".
-date=$(/usr/local/bin/workerd --version | awk '{print $NF}')
+# (npm-hooks.cjs). `workerd --version` prints "workerd <compatibility date>", and newer
+# releases add the V8 version on a second line.
+date=$(/usr/local/bin/workerd --version | awk '$1 == "workerd" { print $NF; exit }')
 case "$date" in
 [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
 *) echo "unexpected workerd --version output: $date" >&2; exit 1 ;;
