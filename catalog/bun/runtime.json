@@ -39,7 +39,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
-    "version": "1.4.5"
+    "version": "1.5.0"
   },
   "files": null,
   "setup_commands": [
@@ -51,5 +51,5 @@
     "skill": "SKILL.md"
   },
   "icon": "icon.png",
-  "sha256": "59092091f9b87e7c005ea8d3e1667b5b04881c2c9b21c47152635377b0f91ed4"
+  "sha256": "b517fe6947529d3fc9e0711022a0b74e068e4d0db1e2d53e2a7afa371652c74a"
 }

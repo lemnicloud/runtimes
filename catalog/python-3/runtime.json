@@ -24,7 +24,7 @@
     "min_memory_mb": 512,
     "name": "python-3",
     "packages": [
-      "python314-3.14.10_1"
+      "python314-3.14.11"
     ],
     "parent": "base-15-1-r9",
     "pools": [
@@ -44,7 +44,7 @@
     "target_binary_example": "",
     "target_binary_example_editor": "",
     "rpc": "",
-    "version": "3.14.10"
+    "version": "3.14.11"
   },
   "files": [
     {
